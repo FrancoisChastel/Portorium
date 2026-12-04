@@ -1,0 +1,77 @@
+name: Feature request
+description: Propose a change or an addition to Portorium.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem before the solution. A larger change may need an architecture decision
+        record; see [CONTRIBUTING.md](https://github.com/FrancoisChastel/Portorium/blob/main/CONTRIBUTING.md).
+
+        Something specific to one country, one law or one declaration system usually belongs in a
+        plugin, or in a deployment's own policy and rules, not in the core.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Who is affected, and what they cannot do today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: The behaviour you would like. Include an example request, rule or policy if it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Including doing it in a plugin, or with the existing rule language and policy.
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Rules and rule language
+        - Decisions and decision policy
+        - Random control group
+        - Plugin contract
+        - Authentication and permissions
+        - Audit log
+        - Deployment
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: interface
+    attributes:
+      label: Does it change a public interface?
+      description: The HTTP API, the rule language, the decision policy format or the plugin contract.
+      options:
+        - "No"
+        - Yes, in a backward-compatible way
+        - Yes, in a breaking way
+        - Not sure
+    validations:
+      required: true
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Design principles
+      description: The principles are listed in CONTRIBUTING.md.
+      options:
+        - label: I read the design principles and this proposal is compatible with them, or I explain above which one it would change.
+          required: true
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I am willing to work on this.
+          required: false

@@ -1,0 +1,69 @@
+# Portorium evaluation stack.
+#
+# NOT FOR PRODUCTION. This file exists so you can try Portorium on one machine:
+#   - sign-in is the development mode (PORTORIUM_AUTH_MODE=dev), with no identity provider;
+#   - the platform signing key is generated at startup unless you provide one;
+#   - the database password comes from a local file and PostgreSQL is a single container;
+#   - there is no TLS.
+# For a real deployment see the hardening checklist in SECURITY.md.
+#
+# Usage:
+#   cp .env.example .env          # then set the secrets as the comments in that file explain
+#   docker compose up --build -d --wait
+#   curl http://localhost:8000/health
+#   docker compose exec api portorium dev-token --sub alice --roles risk_admin
+#   docker compose down           # add --volumes to delete the database as well
+#
+# Secrets are read from .env and never written in this file.
+
+name: portorium
+
+x-portorium: &portorium
+  build: .
+  env_file:
+    - .env
+  environment:
+    # Fixed for this stack; they override whatever .env says.
+    PORTORIUM_ENV: development
+    PORTORIUM_AUTH_MODE: dev
+    PORTORIUM_DATABASE_URL: "postgresql+psycopg://portorium:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/portorium"
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: portorium
+      POSTGRES_DB: portorium
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username portorium --dbname portorium"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Runs once, applies the migrations, exits.
+  migrate:
+    <<: *portorium
+    command: ["portorium", "db", "upgrade"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *portorium
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      # Bound to this machine only. Set PORTORIUM_HOST_PORT in .env if 8000 is taken.
+      - "127.0.0.1:${PORTORIUM_HOST_PORT:-8000}:8000"
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

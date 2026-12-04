@@ -1,0 +1,100 @@
+name: Bug report
+description: Something in Portorium does not behave as documented.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a problem.
+
+        **Do not report a security vulnerability here.** Use the private form linked from
+        [SECURITY.md](https://github.com/FrancoisChastel/Portorium/blob/main/SECURITY.md).
+
+        Remove tokens, secrets and real declaration data from anything you paste.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did and what Portorium did. Include the request and the response if the API is involved.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Quote the documentation if it says something different.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest sequence that shows the problem. A failing test is ideal.
+      placeholder: |
+        1. Create a policy with ...
+        2. POST /v1/decisions with ...
+        3. The response is ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The released version, or the commit hash if you run from source.
+      placeholder: "0.1.0 or a1b2c3d"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Rules and rule language
+        - Decisions and decision policy
+        - Random control group
+        - Plugins
+        - Authentication and permissions
+        - Audit log
+        - Migrations and database
+        - Container image and compose stack
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - PostgreSQL
+        - SQLite
+        - Not relevant
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: How you run it
+      description: For example the compose stack, the container image, or uv on a given OS and Python version.
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant log lines, with the X-Request-ID of the failing request if you have it.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I removed tokens, secrets and real declaration data from this report.
+          required: true
+        - label: I searched the existing issues.
+          required: true

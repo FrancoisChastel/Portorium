@@ -1,0 +1,15 @@
+# Allowlist: nothing enters the build context unless it is named here.
+# This keeps local secrets (.env), the virtual environment, caches and the
+# git history out of the image whatever else appears in the working tree.
+*
+
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!alembic.ini
+!src/
+!migrations/
+
+**/__pycache__/
+**/*.py[cod]

@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: the workflow only reads the repository.
+permissions:
+  contents: read
+
+# A newer run for the same branch or pull request cancels the one in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # astral-sh/setup-uv has published no major tags since v8 (releases are immutable),
+      # so it is pinned to an exact release. Dependabot keeps it current.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Type-check
+        run: uv run mypy
+
+      - name: Test
+        run: uv run pytest
+
+  postgres:
+    name: Migrations and tests with PostgreSQL 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: portorium
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: portorium
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username portorium --dbname portorium"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    # CI-only values. None of them is used anywhere else.
+    env:
+      PORTORIUM_ENV: development
+      PORTORIUM_DATABASE_URL: postgresql+psycopg://portorium:ci-only-not-a-secret@localhost:5432/portorium
+      # Makes the test-suite use PostgreSQL instead of in-memory SQLite.
+      PORTORIUM_TEST_DATABASE_URL: postgresql+psycopg://portorium:ci-only-not-a-secret@localhost:5432/portorium
+      PORTORIUM_AUTH_MODE: dev
+      PORTORIUM_DEV_AUTH_SECRET: ci-only-not-a-secret-0123456789abcdef
+      PORTORIUM_SAMPLING_SEED: ci-only-not-a-seed-0123456789abcdef-00
+      PORTORIUM_SAMPLING_SEED_ID: ci-seed
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Apply migrations
+        run: uv run portorium db upgrade
+
+      - name: Test
+        run: uv run pytest

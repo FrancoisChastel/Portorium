@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Portorium local SQLite database
+portorium.db
+portorium.db-*
+
+# Keys and local environment files must never be committed
+*.pem
+*.key
+.env.*
+!.env.example
