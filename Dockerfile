@@ -9,7 +9,7 @@
 
 FROM ghcr.io/astral-sh/uv:0.13.8 AS uv
 
-FROM python:3.12-slim AS base
+FROM python:3.15-slim AS base
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
