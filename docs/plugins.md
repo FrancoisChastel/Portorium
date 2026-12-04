@@ -1,0 +1,241 @@
+# Plugins
+
+Portorium's core decides and records. Everything analytical or conversational around it is a
+plugin: a separate service, written in any language, released under any licence, deployed on its
+own. A plugin joins a deployment by registering a manifest. The core then calls it, or lets users
+call it, with short-lived tokens that the core signs.
+
+This document is the contract, version **1**. The types live in
+[`src/portorium/plugins/contract.py`](../src/portorium/plugins/contract.py).
+
+## Kinds
+
+| Kind | What it does | How it is called |
+|---|---|---|
+| `signal_provider` | Scores a declaration while a decision is being made: an ML model, documentary control, a classification or valuation check | The core calls it during `POST /v1/decisions` |
+| `assistant` | A conversational service used by officers: legal research, data analysis | The user's client calls it with a token delegated by the core |
+| `connector` | Bridges a declaration system to the core | It calls the core's API with its own service account |
+
+## Manifest
+
+```json
+{
+  "id": "value-outlier",
+  "name": "Value outlier scorer",
+  "version": "0.1.0",
+  "kind": "signal_provider",
+  "base_url": "http://value-outlier:8080",
+  "contract_version": "1",
+  "description": "Scores how far a declaration's value per kilogram falls below a reference.",
+  "license": "AGPL-3.0-or-later",
+  "signals": ["low_value_per_kg"],
+  "timeout_ms": 1500,
+  "health_path": "/health"
+}
+```
+
+| Field | Rule |
+|---|---|
+| `id` | Lowercase letters, digits and hyphens; 2 to 63 characters; unique in the deployment |
+| `version` | Semantic version of the plugin |
+| `kind` | One of the three kinds above |
+| `base_url` | Where the core reaches the plugin. In production it must use `https` and its host must be in `PORTORIUM_PLUGIN_ALLOWED_HOSTS`. No credentials, query string or fragment |
+| `signals` | Required for a `signal_provider`, forbidden otherwise. Lowercase letters, digits and underscores |
+| `timeout_ms` | 100 to 30000, default 2000. The core waits no longer than this for the whole call: connection, headers and body |
+| `health_path` | Path the core calls to report the plugin's health |
+
+Unknown manifest fields are rejected.
+
+## Lifecycle
+
+1. A `risk_admin` registers the manifest: `POST /v1/plugins`. The plugin starts **disabled**.
+2. A `risk_admin` enables it with a reason: `POST /v1/plugins/{id}/enable`.
+3. It can be disabled at any time, with a reason: `POST /v1/plugins/{id}/disable`.
+4. Replacing its manifest (`PUT /v1/plugins/{id}`) disables it. What was enabled was the previous
+   manifest, so the new one has to be enabled again, with a reason.
+
+Every step is written to the audit log, with the manifest's SHA-256. A disabled plugin is never
+called and no token is issued for it.
+
+The allowlist and the manifest are checked again before every call. A plugin whose host has left
+`PORTORIUM_PLUGIN_ALLOWED_HOSTS`, or whose stored manifest no longer validates, is not called; the
+decision records it with status `error`.
+
+## Signal providers
+
+During a decision the core calls every enabled signal provider in parallel:
+
+```http
+POST {base_url}/v1/signals
+Authorization: Bearer <service token>
+Content-Type: application/json
+
+{
+  "contract_version": "1",
+  "request_id": "5f0c…",
+  "declaration": { "declaration_id": "D-2026-000001", "version": 1, "...": "..." }
+}
+```
+
+`declaration` is the canonical model in
+[`src/portorium/declarations/models.py`](../src/portorium/declarations/models.py).
+
+The plugin answers:
+
+```json
+{
+  "contract_version": "1",
+  "model_version": "value-outlier-0.1.0",
+  "signals": [
+    {
+      "name": "low_value_per_kg",
+      "score": 0.82,
+      "summary": "Value per kilogram is 71% below the reference for HS chapter 64.",
+      "explanations": [
+        { "label": "Declared value per kg", "detail": "1.45" },
+        { "label": "Reference value per kg", "detail": "5.00" }
+      ]
+    }
+  ]
+}
+```
+
+Rules for the answer:
+
+- `score` is between 0 and 1. Higher means more reason to control. It is not a probability unless
+  the plugin says so in its own documentation.
+- A plugin may only return signals it declared in its manifest. Others are dropped and noted on the
+  decision.
+- Unknown fields are ignored, so a plugin can add information without breaking an older core.
+- The plugin must be free of side effects for a given request: the core may call it again.
+- The core sends `Accept-Encoding: identity`. An answer that carries a `Content-Encoding`, or is
+  larger than 1 MB, is treated as an invalid response.
+
+The core refers to a signal as `<plugin id>.<signal name>`, for example
+`value-outlier.low_value_per_kg`. That is the name a decision policy uses in a threshold; see
+[decision-policy.md](decision-policy.md).
+
+### What a signal can and cannot do
+
+A signal never decides. The policy states at which score a signal warrants which channel, and a rule
+hit at the same channel takes precedence. Scores from different plugins are never averaged.
+
+### Failure
+
+A plugin that times out, returns an error or returns a body that does not match the contract does
+not fail the decision. The decision proceeds without that plugin's signals, and records:
+
+- one entry per plugin called, with its status (`ok`, `timeout`, `error`, `invalid_response`),
+  duration and model version;
+- the list of signals the policy relies on that were not supplied.
+
+Operators can see from any stored decision exactly which plugins contributed to it.
+
+## Tokens
+
+Plugins never share a secret with the core. The core signs RS256 tokens with its own key and
+publishes the public key at `GET /.well-known/jwks.json`.
+
+| Token | Issued when | `sub` | `aud` | Lifetime |
+|---|---|---|---|---|
+| Service token | The core calls a signal provider | `portorium-core` | the plugin id | 60 seconds |
+| Delegated token | A user asks for one: `POST /v1/plugins/{id}/token` | the user | the plugin id | 15 minutes by default |
+
+A plugin must verify, on every request: the signature against the core's JWKS, `iss` equal to the
+core's public URL, `aud` equal to its own id, and `exp`. A token issued for one plugin is useless
+against another.
+
+A signal endpoint (`POST /v1/signals`) must also check that `sub` is exactly `portorium-core`, and
+refuse anything else. A delegated token has the right signature, issuer and audience too, but it
+speaks for a user, and a user must not be able to obtain scores by calling a signal provider
+directly.
+
+Delegated tokens are issued only for plugins of kind `assistant`. A delegated token carries the
+user's `roles`. The assistant can use it in two ways:
+
+- to know who it is talking to, without trusting anything the browser says;
+- to read context from the core on the user's behalf. A delegated token is **read-only**: it can
+  read decisions, rules and policies that the user's roles allow, and nothing else. It cannot create
+  a decision, change a rule or mint another token. The core stops accepting it as soon as the
+  assistant is disabled.
+
+What a delegated token sees of a decision is what its user would see. The core has two views:
+
+| View | Contains | Needs |
+|---|---|---|
+| Summary | `id`, `declaration_id`, `declaration_version`, `channel`, `control_type`, `policy_version`, `decided_at` | `decisions:read` |
+| Full | The summary plus the declaration snapshot, the baseline, the result (basis, rule hits with triggers, signals, random draw), the evaluated rule versions and the plugin calls | `decisions:inspect` |
+
+Officers (`verifier`), rule authors, rule approvers, administrators and auditors have both
+permissions, so an assistant acting for one of them receives the full view. Delegation never adds a
+permission: the token's rights are the user's own, restricted to reading.
+
+## Assistants
+
+An assistant is reached by the user's client, not by the core:
+
+1. The client asks the core for a delegated token for the assistant.
+2. The client calls the assistant with that token.
+3. The assistant verifies it, and may call the core's read API with the same token to fetch the
+   decision the user is looking at.
+
+Version 1 of the contract fixes identity and context access for assistants. It does not yet fix the
+conversation protocol itself; a shared streaming event format is planned (see `ROADMAP.md`).
+
+## Connectors
+
+A connector is a client of the core. It runs with a service account that has the `integrator` role
+in the identity provider, translates each lodged declaration into the canonical model, and calls
+`POST /v1/decisions`. That call is idempotent: sending the same declaration version twice returns
+the stored decision, and an amendment must carry a higher `version`.
+
+A connector receives the **summary** view of a decision: the channel and the control type, not the
+reasons. It can submit any declaration it likes, so showing it the rule hits and the random draw
+would let it map the rules and the control group.
+
+## Writing a plugin
+
+Start from [`examples/plugins/value_outlier`](../examples/plugins/value_outlier): a complete signal
+provider in one file, including token verification.
+
+Checklist:
+
+- [ ] Verify the token on every request (signature, `iss`, `aud`, `exp`).
+- [ ] On a signal endpoint, accept only `sub == "portorium-core"`.
+- [ ] Answer uncompressed, in under 1 MB.
+- [ ] Answer within your declared `timeout_ms`; the core will not wait longer.
+- [ ] Return only signals you declared.
+- [ ] Put a model or ruleset version in `model_version`, and change it whenever behaviour changes.
+- [ ] Keep jurisdiction-specific knowledge (law, tariff, language) in your own configuration.
+- [ ] Expose a health endpoint that needs no token.
+
+## Versioning
+
+- Additive changes (a new optional field) do not change the contract version.
+- A breaking change creates contract version 2 on new paths. Version 1 stays supported for at least
+  six months after version 2 is released, and the changelog announces the removal date.
+
+## The ecosystem
+
+Portorium was designed around a set of existing services. None is bundled; each keeps its own
+repository and licence, and will gain a manifest and, where needed, a thin adapter to this contract.
+
+| Service | Kind | Status against contract v1 |
+|---|---|---|
+| Machine-learning scorers (supervised, anomaly detection) | `signal_provider` | Not yet built |
+| Documentary control (reads the attached documents, runs consistency checks) | `signal_provider` | Adapter planned; needs asynchronous results, see below |
+| HS classification check | `signal_provider` | Adapter planned |
+| Valuation check | `signal_provider` | Adapter planned |
+| Legal assistant (questions answered from a jurisdiction's customs law) | `assistant` | Adapter planned |
+| Data assistant (questions answered from the customs data warehouse) | `assistant` | Adapter planned |
+| Declaration-system connectors | `connector` | ASYCUDA World planned first |
+
+## Known limits of version 1
+
+- Signal providers are called synchronously within the decision. A service that needs minutes
+  (document extraction) cannot yet deliver a late signal that re-evaluates a decision.
+- A signal is a score with explanations. It cannot yet carry a structured finding.
+- There is no event feed for plugins to subscribe to.
+- There is no user-interface extension point, because there is no console yet.
+
+These are tracked in `ROADMAP.md`.

@@ -1,0 +1,58 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 1.0, a minor version
+may contain breaking changes; they are listed under **Changed** or **Removed**.
+
+## [0.1.0] - Unreleased
+
+The first version: the decision core as an API service. There is no user interface yet.
+
+### Added
+
+- **Canonical declaration model.** One country-neutral shape for a declaration and its lines.
+  Amendments are separate versions of the same declaration.
+- **Rule expression language.** Rule conditions as JSON trees with five node types (`comparison`,
+  `all_of`, `any_of`, `not`, `rule_ref`), ten operators and a catalogue of 29 features computed from
+  the declaration. Evaluation fails closed on missing data, unknown features and incompatible
+  operators. See `docs/rule-language.md`.
+- **Rule lifecycle.** Versioned rules with the statuses draft, in review, rejected, active, paused,
+  superseded and retired. A published version never changes. Only its author can edit a draft, and
+  the author or submitter of a version cannot approve or resume it.
+- **Decision policy as data.** A versioned policy document defines the channels, the control types,
+  the signal thresholds and the random control group. The creator of a policy cannot approve it.
+  See `docs/decision-policy.md`.
+- **Decision engine.** Signals are composed, not averaged: the strictest channel that anything calls
+  for wins, rule hits take precedence over signal thresholds within a channel, and a mandatory rule
+  sets a floor on the control type.
+- **Random control group.** A draw for every declaration from an HMAC of the declaration identifier
+  and a secret seed, with per-segment rates. The outcome before selection is kept as the baseline.
+- **Stored, replayable decisions.** `POST /v1/decisions` is idempotent per declaration version and
+  stores everything needed to reproduce the decision. `POST /v1/decisions/{id}/verify` compares the
+  stored decision, its policy and its rule versions with the hashes recorded in the audit log, then
+  re-runs the engine on the stored inputs.
+- **Two views of a decision.** A caller with `decisions:read` only (the `integrator` role used by
+  connectors) receives the outcome. The reasons (snapshot, baseline, rule hits, signals, random
+  draw) need `decisions:inspect`.
+- **Hash-chained audit log.** Every state change appends an entry in the same transaction, and the
+  chain can be verified. On PostgreSQL, triggers refuse changes to the audit log and to decisions,
+  the removal of rule and policy versions, and changes to published rule content and to policy
+  documents. A role that owns the tables can remove these protections; see `SECURITY.md`.
+- **Authentication and authorisation.** OIDC bearer tokens with pinned algorithms, six roles
+  (`integrator`, `verifier`, `rule_author`, `rule_approver`, `risk_admin`, `auditor`) mapped to
+  permissions, enforced in the API layer. Refused requests are logged. A development sign-in mode
+  for evaluation and tests.
+- **Plugin registry and contract version 1.** Plugins are separate services registered by manifest.
+  Signal providers are called in parallel during a decision, each within its `timeout_ms`; a failing
+  or unusable plugin never fails the decision. Platform-signed service tokens, and read-only
+  delegated tokens for assistants, with the public key published as a JWKS. See `docs/plugins.md`.
+- **Reference plugin.** `examples/plugins/value_outlier`, a minimal signal provider.
+- **Command line.** `portorium serve`, `portorium db upgrade` and `portorium dev-token`.
+- **Packaging.** A container image (`Dockerfile`), an evaluation stack (`compose.yaml`) and database
+  migrations for PostgreSQL.
+- **Project files.** Contribution guide, code of conduct, security policy, governance, continuous
+  integration on Python 3.12 and 3.13 and against PostgreSQL 17.
+
+[0.1.0]: https://github.com/FrancoisChastel/Portorium/tree/main

@@ -1,0 +1,237 @@
+# Architecture
+
+Portorium answers one question for every customs declaration: which channel does it go to, with
+which control, and why. This document describes how version 0.1 is built and the reasons behind its
+shape.
+
+## Context
+
+```mermaid
+flowchart LR
+    DS[Declaration system] -- declaration --> C[Connector]
+    C -- POST /v1/decisions --> CORE[Portorium core]
+    CORE -- channel, control type, rationale --> C
+    CORE -- POST /v1/signals --> SP[Signal providers<br/>ML, documentary control,<br/>classification, valuation]
+    U[Officers] -- delegated token --> AS[Assistants<br/>legal, data]
+    AS -- read context --> CORE
+    IDP[Identity provider] -- OIDC tokens --> CORE
+    CORE --- DB[(PostgreSQL)]
+```
+
+The core is one stateless API service in front of PostgreSQL. It owns four things: rules, the
+decision policy, decisions and the audit log. Everything else is a plugin reached over HTTP; see
+[plugins.md](plugins.md).
+
+## Principles
+
+1. **Compose, never average.** Each risk layer produces its own signal. The policy combines them in
+   strictness order, so a high-confidence rule hit is never diluted by a low statistical score.
+2. **Reproducible decisions.** A past decision can be recomputed from what is stored with it.
+3. **A true random control group.** It is the only unbiased sample an administration has; rule and
+   model performance is only meaningful measured against it.
+4. **Rules are hypotheses.** Each has an author, a stated hypothesis, a validity window and an
+   approver who is someone else.
+5. **AI advises.** Plugins score and explain. They never publish a rule or decide a channel.
+6. **Integrity is structural.** Separation of duties, unpredictable sampling and a tamper-evident log
+   are properties of the system, not screens that can be bypassed.
+7. **Country-agnostic.** Channels, control types, offices and rates are data.
+
+## Components
+
+| Package | Responsibility |
+|---|---|
+| `declarations` | The canonical declaration model. Connectors translate into it |
+| `rules` | Expression language, feature catalogue, evaluator; rule versions and their lifecycle |
+| `decisions` | Policy document, sampler and the pure engine; policy versions; stored decisions and replay |
+| `plugins` | Contract, registry, signal client, delegated tokens |
+| `audit` | Hash-chained append-only log |
+| `auth` | Token verification, roles and permissions, platform signing keys |
+
+### The kernel
+
+The expression evaluator, the sampler and the engine are pure functions: no database, no network,
+no clock. `decide(declaration, rules, signals, policy, seed, seed_id)` always returns the same
+`DecisionResult` for the same arguments. The service layer around it gathers the arguments and
+stores the result. This split is what makes replay honest: replay calls the same function with the
+stored arguments.
+
+## How a decision is made
+
+```mermaid
+sequenceDiagram
+    participant X as Connector
+    participant A as API
+    participant P as Signal providers
+    participant E as Engine (pure)
+    participant D as Database
+    X->>A: POST /v1/decisions (declaration)
+    A->>D: active policy, existing decision?
+    A->>D: effective rule versions
+    par one call per enabled provider
+        A->>P: POST /v1/signals
+        P-->>A: scores, or timeout / error
+    end
+    A->>E: decide(declaration, rules, signals, policy, seed)
+    E-->>A: outcome, baseline, basis, hits, random draw
+    A->>D: decision + audit entry (one transaction)
+    A-->>X: decision
+```
+
+1. **Idempotency.** A decision is keyed by `(declaration_id, version)`. Sending the same version
+   again returns the stored decision. Sending different content under the same version is refused:
+   an amendment carries a higher version.
+2. **Effective rules.** Rule versions that are active, inside their validity window and in scope for
+   the declaration's office and flow.
+3. **Signals.** Each enabled signal provider is called in parallel with its own timeout. A failure is
+   recorded and does not stop the decision.
+4. **Composition.** From the strictest channel down, the first channel that anything calls for wins.
+   Within a channel, rule hits take precedence over signal thresholds. A mandatory rule's control
+   type is a floor. If nothing fires, the default outcome applies.
+5. **Random control group.** A draw is made for every declaration, from its id and a secret seed.
+   A selected declaration is raised to at least the sampling channel. The outcome it would otherwise
+   have had is kept as the baseline, so the control group can be analysed without bias.
+6. **Persistence.** The decision and its audit entry are written in one transaction.
+
+The exact algorithm is specified in [decision-policy.md](decision-policy.md) and the rule semantics
+in [rule-language.md](rule-language.md).
+
+## What a decision stores
+
+| Stored | Why |
+|---|---|
+| Declaration snapshot | The exact input, including amendments as separate versions |
+| Evaluated rule versions (all, not only hits) | Rule content is immutable per version, so the rule set can be reloaded |
+| Signals received and one record per plugin call | What each plugin said, its model version, and which ones failed |
+| Policy version | Policies are immutable once approved |
+| Seed identifier, segment, rate, draw | The random selection can be recomputed by whoever holds the seed |
+| Outcome, baseline, basis, rule hits with triggers | The rationale shown to an officer or an auditor |
+| Engine version | Which code produced it |
+
+`POST /v1/decisions/{id}/verify` makes two checks and reports every difference it finds:
+
+- **Binding.** When a decision is written, hashes of its snapshot, result, evaluated rule versions
+  and plugin calls go into its audit entry, with its outcome, policy version and seed identifier.
+  The audit entries of a policy and of a rule version carry a hash of their content. Verification
+  recomputes these from the stored rows. A row that was changed afterwards no longer matches, even
+  when it was changed consistently with itself.
+- **Replay.** The engine is run again on the stored inputs and must give the stored result. This
+  needs the seed the decision was drawn with; when another seed is configured the answer is
+  `seed_unavailable`, unless the binding check already found a difference.
+
+### Who sees what
+
+A decision has two views. The **summary** (identifier, declaration, channel, control type, policy
+version, time) is what a caller with `decisions:read` gets; that is all a connector's `integrator`
+role has. The **full** view adds everything in the table above and needs `decisions:inspect`, which
+officers, rule authors, approvers, administrators and auditors have. A system that can submit any
+declaration it likes therefore learns the outcome, not which rule fired or whether the random
+control group selected it.
+
+## Governance of change
+
+Rules and policies follow the same pattern: a draft is written by one person and takes effect only
+when a different person approves it.
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft
+    draft --> in_review: submit
+    in_review --> active: approve (not the author)
+    in_review --> rejected: reject
+    active --> paused: pause (emergency lever)
+    paused --> active: resume (not the author)
+    active --> superseded: a newer version is approved
+    active --> retired: retire
+    paused --> retired: retire
+```
+
+A published rule version never changes; an edit is a new version. Only its author can edit a
+draft. Pausing needs one person because it only ever reduces what the system does; resuming needs
+an approver who neither wrote nor submitted the version. Retiring also needs only one person.
+
+Two things this governance does not do in version 0.1: rule approval and policy approval are not
+serialised against each other, so a rule can become active just after a policy that no longer
+defines its channel or control type took effect (the engine sets such a hit aside and reports it
+as a warning on the decision); and pausing or retiring a rule that others reference makes those
+references unknown, so the referencing rules stop firing, without a warning from the API.
+
+## Security model
+
+- **Authentication.** Users and service accounts sign in with the administration's identity provider
+  (OIDC). The core verifies each token's signature, issuer, audience and expiry, with the accepted
+  algorithms pinned.
+- **Authorisation.** Enforced in the API on every route, from a static role-to-permission table.
+  Separation of duties is checked on identity, not on role. Refused requests are logged.
+- **Plugins.** The core signs short-lived tokens bound to one plugin. Tokens delegated to an
+  assistant on a user's behalf are read-only. No secret is shared with a plugin. A plugin's address
+  is checked against the allowlist when it is registered and again before every call.
+- **Sampling.** The seed is a secret; decisions record only its identifier. Without it, selection
+  cannot be predicted or avoided by resubmitting.
+- **Audit.** Each entry includes the hash of the previous one. Altering or removing an entry breaks
+  the chain, which `GET /v1/audit/verify` detects. On PostgreSQL, triggers also refuse changes to
+  the audit log, to decisions, to published rule content and to policy documents. Neither stops a
+  role that owns the tables: it can remove the triggers and rewrite the unkeyed chain consistently.
+- **Limits.** No rate limiting and no circuit breaker around plugins; a slow plugin delays each
+  decision up to its timeout; every write takes one lock on the audit head, which serialises
+  writes; the interactive documentation is open in development mode.
+- **Errors.** Responses carry a stable code and message, never exception text.
+
+See `SECURITY.md` for reporting and the operator hardening checklist.
+
+## Data model
+
+```mermaid
+erDiagram
+    RULE_VERSION {
+        string rule_id PK
+        int version PK
+        json expression
+        string status
+    }
+    POLICY_VERSION {
+        int version PK
+        json document
+        string status
+    }
+    DECISION {
+        string id PK
+        string declaration_id
+        int declaration_version
+        json declaration
+        json result
+        json evaluated_rules
+        json plugin_calls
+    }
+    AUDIT_LOG {
+        int seq PK
+        string actor
+        string action
+        string prev_hash
+        string hash
+    }
+    PLUGIN {
+        string id PK
+        json manifest
+        bool enabled
+    }
+    POLICY_VERSION ||--o{ DECISION : "decided under"
+    RULE_VERSION }o--o{ DECISION : "evaluated in"
+```
+
+## Deployment
+
+- One container image for the API; PostgreSQL as the only stateful dependency.
+- `compose.yaml` is an evaluation stack with development sign-in. It is not a production deployment.
+- Production runs behind TLS, with the administration's identity provider, its own signing key and
+  sampling seed, and a plugin host allowlist. A Helm chart is planned.
+- Plugins are deployed and scaled separately from the core.
+
+## What is deliberately not here yet
+
+Inspection outcomes and the learning loop, a web console, connectors, and asynchronous signals.
+`ROADMAP.md` lists them in order. `docs/migration/feature-review.md` explains what was carried over
+from the prototype this project grew out of, and what was left behind.
+
+## Decision records
+
+Choices with lasting consequences are recorded under [`adr/`](adr/).

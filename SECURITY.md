@@ -1,0 +1,242 @@
+# Security policy
+
+Portorium decides which customs declarations are controlled. A weakness in it can let a trader
+predict or avoid a control, or let someone alter the record of a decision. Reports are taken
+seriously.
+
+## Supported versions
+
+| Version | Supported |
+|---|---|
+| 0.1.x | Yes, on a best-effort basis. This is a pre-release line. |
+| Earlier | No |
+
+Portorium is alpha software and has not been deployed in production. Fixes land on `main` and in the
+next 0.1.x release. There are no backports yet.
+
+## Reporting a vulnerability
+
+Report privately, through GitHub's private vulnerability reporting:
+
+1. Open <https://github.com/FrancoisChastel/Portorium/security/advisories/new>, or go to the
+   repository's **Security** tab and choose **Report a vulnerability**.
+2. Describe the problem as set out below.
+
+**Do not open a public issue, pull request or discussion for a security problem,** and do not
+disclose it elsewhere until a fix is available.
+
+### What to include
+
+- The version or commit you tested.
+- How the service was configured, as far as it matters: `PORTORIUM_ENV`, `PORTORIUM_AUTH_MODE`, the
+  database, any plugins. Never include real secrets, tokens or declaration data.
+- What an attacker can do, and what they need to start with (no account, an account with a given
+  role, a registered plugin, database access).
+- Steps to reproduce, or a proof of concept.
+- Any fix or mitigation you have in mind.
+
+### What to expect
+
+The project has a single maintainer, so these are intentions, not guarantees:
+
+| Step | Target |
+|---|---|
+| Acknowledgement of the report | Within 7 days |
+| First assessment (accepted, need more information, or not a vulnerability) | Within 30 days |
+| Fix | Depends on severity and complexity; you are kept informed through the advisory |
+
+When a fix is released, the advisory is published and credits you unless you prefer otherwise.
+Please allow a reasonable time for a fix before any public disclosure.
+
+### In scope
+
+- The code in this repository: the API service, the decision kernel, the migrations, the container
+  image and the example plugin.
+- The plugin contract, where the weakness is in what the core does or accepts.
+
+A vulnerability in a plugin that lives in another repository should be reported to that plugin's
+maintainers.
+
+## Security model
+
+This section summarises what the service is designed to guarantee. A report showing that one of
+these does not hold is a valid vulnerability.
+
+### Authentication
+
+- Every route requires a bearer token, except `GET /health`, `GET /ready` and
+  `GET /.well-known/jwks.json`. In development mode only, the interactive documentation (`/docs`,
+  `/redoc`, `/openapi.json`) is served without a token too; it is not served when
+  `PORTORIUM_ENV=production`.
+- With `PORTORIUM_AUTH_MODE=oidc`, tokens come from the administration's identity provider. The
+  service verifies signature, issuer, audience and expiry against the provider's JWKS.
+- Accepted algorithms are pinned: RS256 or ES256 for identity-provider tokens, RS256 for tokens the
+  platform issues. `none` is never accepted. A token without `exp` is rejected. A token whose
+  algorithm is not accepted is refused before any key is looked up.
+- The provider's key set is cached. A token naming an unknown key makes the service fetch the key
+  set again at most once every 60 seconds.
+- A subject (`sub`) longer than 256 characters is refused.
+- Every request refused with 401 or 403 is logged at warning level with its request id, method,
+  path and, when the caller was authenticated, the subject. The token is never logged.
+- `PORTORIUM_AUTH_MODE=dev` accepts HS256 tokens signed with a shared secret. It exists for
+  evaluation and tests, and the service refuses to start with it when `PORTORIUM_ENV=production`.
+
+### Authorisation
+
+- Authorisation is enforced in the API layer, on every route, from a static table that maps roles to
+  permissions. An unknown role grants nothing.
+- Separation of duties is checked on identity, not on role. The person who created or submitted a
+  rule version cannot approve or resume it. The person who created a policy cannot approve it.
+  Holding both roles does not get around the check.
+- Only the author of a draft rule version can edit it, so nobody can rewrite someone else's draft
+  and then approve what is in fact their own work.
+- A published rule version or an approved policy never changes. A change is a new version that goes
+  through approval again.
+- A decision has two views. `decisions:read` shows the outcome: channel, control type, policy
+  version. `decisions:inspect` also shows how it was reached: the declaration snapshot, the
+  baseline, the rule hits, the signals, the plugin calls and the random draw. The `integrator` role
+  (a connector that can submit any declaration it likes) has only the first, so it cannot use the
+  service to probe the rules or the random control group.
+
+### Plugins
+
+- The core shares no secret with a plugin. It signs short-lived RS256 tokens with its own key and
+  publishes the public key at `GET /.well-known/jwks.json`.
+- A service token (the core calling a signal provider) lives 60 seconds and is bound to one plugin
+  by its audience. The API itself rejects service tokens.
+- A delegated token (a user calling an assistant) is bound to one plugin, lives
+  `PORTORIUM_PLUGIN_TOKEN_TTL_SECONDS` (900 by default) and is read-only: it can read decisions
+  (in the view the user's own roles allow), rules and policies that the user's roles allow, and
+  nothing else. It cannot be used to obtain another token. Delegated tokens are issued only for
+  plugins of kind `assistant`, and the API stops accepting one as soon as its plugin is disabled.
+- A plugin's `base_url` host must be in `PORTORIUM_PLUGIN_ALLOWED_HOSTS` when that list is set. In
+  production an empty list means no plugin can be registered, and a `base_url` must use `https`.
+  Both are checked when a manifest is registered and again before every call, so tightening the
+  allowlist takes effect without touching the registry. The core does not follow redirects when it
+  calls a plugin.
+- A plugin starts disabled and is enabled explicitly, with a reason. Replacing the manifest of an
+  enabled plugin disables it again.
+- A plugin that times out, fails or returns an invalid answer never fails a decision. The failure is
+  recorded on the decision. The same holds for a plugin whose stored manifest no longer validates or
+  whose address is no longer allowed: it is skipped and recorded. Signals a plugin did not declare
+  in its manifest are dropped.
+- `timeout_ms` bounds the whole call to a plugin (connection, headers and body). An answer larger
+  than 1 MB, or one sent with a `Content-Encoding`, is refused without being decompressed.
+
+### Random control group
+
+- Selection is `HMAC-SHA256(seed, declaration id)` compared with the sampling rate. Without the seed
+  a selection cannot be predicted, and resubmitting or amending a declaration does not change its
+  draw.
+- The seed is a secret of at least 32 bytes. A decision records the seed's public identifier
+  (`PORTORIUM_SAMPLING_SEED_ID`), never the seed.
+- Declaration identifiers are restricted to plain ASCII letters, digits and `. _ / : -`, so an
+  identifier cannot be varied with whitespace or invisible characters to obtain another draw or a
+  second decision.
+
+### Audit log
+
+- Every state change writes an audit entry in the same database transaction as the change.
+- Each entry stores the SHA-256 hash of the previous entry's hash and its own content. Altering or
+  removing an entry breaks the chain, and verification reports the first invalid entry.
+- The application has no path that updates or deletes an audit entry.
+- The audit entry of a decision records hashes of its declaration snapshot, its result, its
+  evaluated rule versions and its plugin calls, together with its outcome, policy version and seed
+  identifier. The entries of a policy and of a rule version record a hash of their content.
+  `POST /v1/decisions/{id}/verify` compares the stored rows with those hashes before it replays the
+  decision, so a row rewritten consistently with itself is still reported as a mismatch.
+- On PostgreSQL, triggers refuse: any `UPDATE`, `DELETE` or `TRUNCATE` on the audit log and on
+  decisions; any `DELETE` or `TRUNCATE` on rule versions and policy versions; any change to the
+  content of a rule version that has left draft; any change to a policy document. See the limits
+  below for what these triggers do not protect against.
+
+### Data handling
+
+- Requests larger than `PORTORIUM_MAX_REQUEST_BYTES` are refused.
+- Error responses carry a stable code and a message. They never contain exception text or stack
+  traces.
+- Logs never contain tokens, secrets or full declarations.
+- No secret is stored in the repository. Settings are read from the environment and validated at
+  startup; an invalid configuration stops the service.
+
+### Known limits
+
+These are properties of version 0.1, stated so that nobody relies on more than the code does.
+
+- **A role that owns the tables can rewrite history.** The hash chain is not keyed and is not
+  anchored outside the database, and the PostgreSQL triggers can be disabled or dropped by the role
+  that owns the tables. Such a role can change rows, recompute every hash that binds them and leave
+  a database that verifies. The triggers and the chain protect against the application's own code
+  paths, against a query injected through the application, and against casual edits; they do not
+  protect against a database owner. Mitigations, neither of which is built in: run the migrations
+  as an owner role and the service as a separate role that has only `SELECT`, `INSERT` and the
+  `UPDATE` it needs; and record the audit head (`GET /v1/audit/verify` plus the latest entry's
+  hash) somewhere outside the database on a schedule, so a rewritten chain no longer matches.
+- **No rate limiting and no circuit breaker.** The service does not limit request rates, and it
+  keeps calling a plugin that keeps failing. Put rate limiting at the gateway.
+- **A slow plugin delays decisions.** Each decision waits for every enabled signal provider, up to
+  that provider's `timeout_ms`. A plugin that never answers costs its full timeout on every
+  decision until it is disabled. A plugin that answers very slowly can also keep a worker thread
+  busy for some time after its deadline has passed; the decision itself does not wait for it.
+- **Rule approval and policy approval are not serialised against each other.** A rule checked
+  against policy version N can be approved just after version N+1 took effect, and so become active
+  with a channel or control type the active policy does not define. The engine does not apply such
+  a hit; it reports it in the decision's `warnings`.
+- **Retiring a rule needs one approver.** Retiring only ever removes a control, but it is a single
+  person's decision. So is pausing.
+- **Pausing or retiring a rule that other rules reference** makes those references unknown, and a
+  rule whose condition depends on an unknown reference does not fire. The API does not warn about
+  it.
+- **Writes are serialised.** Every state change appends to the audit log, which takes a lock on one
+  row. Throughput of writes, including decisions, is bounded by it.
+- **The interactive documentation is open in development mode.** `/docs`, `/redoc` and
+  `/openapi.json` need no token when `PORTORIUM_ENV=development`.
+- **A delegated token cannot be revoked on its own.** It stays valid until it expires or its plugin
+  is disabled, and it carries the roles the user had when it was issued.
+- **One platform signing key, no rotation.** Changing `PORTORIUM_SIGNING_KEY_PEM` invalidates every
+  platform token at once.
+- **The identity provider's key set may be fetched over plain HTTP** if `PORTORIUM_OIDC_JWKS_URL`
+  says so. Use an `https` URL.
+- The service does not terminate TLS.
+
+## Hardening checklist for operators
+
+Before a deployment handles real declarations:
+
+- [ ] **Production mode.** Set `PORTORIUM_ENV=production`. The service then refuses development
+      sign-in, a non-PostgreSQL database and a missing signing key.
+- [ ] **PostgreSQL, with two roles.** Apply migrations with `portorium db upgrade` as a role that
+      owns the tables; this also installs the triggers that protect the audit log, decisions, rule
+      versions and policy versions. Run the service as a different role that does not own them and
+      has only the grants it needs. A role that owns the tables can remove the triggers. Restrict
+      who else can connect to the database, and back it up.
+- [ ] **Anchor the audit log outside the database.** On a schedule, store the latest audit entry's
+      sequence number and hash somewhere the database administrators cannot write. Compare on the
+      next run.
+- [ ] **A real identity provider.** Set `PORTORIUM_AUTH_MODE=oidc` with `PORTORIUM_OIDC_ISSUER`,
+      `PORTORIUM_OIDC_AUDIENCE` and `PORTORIUM_OIDC_JWKS_URL`. Point `PORTORIUM_OIDC_ROLES_CLAIM` at
+      the claim that carries roles. Do not set `PORTORIUM_DEV_AUTH_SECRET`.
+- [ ] **Roles.** Give each person the fewest roles they need. Make sure rule authors and rule
+      approvers are different people in practice, and that at least two people can approve a policy.
+- [ ] **Your own signing key.** Generate an RSA key (`openssl genrsa 2048`) and provide it as
+      `PORTORIUM_SIGNING_KEY_PEM` from a secret store. Never reuse a key from an example.
+- [ ] **Your own sampling seed.** Generate it (`openssl rand -hex 32`), provide it as
+      `PORTORIUM_SAMPLING_SEED` from a secret store, and label it with `PORTORIUM_SAMPLING_SEED_ID`.
+      Limit who can read it: whoever holds the seed can predict selections.
+- [ ] **Seed rotation.** When you replace the seed, change the seed identifier with it. Keep retired
+      seeds in the secret store under their identifiers: a past decision can only be verified by a
+      service configured with the seed it was drawn with.
+- [ ] **TLS at the edge.** Run the service behind a reverse proxy or gateway that terminates TLS,
+      and do not expose port 8000 directly. Set `PORTORIUM_PUBLIC_URL` to the external HTTPS URL;
+      plugins check it as the issuer of platform tokens.
+- [ ] **Plugin allowlist.** List the exact hosts of the plugins you run in
+      `PORTORIUM_PLUGIN_ALLOWED_HOSTS`, and serve them over `https`. Run plugins on a network the
+      core can reach and the public cannot.
+- [ ] **Connector accounts.** Give a connector's service account the `integrator` role and nothing
+      else, so that it receives decisions without the reasons behind them.
+- [ ] **Limits at the gateway.** Add rate limiting and request logging at the gateway. Keep
+      `PORTORIUM_MAX_REQUEST_BYTES` as low as your declarations allow.
+- [ ] **Verification as a routine.** Verify the audit chain and a sample of past decisions on a
+      schedule, and alert when either check fails.
+- [ ] **Not the evaluation stack.** Do not run `compose.yaml` in production. It uses development
+      sign-in and a database password from a local file.
