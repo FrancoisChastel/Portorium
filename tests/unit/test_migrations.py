@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import Engine, inspect, text
+from sqlalchemy.exc import DBAPIError
+
+from portorium.audit import service as audit
+from portorium.db import create_db_engine
+from portorium.migrate import alembic_config, upgrade_to_head
+from portorium.orm import Base
+from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON
+
+postgres_only = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
+
+
+def _differences(engine: Engine) -> list[object]:
+    with engine.connect() as connection:
+        context = MigrationContext.configure(connection, opts={"compare_type": True})
+        return list(compare_metadata(context, Base.metadata))
+
+
+def test_migration_on_sqlite_produces_exactly_the_mapped_schema(tmp_path: Path) -> None:
+    url = f"sqlite:///{tmp_path / 'portorium.db'}"
+
+    upgrade_to_head(url)
+
+    engine = create_db_engine(url)
+    assert _differences(engine) == []
+    tables = set(inspect(engine).get_table_names())
+    assert tables == {*Base.metadata.tables, "alembic_version"}
+
+
+def test_migration_seeds_the_chain_head(tmp_path: Path) -> None:
+    url = f"sqlite:///{tmp_path / 'portorium.db'}"
+    upgrade_to_head(url)
+
+    with create_db_engine(url).connect() as connection:
+        head = connection.execute(text("SELECT id, last_seq, last_hash FROM audit_head")).one()
+
+    assert tuple(head) == (1, 0, audit.GENESIS_HASH)
+
+
+def test_migration_can_be_rolled_back(tmp_path: Path) -> None:
+    from alembic import command
+
+    url = f"sqlite:///{tmp_path / 'portorium.db'}"
+    upgrade_to_head(url)
+
+    command.downgrade(alembic_config(url), "base")
+
+    assert inspect(create_db_engine(url)).get_table_names() == ["alembic_version"]
+
+
+def test_migration_reads_the_database_url_from_settings_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from alembic import command
+    from alembic.config import Config
+
+    from portorium.settings import get_settings
+    from tests.support import settings_values
+
+    url = f"sqlite:///{tmp_path / 'from-settings.db'}"
+    for name, value in settings_values(database_url=url, plugin_allowed_hosts="").items():
+        if value is not None:
+            monkeypatch.setenv(f"PORTORIUM_{name.upper()}", str(value))
+    get_settings.cache_clear()
+    repository_root = Path(__file__).resolve().parents[2]
+
+    try:
+        command.upgrade(Config(repository_root / "alembic.ini"), "head")
+    finally:
+        get_settings.cache_clear()
+
+    assert "decisions" in inspect(create_db_engine(url)).get_table_names()
+
+
+@postgres_only
+def test_migration_on_postgresql_produces_exactly_the_mapped_schema(engine: Engine) -> None:
+    assert _differences(engine) == []
+
+
+@postgres_only
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE audit_log SET actor = 'mallory'",
+        "DELETE FROM audit_log",
+        "TRUNCATE audit_log",
+    ],
+    ids=["update", "delete", "truncate"],
+)
+def test_postgresql_trigger_refuses_changes_to_the_audit_log(
+    engine: Engine, statement: str
+) -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO audit_log (seq, occurred_at, actor, action, entity_type, entity_id,"
+                " details, prev_hash, hash) VALUES (1, now(), 'alice', 'rule.created', 'rule',"
+                " 'R-1', '{}', :zeros, :zeros)"
+            ),
+            {"zeros": audit.GENESIS_HASH},
+        )
+
+    with pytest.raises(DBAPIError, match="append-only"), engine.begin() as connection:
+        connection.execute(text(statement))
+
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT actor FROM audit_log")).scalar_one() == "alice"

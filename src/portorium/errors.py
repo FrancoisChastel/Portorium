@@ -1,0 +1,76 @@
+"""Errors the API reports to clients.
+
+Each carries a stable ``code`` and a message written for the client. Nothing
+from an underlying exception is ever copied into them.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+
+class ApiError(Exception):
+    status_code = 500
+    code = "internal_error"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        details: Any = None,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.message = message
+        self.details = details
+        self.headers = dict(headers or {})
+
+
+class Unauthenticated(ApiError):
+    status_code = 401
+    code = "unauthenticated"
+
+    def __init__(self, message: str = "A valid bearer token is required.") -> None:
+        super().__init__(message, headers={"WWW-Authenticate": "Bearer"})
+
+
+class Forbidden(ApiError):
+    status_code = 403
+    code = "forbidden"
+
+    def __init__(self, message: str = "You do not have permission to do this.") -> None:
+        super().__init__(message)
+
+
+class SeparationOfDuties(ApiError):
+    status_code = 403
+    code = "separation_of_duties"
+
+
+class NotFound(ApiError):
+    status_code = 404
+    code = "not_found"
+
+
+class Conflict(ApiError):
+    status_code = 409
+    code = "conflict"
+
+
+class DeclarationConflict(Conflict):
+    code = "declaration_conflict"
+
+
+class NoActivePolicy(Conflict):
+    code = "no_active_policy"
+
+
+class PayloadTooLarge(ApiError):
+    status_code = 413
+    code = "payload_too_large"
+
+
+class InvalidRequest(ApiError):
+    status_code = 422
+    code = "invalid_request"

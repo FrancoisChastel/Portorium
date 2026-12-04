@@ -1,0 +1,130 @@
+"""Runtime configuration, read from ``PORTORIUM_*`` environment variables.
+
+Every combination that would be unsafe to run (development sign-in in
+production, a guessable sampling seed, an identity provider that is only half
+configured) is refused here, so a misconfigured deployment stops at startup
+instead of serving requests.
+"""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from portorium.decisions.sampler import MIN_SEED_BYTES
+
+ENV_PREFIX = "PORTORIUM_"
+MIN_DEV_SECRET_CHARS = 32
+
+
+def _env(field: str) -> str:
+    return f"{ENV_PREFIX}{field.upper()}"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore", frozen=True)
+
+    env: Literal["development", "production"] = "development"
+    database_url: str = "sqlite:///./portorium.db"
+    auth_mode: Literal["oidc", "dev"] = "oidc"
+    oidc_issuer: str | None = None
+    oidc_audience: str | None = None
+    oidc_jwks_url: str | None = None
+    oidc_roles_claim: str = Field(default="roles", min_length=1)
+    dev_auth_secret: SecretStr | None = None
+    sampling_seed: SecretStr
+    sampling_seed_id: str = Field(min_length=1, max_length=64)
+    signing_key_pem: SecretStr | None = None
+    public_url: str = "http://localhost:8000"
+    plugin_allowed_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    plugin_token_ttl_seconds: int = Field(default=900, ge=1, le=86_400)
+    max_request_bytes: int = Field(default=1_000_000, ge=1)
+
+    @field_validator("plugin_allowed_hosts", mode="before")
+    @classmethod
+    def _parse_hosts(cls, value: object) -> object:
+        """Accept ``a.example,b.example`` as well as a JSON list in the environment."""
+        if not isinstance(value, str):
+            return value
+        text = value.strip()
+        if text.startswith("["):
+            return json.loads(text)
+        return [host for part in text.split(",") if (host := part.strip())]
+
+    @field_validator("plugin_allowed_hosts")
+    @classmethod
+    def _lowercase_hosts(cls, value: list[str]) -> list[str]:
+        return [host.lower() for host in value]
+
+    @field_validator("public_url")
+    @classmethod
+    def _strip_trailing_slash(cls, value: str) -> str:
+        return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def _is_safe_to_run(self) -> Settings:
+        problems = [*self._seed_problems(), *self._auth_problems(), *self._production_problems()]
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
+    def _seed_problems(self) -> list[str]:
+        if len(self.sampling_seed_bytes) < MIN_SEED_BYTES:
+            return [f"{_env('sampling_seed')} must be at least {MIN_SEED_BYTES} bytes"]
+        return []
+
+    def _auth_problems(self) -> list[str]:
+        if self.auth_mode == "dev":
+            secret = self.dev_auth_secret
+            if secret is None or len(secret.get_secret_value()) < MIN_DEV_SECRET_CHARS:
+                return [
+                    f"{_env('dev_auth_secret')} must be at least {MIN_DEV_SECRET_CHARS} "
+                    f"characters when {_env('auth_mode')}=dev"
+                ]
+            return []
+        problems = [
+            f"{_env(name)} is required when {_env('auth_mode')}=oidc"
+            for name in ("oidc_issuer", "oidc_audience", "oidc_jwks_url")
+            if not getattr(self, name)
+        ]
+        if self.oidc_issuer is not None and self.oidc_issuer.rstrip("/") == self.public_url:
+            problems.append(
+                f"{_env('public_url')} must differ from {_env('oidc_issuer')}: the issuer "
+                "tells platform-signed tokens apart from the identity provider's"
+            )
+        return problems
+
+    def _production_problems(self) -> list[str]:
+        if self.env != "production":
+            return []
+        problems = []
+        if not self.database_url.startswith("postgresql"):
+            problems.append(f"{_env('database_url')} must be a postgresql URL in production")
+        if self.auth_mode == "dev":
+            problems.append(f"{_env('auth_mode')}=dev is not allowed in production")
+        if self.signing_key_pem is None:
+            problems.append(f"{_env('signing_key_pem')} is required in production")
+        return problems
+
+    @property
+    def sampling_seed_bytes(self) -> bytes:
+        return self.sampling_seed.get_secret_value().encode("utf-8")
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
+
+
+def describe_errors(error: ValidationError) -> str:
+    """One line per problem, naming the environment variable and never its value."""
+    lines = []
+    for item in error.errors(include_input=False, include_url=False, include_context=False):
+        message = str(item["msg"]).removeprefix("Value error, ")
+        location = item["loc"]
+        lines.append(f"{_env(str(location[0]))}: {message}" if location else message)
+    return "\n".join(lines)

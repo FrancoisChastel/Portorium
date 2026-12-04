@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import pytest
+
+from portorium.auth.permissions import DELEGATED_PERMISSIONS, ROLE_PERMISSIONS, Permission
+from portorium.auth.principal import Principal
+
+P = Permission
+
+EXPECTED = {
+    "integrator": {P.DECISIONS_CREATE, P.DECISIONS_READ},
+    "verifier": {P.DECISIONS_READ, P.DECISIONS_INSPECT, P.PLUGINS_READ, P.PLUGINS_USE},
+    "rule_author": {
+        P.RULES_READ,
+        P.RULES_WRITE,
+        P.POLICIES_READ,
+        P.DECISIONS_READ,
+        P.DECISIONS_INSPECT,
+        P.PLUGINS_READ,
+        P.PLUGINS_USE,
+    },
+    "rule_approver": {
+        P.RULES_READ,
+        P.RULES_APPROVE,
+        P.RULES_PAUSE,
+        P.POLICIES_READ,
+        P.DECISIONS_READ,
+        P.DECISIONS_INSPECT,
+        P.PLUGINS_READ,
+        P.PLUGINS_USE,
+    },
+    "risk_admin": {
+        P.RULES_READ,
+        P.RULES_PAUSE,
+        P.POLICIES_READ,
+        P.POLICIES_WRITE,
+        P.POLICIES_APPROVE,
+        P.PLUGINS_READ,
+        P.PLUGINS_MANAGE,
+        P.PLUGINS_USE,
+        P.DECISIONS_READ,
+        P.DECISIONS_INSPECT,
+        P.DECISIONS_VERIFY,
+        P.AUDIT_READ,
+    },
+    "auditor": {
+        P.RULES_READ,
+        P.POLICIES_READ,
+        P.DECISIONS_READ,
+        P.DECISIONS_INSPECT,
+        P.DECISIONS_VERIFY,
+        P.PLUGINS_READ,
+        P.AUDIT_READ,
+    },
+}
+
+
+def test_role_table_matches_the_specification() -> None:
+    assert {role: set(granted) for role, granted in ROLE_PERMISSIONS.items()} == EXPECTED
+
+
+@pytest.mark.parametrize("role", sorted(EXPECTED))
+def test_each_role_has_exactly_its_permissions(role: str) -> None:
+    principal = Principal(subject="someone", roles=frozenset({role}))
+
+    assert {p for p in Permission if principal.has(p)} == EXPECTED[role]
+
+
+def test_unknown_roles_grant_nothing() -> None:
+    principal = Principal(subject="someone", roles=frozenset({"superuser", "admin"}))
+
+    assert not any(principal.has(p) for p in Permission)
+
+
+def test_roles_combine() -> None:
+    principal = Principal(subject="someone", roles=frozenset({"integrator", "auditor"}))
+
+    assert principal.has(P.DECISIONS_CREATE)
+    assert principal.has(P.AUDIT_READ)
+
+
+def test_integrator_is_the_only_decision_reader_that_cannot_inspect() -> None:
+    readers = {role for role, granted in EXPECTED.items() if P.DECISIONS_READ in granted}
+    inspectors = {role for role, granted in EXPECTED.items() if P.DECISIONS_INSPECT in granted}
+
+    assert readers - inspectors == {"integrator"}
+
+
+def test_delegated_principal_is_limited_to_reading_decisions_rules_and_policies() -> None:
+    principal = Principal(
+        subject="someone", roles=frozenset(EXPECTED), delegated_plugin="legal-assistant"
+    )
+
+    assert {p for p in Permission if principal.has(p)} == set(DELEGATED_PERMISSIONS)
+    assert set(DELEGATED_PERMISSIONS) == {
+        P.DECISIONS_READ,
+        P.DECISIONS_INSPECT,
+        P.RULES_READ,
+        P.POLICIES_READ,
+    }
+
+
+def test_delegation_never_adds_a_permission_the_roles_lack() -> None:
+    principal = Principal(
+        subject="someone", roles=frozenset({"integrator"}), delegated_plugin="legal-assistant"
+    )
+
+    assert {p for p in Permission if principal.has(p)} == {P.DECISIONS_READ}

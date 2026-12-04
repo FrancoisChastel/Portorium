@@ -1,0 +1,214 @@
+"""Take, store and read decisions.
+
+The engine decides; this module gathers its arguments (policy, rules in
+effect, plugin signals) and stores the result with everything needed to
+recompute it later.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from importlib.metadata import version as package_version
+from typing import Any
+
+import httpx
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from portorium.audit import service as audit
+from portorium.db import utcnow
+from portorium.decisions.binding import DECISION_CREATED, ENTITY, bound_facts
+from portorium.decisions.engine import DecisionResult, decide
+from portorium.decisions.orm import Decision
+from portorium.decisions.policy_service import active_policy, document_of
+from portorium.declarations.models import Declaration
+from portorium.errors import DeclarationConflict, NoActivePolicy, NotFound
+from portorium.plugins.client import PluginCall, fetch_signals
+from portorium.plugins.service import signal_providers
+from portorium.rules.models import EffectiveRule
+from portorium.rules.service import effective_rules
+from portorium.settings import Settings
+
+ENGINE_VERSION = package_version("portorium")
+
+
+class DecisionSummary(BaseModel):
+    """The outcome, for a caller that may know what was decided but not why."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    declaration_id: str
+    declaration_version: int
+    channel: str
+    control_type: str
+    policy_version: int
+    decided_at: datetime
+
+
+class DecisionOut(BaseModel):
+    """The outcome with everything behind it: snapshot, rule hits, signals, random draw."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    declaration_id: str
+    declaration_version: int
+    declaration: dict[str, Any]
+    policy_version: int
+    channel: str
+    control_type: str
+    baseline_channel: str
+    baseline_control_type: str
+    result: dict[str, Any]
+    evaluated_rules: list[dict[str, Any]]
+    plugin_calls: list[dict[str, Any]]
+    seed_id: str
+    engine_version: str
+    decided_at: datetime
+    requested_by: str
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionRuntime:
+    """What a decision needs besides the database: the seed, the plugin
+    allowlist and the way to reach plugins."""
+
+    settings: Settings
+    http: httpx.Client
+    issue_service_token: Callable[[str], str]
+    request_id: str
+
+
+def find_decision(session: Session, declaration_id: str, version: int) -> Decision | None:
+    return session.execute(
+        select(Decision).where(
+            Decision.declaration_id == declaration_id, Decision.declaration_version == version
+        )
+    ).scalar_one_or_none()
+
+
+def get_decision(session: Session, decision_id: str) -> Decision:
+    decision = session.get(Decision, decision_id)
+    if decision is None:
+        raise NotFound(f"Decision {decision_id} does not exist.")
+    return decision
+
+
+def list_for_declaration(session: Session, declaration_id: str, limit: int) -> list[Decision]:
+    statement = (
+        select(Decision)
+        .where(Decision.declaration_id == declaration_id)
+        .order_by(Decision.declaration_version.desc())
+        .limit(limit)
+    )
+    return list(session.execute(statement).scalars())
+
+
+def _replayed(existing: Decision, declaration: Declaration) -> Decision:
+    """The stored decision, provided it was taken on the same content.
+
+    Both sides go through the model, so ``"10000"`` and ``10000.0`` are the
+    same declaration and a changed value is not.
+    """
+    if Declaration.model_validate(existing.declaration) != declaration:
+        raise DeclarationConflict(
+            "A decision already exists for this declaration version with different content. "
+            "An amendment must carry a higher version."
+        )
+    return existing
+
+
+def _new_decision(
+    declaration: Declaration,
+    policy_version: int,
+    rules: list[EffectiveRule],
+    calls: list[PluginCall],
+    result: DecisionResult,
+    actor: str,
+    decided_at: datetime,
+) -> Decision:
+    return Decision(
+        id=str(uuid.uuid4()),
+        declaration_id=declaration.declaration_id,
+        declaration_version=declaration.version,
+        declaration=declaration.model_dump(mode="json"),
+        policy_version=policy_version,
+        channel=result.outcome.channel,
+        control_type=result.outcome.control_type,
+        baseline_channel=result.baseline.channel,
+        baseline_control_type=result.baseline.control_type,
+        result=result.model_dump(mode="json"),
+        evaluated_rules=[{"rule_id": rule.rule_id, "version": rule.version} for rule in rules],
+        plugin_calls=[call.model_dump(mode="json") for call in calls],
+        seed_id=result.random.seed_id,
+        engine_version=ENGINE_VERSION,
+        decided_at=decided_at,
+        requested_by=actor,
+    )
+
+
+def _store(session: Session, decision: Decision, declaration: Declaration) -> tuple[Decision, bool]:
+    """Insert the decision and its audit entry together.
+
+    If another request decided the same declaration version first, the
+    unique constraint rejects this insert; that request's decision is the
+    one that stands.
+    """
+    try:
+        session.add(decision)
+        session.flush()
+        audit.append(
+            session,
+            decision.requested_by,
+            DECISION_CREATED,
+            ENTITY,
+            decision.id,
+            bound_facts(decision),
+        )
+    except IntegrityError:
+        session.rollback()
+        winner = find_decision(session, declaration.declaration_id, declaration.version)
+        if winner is None:
+            raise
+        return _replayed(winner, declaration), False
+    return decision, True
+
+
+def create_decision(
+    session: Session, declaration: Declaration, actor: str, runtime: DecisionRuntime
+) -> tuple[Decision, bool]:
+    """Decide a declaration version once. Returns the decision and whether it is new."""
+    policy = active_policy(session)
+    if policy is None:
+        raise NoActivePolicy("No decision policy is active.")
+    existing = find_decision(session, declaration.declaration_id, declaration.version)
+    if existing is not None:
+        return _replayed(existing, declaration), False
+    decided_at = utcnow()
+    policy_version, document = policy.version, document_of(policy)
+    rules = effective_rules(session, declaration, decided_at)
+    providers, skipped = signal_providers(session, runtime.settings)
+    # Nothing has been written yet: this only ends the read transaction, so no
+    # database connection is held while plugins are being called.
+    session.commit()
+    signals, answered = fetch_signals(
+        providers, declaration, runtime.request_id, runtime.issue_service_token, runtime.http
+    )
+    calls = sorted([*skipped, *answered], key=lambda call: call.plugin_id)
+    settings = runtime.settings
+    result = decide(
+        declaration,
+        rules,
+        signals,
+        document,
+        settings.sampling_seed_bytes,
+        settings.sampling_seed_id,
+    )
+    decision = _new_decision(declaration, policy_version, rules, calls, result, actor, decided_at)
+    return _store(session, decision, declaration)

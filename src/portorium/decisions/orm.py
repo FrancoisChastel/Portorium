@@ -1,0 +1,41 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Integer, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from portorium.db import Base, JSONType, UTCDateTime
+
+
+class Decision(Base):
+    """A decision and everything needed to recompute it.
+
+    The unique constraint makes one decision per declaration version a
+    property of the database, whatever two concurrent requests do.
+    """
+
+    __tablename__ = "decisions"
+    __table_args__ = (
+        UniqueConstraint(
+            "declaration_id", "declaration_version", name="uq_decisions_declaration_version"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    declaration_id: Mapped[str] = mapped_column(String(64))
+    declaration_version: Mapped[int] = mapped_column(Integer)
+    declaration: Mapped[dict[str, Any]] = mapped_column(JSONType)
+    policy_version: Mapped[int] = mapped_column(Integer)
+    channel: Mapped[str] = mapped_column(String(32))
+    control_type: Mapped[str] = mapped_column(String(32))
+    baseline_channel: Mapped[str] = mapped_column(String(32))
+    baseline_control_type: Mapped[str] = mapped_column(String(32))
+    result: Mapped[dict[str, Any]] = mapped_column(JSONType)
+    evaluated_rules: Mapped[list[dict[str, Any]]] = mapped_column(JSONType)
+    plugin_calls: Mapped[list[dict[str, Any]]] = mapped_column(JSONType)
+    seed_id: Mapped[str] = mapped_column(String(64))
+    engine_version: Mapped[str] = mapped_column(String(32))
+    decided_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    requested_by: Mapped[str] = mapped_column(String(256))

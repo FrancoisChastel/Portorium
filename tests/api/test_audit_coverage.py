@@ -1,0 +1,221 @@
+"""Every route that changes state writes exactly one audit entry, in the same transaction."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from portorium.audit.orm import AuditEntry
+from portorium.orm import Base
+from tests.factories import declaration_payload, policy_payload
+from tests.support import (
+    ADMIN,
+    APPROVER,
+    AUTHOR,
+    INTEGRATOR,
+    OTHER_ADMIN,
+    active_policy,
+    active_rule,
+    data,
+    draft_rule,
+    enabled_plugin,
+    manifest_payload,
+    rule_payload,
+    submit_rule,
+)
+
+Call = tuple[str, str, Any, dict[str, str]]
+"""method, path, JSON body, headers"""
+ASSISTANT = {
+    "id": "legal-assistant",
+    "kind": "assistant",
+    "signals": [],
+    "base_url": "http://legal.test",
+}
+
+
+def _version_path(rule: dict[str, Any], action: str = "") -> str:
+    base = f"/v1/rules/{rule['rule_id']}/versions/{rule['version']}"
+    return f"{base}/{action}" if action else base
+
+
+def _create_rule(client: TestClient) -> Call:
+    return "POST", "/v1/rules", rule_payload(), AUTHOR
+
+
+def _create_version(client: TestClient) -> Call:
+    rule = active_rule(client)
+    return "POST", f"/v1/rules/{rule['rule_id']}/versions", rule_payload(), AUTHOR
+
+
+def _update_draft(client: TestClient) -> Call:
+    return "PUT", _version_path(draft_rule(client)), rule_payload(title="Edited"), AUTHOR
+
+
+def _submit(client: TestClient) -> Call:
+    return "POST", _version_path(draft_rule(client), "submit"), None, AUTHOR
+
+
+def _in_review(client: TestClient) -> dict[str, Any]:
+    rule = draft_rule(client)
+    submit_rule(client, rule)
+    return rule
+
+
+def _approve(client: TestClient) -> Call:
+    return "POST", _version_path(_in_review(client), "approve"), None, APPROVER
+
+
+def _reject(client: TestClient) -> Call:
+    return "POST", _version_path(_in_review(client), "reject"), {"comment": "no"}, APPROVER
+
+
+def _pause(client: TestClient) -> Call:
+    return "POST", _version_path(active_rule(client), "pause"), {"reason": "noise"}, APPROVER
+
+
+def _resume(client: TestClient) -> Call:
+    rule = active_rule(client)
+    client.post(_version_path(rule, "pause"), json={"reason": "noise"}, headers=APPROVER)
+    return "POST", _version_path(rule, "resume"), None, APPROVER
+
+
+def _retire(client: TestClient) -> Call:
+    return "POST", _version_path(active_rule(client), "retire"), {"reason": "old"}, APPROVER
+
+
+def _create_policy(client: TestClient) -> Call:
+    return "POST", "/v1/policies", policy_payload(), ADMIN
+
+
+def _draft_policy(client: TestClient) -> int:
+    version: int = data(client.post("/v1/policies", json=policy_payload(), headers=ADMIN))[
+        "version"
+    ]
+    return version
+
+
+def _approve_policy(client: TestClient) -> Call:
+    return "POST", f"/v1/policies/{_draft_policy(client)}/approve", None, OTHER_ADMIN
+
+
+def _reject_policy(client: TestClient) -> Call:
+    path = f"/v1/policies/{_draft_policy(client)}/reject"
+    return "POST", path, {"comment": "no"}, OTHER_ADMIN
+
+
+def _register_plugin(client: TestClient) -> Call:
+    return "POST", "/v1/plugins", manifest_payload(), ADMIN
+
+
+def _replace_manifest(client: TestClient) -> Call:
+    enabled_plugin(client)
+    return "PUT", "/v1/plugins/ml-scorer", manifest_payload(version="2.0.0"), ADMIN
+
+
+def _enable_plugin(client: TestClient) -> Call:
+    client.post("/v1/plugins", json=manifest_payload(), headers=ADMIN)
+    return "POST", "/v1/plugins/ml-scorer/enable", {"reason": "evaluated"}, ADMIN
+
+
+def _disable_plugin(client: TestClient) -> Call:
+    enabled_plugin(client)
+    return "POST", "/v1/plugins/ml-scorer/disable", {"reason": "drift"}, ADMIN
+
+
+def _issue_token(client: TestClient) -> Call:
+    enabled_plugin(client, **ASSISTANT)
+    return "POST", "/v1/plugins/legal-assistant/token", None, AUTHOR
+
+
+def _decide(client: TestClient) -> Call:
+    active_policy(client)
+    return "POST", "/v1/decisions", declaration_payload(), INTEGRATOR
+
+
+MUTATIONS: dict[str, Callable[[TestClient], Call]] = {
+    "rule.created": _create_rule,
+    "rule.version_created": _create_version,
+    "rule.updated": _update_draft,
+    "rule.submitted": _submit,
+    "rule.approved": _approve,
+    "rule.rejected": _reject,
+    "rule.paused": _pause,
+    "rule.resumed": _resume,
+    "rule.retired": _retire,
+    "policy.created": _create_policy,
+    "policy.approved": _approve_policy,
+    "policy.rejected": _reject_policy,
+    "plugin.registered": _register_plugin,
+    "plugin.updated": _replace_manifest,
+    "plugin.enabled": _enable_plugin,
+    "plugin.disabled": _disable_plugin,
+    "plugin.token_issued": _issue_token,
+    "decision.created": _decide,
+}
+
+
+def _actions(db: Session) -> list[str]:
+    db.expire_all()
+    return list(db.execute(select(AuditEntry.action).order_by(AuditEntry.seq)).scalars())
+
+
+def _everything(db: Session) -> dict[str, list[tuple[Any, ...]]]:
+    """Every row of every table, to prove that nothing at all changed."""
+    db.expire_all()
+    snapshot = {}
+    for table in Base.metadata.sorted_tables:
+        rows = db.execute(select(table)).all()
+        snapshot[table.name] = sorted((tuple(row) for row in rows), key=repr)
+    db.rollback()
+    return snapshot
+
+
+def test_the_table_covers_every_route_that_changes_state(client: TestClient) -> None:
+    documented = {
+        (method.upper(), path)
+        for path, operations in client.get("/openapi.json").json()["paths"].items()
+        for method in operations
+        if method.upper() != "GET"
+    }
+
+    # Verification reads and reports; it is the one non-GET route that changes nothing.
+    assert len(documented) - 1 == len(MUTATIONS)
+    assert ("POST", "/v1/decisions/{decision_id}/verify") in documented
+
+
+@pytest.mark.parametrize("action", sorted(MUTATIONS))
+def test_mutating_route_writes_its_audit_action_exactly_once(
+    client: TestClient, db: Session, action: str
+) -> None:
+    method, path, body, headers = MUTATIONS[action](client)
+    before = _actions(db)
+
+    response = client.request(method, path, json=body, headers=headers)
+
+    assert response.status_code in {200, 201}, response.text
+    assert _actions(db) == [*before, action]
+    assert data(client.get("/v1/audit/verify", headers=ADMIN))["valid"] is True
+
+
+@pytest.mark.parametrize("action", sorted(MUTATIONS))
+def test_change_is_not_persisted_when_its_audit_entry_cannot_be_written(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch, action: str
+) -> None:
+    method, path, body, headers = MUTATIONS[action](client)
+    before = _everything(db)
+
+    def refuse(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("the audit log cannot be written")
+
+    with monkeypatch.context() as patched:
+        patched.setattr("portorium.audit.service.append", refuse)
+        response = client.request(method, path, json=body, headers=headers)
+
+    assert response.status_code == 500
+    assert _everything(db) == before

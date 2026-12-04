@@ -1,0 +1,13 @@
+{
+  "id": "value-outlier",
+  "name": "Value outlier scorer",
+  "version": "0.1.0",
+  "kind": "signal_provider",
+  "base_url": "http://value-outlier:8080",
+  "contract_version": "1",
+  "description": "Example plugin. Scores how far a declaration's value per kilogram falls below a reference. A toy heuristic, not a valuation method.",
+  "license": "AGPL-3.0-or-later",
+  "signals": ["low_value_per_kg"],
+  "timeout_ms": 1500,
+  "health_path": "/health"
+}
