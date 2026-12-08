@@ -51,19 +51,16 @@ ENV
 fi
 
 # The settings, the secrets and the key go to the API's own commands only, never into this shell
-# or the console's development server.
-with_api_settings() {
-  (
-    set -a
-    # shellcheck disable=SC1091
-    source "$DEV_DIR/env"
-    set +a
-    PORTORIUM_SIGNING_KEY_PEM="$(cat "$DEV_DIR/signing-key.pem")"
-    export PORTORIUM_SIGNING_KEY_PEM
-    export PORTORIUM_DEV_SIGN_IN=true
-    export PORTORIUM_CONSOLE_DIR="$ROOT/console/dist"
-    exec "$@"
-  )
+# or the console's development server: call this only inside a subshell.
+load_api_settings() {
+  set -a
+  # shellcheck disable=SC1091
+  source "$DEV_DIR/env"
+  set +a
+  PORTORIUM_SIGNING_KEY_PEM="$(cat "$DEV_DIR/signing-key.pem")"
+  export PORTORIUM_SIGNING_KEY_PEM
+  export PORTORIUM_DEV_SIGN_IN=true
+  export PORTORIUM_CONSOLE_DIR="$ROOT/console/dist"
 }
 
 uv sync --quiet
@@ -79,8 +76,8 @@ if [[ ! -f console/dist/index.html ]] ||
   (cd console && npm run build --silent >/dev/null) || fail "the console did not build: run 'npm run build' in console/."
 fi
 
-with_api_settings uv run portorium db upgrade
-with_api_settings uv run python scripts/seed_dev.py
+(load_api_settings && uv run portorium db upgrade)
+(load_api_settings && uv run python scripts/seed_dev.py)
 
 pids=()
 cleanup() {
@@ -92,7 +89,8 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-with_api_settings "$ROOT/.venv/bin/portorium" serve --host "$API_HOST" --port "$API_PORT" &
+# `exec` makes the server take the subshell's place, so the recorded process is the server itself.
+(load_api_settings && exec "$ROOT/.venv/bin/portorium" serve --host "$API_HOST" --port "$API_PORT") &
 pids+=($!)
 
 for _ in $(seq 1 50); do
