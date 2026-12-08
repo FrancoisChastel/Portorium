@@ -10,6 +10,14 @@
 !alembic.ini
 !src/
 !migrations/
+!console/
+
+# The console is built inside the image from its sources and lockfile.
+console/node_modules/
+console/dist/
+console/test-results/
+console/playwright-report/
+console/e2e/screenshots/
 
 **/__pycache__/
 **/*.py[cod]
