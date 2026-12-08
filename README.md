@@ -103,7 +103,9 @@ make dev-reset  # start again from scratch
 
 `make dev` keeps generated secrets, a signing key and an SQLite database in `.dev/`, seeds the
 example findings list with a draft to review, and offers a development sign-in as one of five
-fictional people. See [console/README.md](console/README.md).
+fictional people. That sign-in hands out any role without a password, so it needs an explicit
+`PORTORIUM_DEV_SIGN_IN=true`, which only `make dev` sets and production refuses. The Docker image
+serves the built console too. See [console/README.md](console/README.md).
 
 ## A rule
 
@@ -165,7 +167,7 @@ A complete signal provider fits in one file:
 | Rules | `POST /v1/rules`, `.../versions/{v}/submit`, `approve`, `reject`, `pause`, `resume`, `retire`, `GET /v1/features` |
 | Policies | `POST /v1/policies`, `POST /v1/policies/{version}/approve`, `GET /v1/policies/active` |
 | Finding taxonomies | `POST /v1/taxonomies`, `POST /v1/taxonomies/{version}/approve`, `reject`, `GET /v1/taxonomies`, `GET /v1/taxonomies/active`, `GET /v1/taxonomies/{version}` |
-| Development sign-in | `POST /v1/dev/sign-in` (only in development with development sign-in) |
+| Console | `GET /v1/console/config` (public), `POST /v1/dev/sign-in` (only with `PORTORIUM_DEV_SIGN_IN=true` in development) |
 | Plugins | `POST /v1/plugins`, `.../enable`, `.../disable`, `.../health`, `.../token` |
 | Audit | `GET /v1/audit`, `GET /v1/audit/verify` |
 

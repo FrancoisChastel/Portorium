@@ -48,14 +48,22 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   the findings list, the upload of a new version, and the review of a draft with what changed since
   the version in force. Navigation follows the person's roles; the API still checks every request.
 - **Development sign-in route.** `POST /v1/dev/sign-in` signs a development token for a subject and
-  known roles. It exists only when `PORTORIUM_ENV=development` and `PORTORIUM_AUTH_MODE=dev`.
+  known roles, without a password. It exists only with an explicit `PORTORIUM_DEV_SIGN_IN=true`
+  in development with `PORTORIUM_AUTH_MODE=dev`; the service logs a warning at startup when it is
+  on, and production refuses the setting.
+- **`GET /v1/console/config`**, public and read-only: whether development sign-in is offered.
 - **The API serves the built console** under `/console/` when `PORTORIUM_CONSOLE_DIR` names the
-  build, with a strict content security policy, `X-Content-Type-Options: nosniff` and
-  `Referrer-Policy: no-referrer`. Unknown pages fall back to `index.html`.
+  build, with a strict content security policy, `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: no-referrer` and `Permissions-Policy`. Unknown pages fall back to `index.html`.
+  The Docker image builds and serves the console.
+- **Each taxonomy version carries its fingerprint.** `GET /v1/taxonomies/{version}`, `/active` and
+  the write routes return `document_sha256`.
 - **`make dev` and `make dev-reset`.** A local runner without Docker: generated secrets, signing key
   and SQLite database in `.dev/`, migrations, a seeded findings list with a draft to review, the
   API on port 18080 and the console's development server on port 5174.
-- **CI** builds, type-checks and tests the console, and fails when its generated client is stale.
+- **CI** lints, type-checks, tests and builds the console, checks its bundle budget, fails when its
+  generated client is stale, and runs the Playwright journeys, axe and the CSP check against the
+  build served by the API.
 
 ### Changed
 
