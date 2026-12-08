@@ -149,7 +149,10 @@ sequenceDiagram
    A selected declaration is raised to at least the sampling channel. The outcome it would otherwise
    have had is kept as the baseline, so the control group can be analysed without bias.
 6. **Persistence.** The decision, its audit entry and its rows in the decision index are written in
-   one transaction.
+   one transaction. The decision's JSON columns are read back from the database before its audit
+   entry and its index rows are derived from them, so the hashes the audit entry binds are those
+   of what verification will read: a database may not keep every number as it came (PostgreSQL's
+   JSONB stores `-0.0` as `0.0` and `1e+22` as an integer).
 
 The exact algorithm is specified in [decision-policy.md](decision-policy.md) and the rule semantics
 in [rule-language.md](rule-language.md).
@@ -314,6 +317,8 @@ sequenceDiagram
 
 - **Only opening and taking over are audited** (and, later, signing). Drafting appends to the
   inspection's own chain, so autosaves never wait for the audit log's lock.
+- **An inspection is of a declaration.** It is opened on the latest decided version and follows
+  the strictest outcome among the versions, so an amendment never lowers the control.
 - **Optimistic concurrency.** Each write names the sequence the client last saw; a stale write gets
   `409 inspection_changed`.
 - **The owner writes.** Another officer takes over with a reason. An office claim in the token
@@ -321,8 +326,9 @@ sequenceDiagram
 - **The officer decides.** Findings come from corrections, from proposals a signal provider made
   with its answer, and from the officer; each records where it came from and what the officer
   decided. Reasons are checked one by one and never pre-answered.
-- **No draw.** An inspection embeds the officer view of its decision, whoever reads it, and the
-  waiting list carries no reasons; "start next" serves the oldest decision first.
+- **No draw.** An inspection embeds the officer view of its controlling decision, whoever reads
+  it, and the waiting list carries no reasons; "start next" serves the oldest declaration first,
+  and opening another one needs a reason, which the audit log records.
 
 ## Governance of change
 

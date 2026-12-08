@@ -16,6 +16,7 @@ hash chain) and `values.py`. `service.py`, `starting.py`, `lists.py`, `api.py`, 
 ## Contents
 
 - [The lifecycle](#the-lifecycle)
+- [What an inspection is of](#what-an-inspection-is-of)
 - [Events](#events)
 - [Ownership and offices](#ownership-and-offices)
 - [Time](#time)
@@ -40,8 +41,8 @@ stateDiagram-v2
     open --> signed: sign (with the report)
 ```
 
-An inspection is opened on a decision, so on one version of a declaration. A decision has **at most
-one inspection being drafted** (not signed) at a time; the database enforces it with a partial
+An inspection is of a declaration (see [below](#what-an-inspection-is-of)). A declaration has **at
+most one inspection being drafted** (not signed) at a time; the database enforces it with a partial
 unique index. Opening records what was in force: the active finding taxonomy, the active settings
 and the active policy. Opening needs an active taxonomy (`409 no_active_taxonomy`) and active
 settings (`409 no_active_settings`), since findings are typed by the one and the checklist comes
@@ -55,6 +56,35 @@ from the other.
 - `signed`: set when the draft is signed into a report. A signed inspection never changes.
 
 Taking over keeps the status: an officer can take over a paused or pending inspection.
+
+## What an inspection is of
+
+An inspection is of a **declaration**, whatever the number of its versions:
+
+- it is opened on the declaration's **latest decided version** (`decision_id`,
+  `declaration_version`), whose snapshot corrections are read against and whose signal providers'
+  proposals it copies;
+- it follows the declaration's **controlling decision** (`controlling_decision_id`): the strictest
+  control outcome among its versions so far, the highest channel by the rank its policy gives it,
+  ties going to the latest version. Its instruction, its reasons to check and its checklist are
+  that decision's. So an amendment can never lower the control an officer is told to perform, and
+  the officer always works on the current declaration. With version 1 sent to red by a rule and
+  version 2 amended out of it to green, the inspection is opened on version 2, told red, and
+  checks the rule that fired on version 1;
+- a version decided while the inspection is open is reported as `newer_version_decided`. It does
+  not block signing; the report will name the version inspected.
+
+**How it was opened** is recorded in `opening`, and in the audit entry of the opening:
+
+- `via: "next"`: with "start next", the oldest declaration waiting (below);
+- `via: "direct"`: on a declaration the officer chose, `POST /v1/decisions/{id}/inspection` with
+  any version's decision. This needs a `reason`: `declarant_present`, `urgent_cargo`,
+  `supervisor_instruction`, or `other` with a `note` (ADR 0013). Analysts will compare direct
+  openings on declarations with reasons and on declarations without (P4), since choosing which
+  declaration to inspect is how a random check could be left aside;
+- `officer_initiated: true` when no version of the declaration had a control outcome: the officer
+  chose to inspect a declaration the decisions did not send to control. Such a declaration never
+  waits, so it can only be opened directly.
 
 ## Events
 
@@ -70,7 +100,7 @@ candidates, the finding a confirmation creates.
 
 | Kind | Written by | Payload |
 |---|---|---|
-| `opened` | `POST /v1/decisions/{id}/inspection` or `POST /v1/inspections/next` | `decision_id`, `declaration_id`, `declaration_version`, `office`, `control_type`, `taxonomy_version`, `settings_version`, `policy_version`, `reasons` (the keys of the reasons to check), `checklist` (item ids), `proposals`, `dropped` |
+| `opened` | `POST /v1/decisions/{id}/inspection` or `POST /v1/inspections/next` | `decision_id`, `controlling_decision_id`, `declaration_id`, `declaration_version`, `office`, `control_type` (the controlling decision's), `taxonomy_version`, `settings_version`, `policy_version`, `opening` (`via`, `reason`, `note`, `officer_initiated`), `reasons` (the keys of the reasons to check), `checklist` (item ids), `proposals`, `dropped` |
 | `taken_over` | `…/take-over` | `reason`. The writer becomes the owner |
 | `paused`, `resumed` | `…/pause`, `…/resume` | nothing |
 | `pending_entered` | `…/pending` | `reason`, `note`, `expected_on` |
@@ -81,6 +111,7 @@ candidates, the finding a confirmation creates.
 | `correction_removed` | `…/events` | `correction_id`; the finding it created goes with it |
 | `proposal_confirmed` | `…/events` | `proposal_id`, `finding` |
 | `proposal_rejected` | `…/events` | `proposal_id`, `reason` |
+| `proposal_reopened` | `…/events` | `proposal_id`; a rejected proposal is undecided again |
 | `findings_added` | `…/events` | `findings` (1 to 50) |
 | `finding_updated` | `…/events` | `finding`, as it now is |
 | `finding_removed` | `…/events` | `finding_id`; what proposed it is undecided again |
@@ -89,10 +120,12 @@ candidates, the finding a confirmation creates.
 | `details_updated` | `…/events` | `changes`: only the details given |
 
 The global audit log records only what changes who is responsible for an inspection: its opening
-(`inspection.opened`, with what it was opened on and the hash of the first event) and a take-over
+(`inspection.opened`, with what it was opened on, `via`, the `reason` and `note` of a direct
+opening, and `event_sha256`, the hash of the first event) and a take-over
 (`inspection.taken_over`, with the previous owner, the reason and the hash of the event), and, with
-the report, its signing. Writing the draft never touches the audit log, so autosaves never wait for
-its lock, which serialises every audited write.
+the report, its signing. Reading an inspection checks that its first event and every take-over are
+the events those entries name. Writing the draft never touches the audit log, so autosaves never
+wait for its lock, which serialises every audited write.
 
 **Optimistic concurrency.** Every write carries the `expected_sequence` the client last saw. If the
 inspection has moved on (another tab, another device), the write is refused with
@@ -111,12 +144,13 @@ take the same place in the chain.
   role has and no delegated token carries. A delegated token reads inspections, with the owner and
   the writer of every event withheld (`null`).
 - **Offices.** A token may carry an `office` claim (`PORTORIUM_OIDC_OFFICE_CLAIM`, `office` by
-  default; `portorium dev-token --office` in development). When it does, the officer may open,
-  take over and write only inspections of declarations lodged at that office
-  (`403 outside_office`), and lists and "start next" are limited to it. **A token without the
-  claim has no office restriction.** A claim that is present but is not an office code (a list, a
-  number, a code with spaces) refuses the token, rather than lifting the restriction. A token an
-  officer delegates carries the officer's office. Reading an inspection is not limited by office.
+  default; `portorium dev-token --office` in development). When it does, the officer may open
+  inspections only of declarations lodged at that office (`403 outside_office`); an inspection of
+  another office is not found (`404 not_found`), to read, take over or write; and lists and
+  "start next" are limited to the office. **A token without the claim has no office
+  restriction.** A claim that is present but is not an office code (a list, a number, a code with
+  spaces) refuses the token, rather than lifting the restriction. A token an officer delegates
+  carries the officer's office.
 
 ## Time
 
@@ -140,7 +174,12 @@ mappings ([outcomes.md](outcomes.md#correction-mappings)).
 
 - The **declared value is read from the declaration**, never taken from the client. The value
   found is text, and must be one the declaration could hold there (an amount, an HS code, a
-  two-letter country). A correction that changes nothing is refused.
+  two-letter country). A correction that changes nothing is refused. Amounts are stored like
+  finding values (see [Findings](#findings)): `"15000.00"` is kept as `"15000"`.
+- **One live correction per place.** A second correction of the same path on the same line, or of
+  the same declaration field, is refused with `409 correction_exists` and the `correction_id` of
+  the live one: remove it (`correction_removed`) to record another. Adding or removing the same
+  line twice is the same case.
 - `candidates_for_correction(snapshot, correction, taxonomy)` is pure. It ranks the finding types
   whose mappings match the path and the direction of the change: a mapping on the direction
   (`increase`, `decrease`) before one on any change, then in the taxonomy's order. Each candidate
@@ -177,15 +216,16 @@ its answer, its type, the field (or none, for the whole proposal) and the reason
 |---|---|
 | `unknown_type` | The whole proposal: the taxonomy has no such type |
 | `undeclared_field` | A pre-filled value for a field the type does not have |
-| `invalid_value` | A pre-filled value that does not fit its field, a `line_no` given among the pre-fills, or a rationale with control characters |
+| `undeclared_field` (again) | A `line_no` given among the pre-fills: the line goes in the proposal's own `line_no` |
+| `invalid_value` | A pre-filled value that does not fit its field, such as a number out of bounds, or a rationale with control characters |
 | `no_such_line` | The line, when the declaration has no such line |
 | `not_line_level` | The line, when the type is not about a line |
 
 The officer **confirms** a proposal (`proposal_confirmed`), which creates a finding pre-filled from
-it, those values locked; or **rejects** it with a reason (`proposal_rejected`). Each proposal is
-decided once; a proposal still undecided blocks signing. Removing the finding a confirmation
-created makes the proposal undecided again. Nothing a plugin proposes becomes a finding without
-the officer.
+it, those values locked; or **rejects** it with a reason (`proposal_rejected`). A proposal still
+undecided blocks signing. Either decision can be undone: removing the finding a confirmation
+created, or reopening a rejected proposal (`proposal_reopened`), makes it undecided again. Nothing
+a plugin proposes becomes a finding without the officer.
 
 ## Findings
 
@@ -203,20 +243,27 @@ line-level type. A finding records:
 
 `findings_added` adds up to 50 findings at once. `finding_updated` replaces what the officer gave
 (fields, line, severity, fields left); what is locked stays. Values are stored in one form whatever
-the language: numbers and amounts as decimal strings (`"15000.50"`), dates as `YYYY-MM-DD`, enum
-fields as one of their options, texts without control characters. A value that does not fit, a
-field the type does not have, or a line on a type that is not about a line is refused
-(`422 invalid_request`). Field values are strict: `true` is not a number.
+the language: numbers and amounts as decimal strings without exponent or trailing zero
+(`"15000.5"`, `"0"` for zero), dates as `YYYY-MM-DD`, enum fields as one of their options, texts
+without control characters. A number has at most 20 digits, of which at most 4 after the point;
+it is bounded before anything is computed from it, so `"1E+999999999"` is refused at once. An
+amount is not negative, not even `"-0"`. A value that does not fit, a field the type does not
+have, or a line on a type that is not about a line is refused (`422 invalid_request`). Field
+values are strict: `true` is not a number.
 
 ## Reason checks, checklist and details
 
-- **Reason checks.** For each reason of the officer view of the decision, the officer answers
+- **Reason checks.** For each reason of the officer view of the controlling decision, the officer
+  answers
   `confirmed`, `not_confirmed` or `not_checked`. Reasons are keyed `rule:<rule id>@<version>` or
   `signal:<plugin id>.<signal>`. They are **never pre-answered**: unanswered is `null`, and blocks
   signing, so the answers are independent evidence about the rule.
-- **Checklist.** The checklist of the decision's control type, from the settings in force at
-  opening. Ticks are stored; unticked items stay visible and are reported, without blocking.
-- **Details** (`details_updated`, only the keys given change, `null` clears one):
+- **Checklist.** The checklist of the controlling decision's control type, from the settings in
+  force at opening. Ticks are stored; unticked items stay visible and are reported, without
+  blocking.
+- **Details** (`details_updated`): only the keys given change. `null` clears a single value
+  (`scope`, `scan`, `observations`…); a list (`seals_broken`, `samples`, `documents_checked`…) is
+  cleared with `[]`, and `null` is refused for it.
 
 | Detail | Rule |
 |---|---|
@@ -228,11 +275,11 @@ field the type does not have, or a line on a type that is not about a line is re
 | `samples` | `{"reference", "description"}`, at most 50 |
 | `documents_checked` | Positions in the declaration's `documents`, from 0, each once |
 | `observations` | Text, at most 10,000 characters |
-| `intelligence` | `{"category": <code>, "note": …}` |
+| `intelligence` | `{"category": <code>, "note": …}`; the category is one of the intelligence categories of the settings in force at opening ([settings.md](settings.md#intelligence-categories)). Settings without categories mean no intelligence signal |
 
 ## Problems and blockers
 
-`problems(state, snapshot, taxonomy, settings)` is pure and lists what is still wrong with the
+`problems(state, snapshot, taxonomy, settings, newest_version)` is pure and lists what is still wrong with the
 draft; `blockers(…)` keeps those that stand in the way of signing. A draft may be incomplete while
 the officer works, so these are reported, not refused.
 
@@ -247,37 +294,49 @@ the officer works, so these are reported, not refused.
 | `control_performed_missing` | yes | The control performed is not given |
 | `scope_invalid` | yes | The scope is not one of the control performed (after the control was changed) |
 | `checklist_unticked` | no | A checklist item is not ticked |
+| `newer_version_decided` | no | A version of the declaration was decided after the inspection opened |
 
 Each problem has a `code`, `blocking`, a `message`, `about` (the findings, corrections, proposals,
 reasons or checklist items concerned) and `field`.
 
 ## Waiting list and "start next"
 
-`GET /v1/inspections?status=waiting&office=…` lists the decisions waiting for an inspection: their
-control type is neither their policy's default nor `none`, they have no inspection yet, and they
-were lodged at the office asked for (the caller's own, when their token names one). They come
-**oldest first, without reasons or any count of them** ([ADR 0013](adr/0013-officer-view-not-labelled.md)):
-nothing in the list tells a declaration with no reason from one with several. Every version of a
-declaration that was decided with a control waits on its own.
+`GET /v1/inspections?status=waiting&office=…` lists the **declarations** waiting for an
+inspection, one item each. A declaration waits when one of its decided versions has a control
+outcome (a control type that is neither its policy's default nor `none`), it has no inspection,
+and it was lodged at the office asked for (the caller's own, when their token names one). It
+waits since its first version with a control outcome (`waiting_since`), so amending it does not
+send it to the back. Items come **oldest first, without reasons or any count of them**
+([ADR 0013](adr/0013-officer-view-not-labelled.md)): nothing in the list tells a declaration with
+no reason from one with several.
 
-`POST /v1/inspections/next` opens an inspection on the oldest waiting decision for the caller, so
-that random checks cannot be left for last. Two officers starting at once never get the same
-declaration: on PostgreSQL the candidate row is locked with `SELECT … FOR UPDATE SKIP LOCKED`, and
-a decision another officer opened between the search and the lock is passed over. SQLite has a
-single writer. When nothing waits, the answer is `404 nothing_waiting`.
+`POST /v1/inspections/next` opens an inspection of the oldest waiting declaration for the caller,
+so that random checks cannot be left for last. Two officers starting at once never get the same
+declaration: the row of its first controlled version is locked with `SELECT … FOR NO KEY UPDATE
+SKIP LOCKED` on PostgreSQL, and a direct opening locks the same row. A declaration another officer
+opened between the search and the lock is passed over, until none is left. SQLite has a single
+writer. When nothing waits, the answer is `404 nothing_waiting`.
 
 `status=open`, `paused` or `pending_external` lists the inspections in that status, oldest opened
-first. Every item has the same shape: the decision (`decision_id`, `declaration_id`,
-`declaration_version`, `office`, `decided_at`, `channel`, `control_type`) and its `inspection`
-(`id`, `status`, `owner`, `opened_at`, `updated_at`, `sequence`), or `null` while it waits. Lists
-are paged with `limit` (1 to 200, 50 by default) and `offset`.
+first. Every item has the same shape: the declaration (`declaration_id`, `declaration_version`,
+`decision_id`, `office`, `decided_at`, `waiting_since`, and the `channel` and `control_type` of
+its strictest outcome, or of the decision the inspection follows) and its `inspection` (`id`,
+`status`, `owner`, `opened_at`, `updated_at`, `sequence`), or `null` while it waits. Lists are
+paged with `limit` (1 to 200, 50 by default) and `offset`.
+
+The waiting query reads one row per waiting declaration, its first controlled version, through
+partial indexes that leave out decisions without control (most of them): one on `decided_at`, and
+on PostgreSQL one on the declaration's office and `decided_at` for the list of one office. A list
+still passes over the declarations of that office already inspected, oldest first; that cost grows
+with the office's history of controlled declarations, not with all decisions. A queue table would
+remove it, at the price of a write in the decision path; it is not needed yet.
 
 ## API
 
 | Route | Permission | Does |
 |---|---|---|
-| `POST /v1/decisions/{id}/inspection` | `outcomes:record` | Open an inspection on a decision (`201`) |
-| `POST /v1/inspections/next` | `outcomes:record` | Open one on the oldest waiting decision (`201`) |
+| `POST /v1/decisions/{id}/inspection` | `outcomes:record` | Open an inspection of that decision's declaration, on its latest version: `{"reason", "note"}` (`201`) |
+| `POST /v1/inspections/next` | `outcomes:record` | Open one of the oldest waiting declaration (`201`) |
 | `GET /v1/inspections` | `outcomes:read` | The lists |
 | `GET /v1/inspections/{id}` | `outcomes:read` | The inspection: its draft, problems, blockers and `sequence` |
 | `GET /v1/inspections/{id}/events` | `outcomes:read` | Its chain, with `meta.valid` and `meta.first_invalid_sequence` |
@@ -303,10 +362,13 @@ Authorization: Bearer <officer token>
   "data": {
     "id": "5b2e…",
     "decision_id": "594f…",
+    "controlling_decision_id": "594f…",
+    "declaration_version": 1,
     "status": "open",
     "owner": "officer-flo",
     "sequence": 2,
     "active_seconds": 240,
+    "opening": {"via": "next", "reason": null, "note": null, "officer_initiated": false},
     "decision": {"channel": "orange", "control_type": "documentary", "reasons": ["…"], "services_unavailable": []},
     "draft": {
       "corrections": [
@@ -329,7 +391,7 @@ Authorization: Bearer <officer token>
 }
 ```
 
-**An inspection never reveals the draw.** It embeds the officer view of its decision (the outcome,
+**An inspection never reveals the draw.** It embeds the officer view of its controlling decision (the outcome,
 the reasons, the services that failed), never the full view, whoever reads it: no baseline, basis,
 random draw or reason's recommendation. Tests check every inspection response against the same
 denylist as the officer view, and that two inspections whose decisions differ only by the draw give
@@ -337,8 +399,9 @@ the same responses once identifiers, hashes and times are masked.
 
 Errors use the usual envelope: `403 forbidden`, `not_owner` or `outside_office`; `404 not_found` or
 `nothing_waiting`; `409 inspection_exists` (with the `inspection_id`), `inspection_changed` (with
-the `current_sequence`), `inspection_not_open`, `inspection_unreadable`, `no_active_taxonomy`,
-`no_active_settings` or `no_active_policy`; `422 invalid_request`.
+the `current_sequence`), `correction_exists` (with the `correction_id`), `inspection_not_open`,
+`inspection_unreadable`, `no_active_taxonomy`, `no_active_settings` or `no_active_policy`;
+`422 invalid_request`.
 
 ## Storage and integrity
 
@@ -346,21 +409,33 @@ Migration 0005 adds two tables.
 
 | Table | Holds |
 |---|---|
-| `inspections` | One row per inspection: `id`, `decision_id`, `declaration_id`, `declaration_version`, `office`, `status`, `owner`, `opened_at`, `updated_at`, `closed_at`, `taxonomy_version`, `settings_version`, `policy_version`, and the head of its chain, `last_sequence` and `last_hash`. A partial unique index allows one unsigned inspection per decision |
+| `inspections` | One row per inspection: `id`, `decision_id` (the version it is on), `controlling_decision_id`, `declaration_id`, `declaration_version`, `office`, `status`, `owner`, `opened_at`, `updated_at`, `closed_at`, `taxonomy_version`, `settings_version`, `policy_version`, and the head of its chain, `last_sequence` and `last_hash`. A partial unique index allows one unsigned inspection per declaration; another indexes `(declaration_id, declaration_version)` |
 | `inspection_events` | The events, keyed by `(inspection_id, sequence)`: `kind`, `payload`, `actor`, `at`, `previous_hash`, `hash` |
 
 An event's hash is the SHA-256 of the canonical JSON of its inspection, sequence, kind, payload,
 actor, time and the previous event's hash (`portorium/canonical.py`). The first event follows the
 hash `000…0`. `verify_chain` is pure: the events must be numbered from 1 without a gap, each must
-name the hash of the one before and match its own content. An inspection whose chain does not
-verify, does not fold or disagrees with its row answers `409 inspection_unreadable` and is logged
-for an operator; the events route still returns the chain, with where it breaks.
+name the hash of the one before and match its own content; `chain_status` also requires the chain
+to end exactly at the inspection's head (`last_sequence`, `last_hash`), so an event stored past the
+head, or a tail removed behind it, is reported where it starts. Reading an inspection also checks
+that its first event and every take-over are the events whose hashes the audit log recorded. An
+inspection that fails any of these, does not fold or disagrees with its row answers
+`409 inspection_unreadable` and is logged for an operator; the events route still returns the
+chain, with `meta.valid` and `meta.first_invalid_sequence`.
+
+**Before signing, the chain proves order and integrity, not authorship.** Its hashes are not
+keyed: whoever can write the tables with the service's role can append an event in the owner's
+name, chain it and move the head, and the draft reads. What cannot pass unseen is changing or
+removing an event already written, rewriting the chain from its start, or a take-over without its
+audit entry. Signing, with the report, signs the head with the platform key and records it in the
+audit log, which binds the whole draft.
 
 On PostgreSQL, triggers refuse:
 
 - creating an inspection other than `open` with no event (`last_sequence` 0, `last_hash` `000…0`,
   no `closed_at`);
-- changing what an inspection was opened on (its identifiers, office, opening time and versions);
+- changing what an inspection was opened on (its identifiers, its two decisions, office, opening
+  time and versions);
 - changing an inspection without appending an event: its head only moves forward, and only to the
   last event stored;
 - any change to a signed inspection, and any event added to one;
@@ -369,8 +444,21 @@ On PostgreSQL, triggers refuse:
 
 CHECK constraints hold even with the triggers switched off: a known status, `closed_at` only on a
 signed inspection, and sequences that are not negative. As for every trigger, a role that owns the
-tables can remove them; see `SECURITY.md`. The service's database role needs `SELECT`, `INSERT`
-and `UPDATE` on `inspections` and `SELECT` and `INSERT` on `inspection_events`. Opening locks the
-decision's row (`SELECT … FOR UPDATE`), which on PostgreSQL needs `UPDATE` on at least one column of
-`decisions`, for example `GRANT UPDATE (id) ON decisions`; the triggers still refuse every update
-of a decision.
+tables can remove them; see `SECURITY.md`.
+
+**Grants.** Run the service as a role that owns nothing. For inspections it needs:
+
+| Table | Grants |
+|---|---|
+| `inspections` | `SELECT`, `INSERT`, `UPDATE` |
+| `inspection_events` | `SELECT`, `INSERT` |
+| `decisions` | `SELECT`, and `UPDATE (id)` |
+| `audit_log` | `SELECT`, `INSERT` |
+| `audit_head` | `SELECT`, `UPDATE` |
+| `policy_versions`, `taxonomy_versions`, `settings_versions` | `SELECT` |
+
+with `USAGE` on the schema. Opening locks a decision row with `SELECT … FOR NO KEY UPDATE`, the
+weakest lock that keeps two openings of a declaration apart. PostgreSQL allows every row lock only
+to a role with `UPDATE` on at least one column of the table, hence `UPDATE (id)` on `decisions`;
+the triggers still refuse every update of a decision. `tests/api/test_inspection_grants.py` opens,
+starts and writes as such a role, and shows the lock refused without that column grant.

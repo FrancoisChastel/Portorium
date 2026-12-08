@@ -118,11 +118,16 @@ these does not hold is a valid vulnerability.
 - Inspections are written only by officers: `outcomes:record` belongs to the `verifier` role
   alone, and no delegated token carries it. Only the officer who owns an inspection writes to it;
   another officer takes it over with a written reason, which is audited. When an officer's token
-  names an office, they open, take over and write only inspections of declarations lodged there.
+  names an office, they open inspections only of declarations lodged there, an inspection of
+  another office is not found (to read, take over or write), and lists are limited to the office.
   Reads need `outcomes:read`; a delegated token reads inspections with the owner and the writer of
   every event withheld.
-- An inspection embeds the officer view of its decision, never the full view, whoever reads it,
-  and the waiting list carries no reasons, so inspections do not label random checks either.
+- An inspection embeds the officer view of its controlling decision, never the full view, whoever
+  reads it, and the waiting list carries no reasons, so inspections do not label random checks
+  either. Officers are served the oldest waiting declaration with "start next"; opening a chosen
+  declaration instead needs a reason, which the audit log records, so that analysts can compare
+  direct openings on declarations with and without reasons. An inspection follows the strictest
+  outcome among a declaration's versions, so amending a declaration never lowers the control.
 - A delegated token never reaches more than its user: its permissions are the user's own,
   intersected with what delegation allows. A token from a `verifier`-only account cannot read
   rules, policies, the audit log or verification; one from an account that combines `verifier`
@@ -281,9 +286,10 @@ These are properties of version 0.1, stated so that nobody relies on more than t
 - **Writes are serialised.** Every audited state change appends to the audit log, which takes a
   lock on one row. Throughput of audited writes, including decisions, is bounded by it. Drafting an
   inspection is recorded in the inspection's own chain and takes only that inspection's lock.
-- **Office scoping covers writing and the lists, not reading one inspection.** An officer whose
-  token names an office can still read an inspection of another office by its identifier, as
-  other roles can.
+- **An inspection's draft does not prove who wrote each event before it is signed.** Its chain
+  is not keyed: a writer with the service's role can append an event in the owner's name. Changing
+  or removing what was written, rewriting the chain from its start, or a take-over without its
+  audit entry is detected. Signing binds the head of the chain.
 - **The interactive documentation is open in development mode.** `/docs`, `/redoc` and
   `/openapi.json` need no token when `PORTORIUM_ENV=development`.
 - **A delegated token cannot be revoked on its own.** It stays valid until it expires or its plugin
@@ -304,10 +310,12 @@ Before a deployment handles real declarations:
       owns the tables; this also installs the triggers that protect the audit log, decisions, the
       decision index, rule versions, policy versions, taxonomy versions, settings versions,
       inspections and their events. Run the service as a different role that does not own them and
-      has only the grants it needs. Opening an inspection locks its decision's row
-      (`SELECT ... FOR UPDATE`), which PostgreSQL allows only with `UPDATE` on a column of
-      `decisions`: grant `UPDATE (id) ON decisions`; the triggers still refuse every update. A role that owns the tables can remove the triggers. Restrict who else
-      can connect to the database, and back it up.
+      has only the grants it needs (the grants inspections need are listed in
+      `docs/inspections.md`). Opening an inspection locks a decision row
+      (`SELECT ... FOR NO KEY UPDATE`), which PostgreSQL allows only with `UPDATE` on a column of
+      `decisions`: grant `UPDATE (id) ON decisions`; the triggers still refuse every update. A
+      role that owns the tables can remove the triggers. Restrict who else can connect to the
+      database, and back it up.
 - [ ] **Anchor the audit log outside the database.** On a schedule, store the latest audit entry's
       sequence number and hash somewhere the database administrators cannot write. Compare on the
       next run.
