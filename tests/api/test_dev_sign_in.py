@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any, get_args
 
@@ -12,6 +13,7 @@ from portorium.audit.orm import AuditEntry
 from portorium.auth.dev_sign_in import RoleName
 from portorium.auth.permissions import ROLE_PERMISSIONS
 from portorium.main import create_app
+from portorium.settings import Settings
 from tests.support import data, error, make_settings
 
 SIGN_IN = "/v1/dev/sign-in"
@@ -22,6 +24,12 @@ OIDC = {
     "oidc_jwks_url": "https://idp.test/certs",
     "dev_auth_secret": None,
 }
+
+
+@pytest.fixture
+def settings() -> Settings:
+    """These tests need the route, which takes an explicit opt-in."""
+    return make_settings(dev_sign_in=True)
 
 
 def _sign_in(client: TestClient, **body: Any) -> Any:
@@ -94,24 +102,48 @@ def test_a_refused_sign_in_does_not_echo_the_input(client: TestClient) -> None:
 
 
 @pytest.mark.parametrize(
-    "overrides",
+    ("env", "auth", "opted_in", "mounted"),
     [
-        OIDC,
-        {
-            **OIDC,
-            "env": "production",
-            "database_url": "postgresql://portorium@db.invalid/portorium",
-        },
+        ("development", {"auth_mode": "dev"}, True, True),
+        ("development", {"auth_mode": "dev"}, False, False),
+        ("development", OIDC, True, False),
+        ("development", OIDC, False, False),
+        ("production", OIDC, False, False),
     ],
-    ids=["development-with-oidc", "production"],
+    ids=["dev-dev-on", "dev-dev-off", "dev-oidc-on", "dev-oidc-off", "prod-oidc-off"],
 )
-def test_sign_in_route_does_not_exist_without_development_sign_in(
-    overrides: dict[str, Any],
+def test_sign_in_route_exists_only_when_opted_in_with_development_sign_in(
+    env: str, auth: dict[str, Any], opted_in: bool, mounted: bool
 ) -> None:
-    app = create_app(make_settings(**overrides))
+    database = {"database_url": "postgresql://portorium@db.invalid/portorium"}
+    extra = database if env == "production" else {}
+    app = create_app(make_settings(env=env, dev_sign_in=opted_in, **auth, **extra))
+    client = TestClient(app)
 
-    response = TestClient(app).post(SIGN_IN, json={"subject": "admin-a", "roles": ["risk_admin"]})
+    response = client.post(SIGN_IN, json={"subject": "admin-a", "roles": ["risk_admin"]})
+    config = client.get("/v1/console/config")
 
-    assert response.status_code == 404
-    assert error(response)["code"] == "not_found"
-    assert SIGN_IN not in app.openapi()["paths"]
+    assert (response.status_code == 200) is mounted
+    if not mounted:
+        assert (response.status_code, error(response)["code"]) == (404, "not_found")
+    assert (SIGN_IN in app.openapi()["paths"]) is mounted
+    assert (config.status_code, data(config)) == (200, {"dev_sign_in": mounted})
+
+
+def test_a_warning_says_so_at_startup_when_development_sign_in_is_on(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="portorium.main"):
+        create_app(make_settings(dev_sign_in=True))
+        create_app(make_settings(dev_sign_in=False))
+
+    warnings = [record for record in caplog.records if record.getMessage() == "dev_sign_in_enabled"]
+    assert len(warnings) == 1
+    assert warnings[0].levelno == logging.WARNING
+
+
+def test_console_config_needs_no_token_and_tells_nothing_else(client: TestClient) -> None:
+    response = client.get("/v1/console/config")
+
+    assert response.status_code == 200
+    assert response.json() == {"data": {"dev_sign_in": True}, "error": None, "meta": None}

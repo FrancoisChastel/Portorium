@@ -96,8 +96,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     settings = get_settings()
-    if settings.env != "development" or settings.auth_mode != "dev":
-        sys.stderr.write("seed_dev.py only runs with development sign-in in development.\n")
+    if not settings.offers_dev_sign_in:
+        sys.stderr.write(
+            "seed_dev.py only runs with development sign-in: PORTORIUM_ENV=development, "
+            "PORTORIUM_AUTH_MODE=dev and PORTORIUM_DEV_SIGN_IN=true.\n"
+        )
         return 1
     engine = create_db_engine(settings.database_url)
     try:

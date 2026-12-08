@@ -206,9 +206,9 @@ def test_the_table_covers_every_route_that_changes_state(client: TestClient) -> 
         if method.upper() != "GET"
     }
 
-    # Verification reads and reports, and development sign-in only signs a token: they are the
-    # non-GET routes that change nothing.
-    unchanging = {("POST", "/v1/decisions/{decision_id}/verify"), ("POST", "/v1/dev/sign-in")}
+    # Verification reads and reports: it is the one non-GET route that changes nothing. (Development
+    # sign-in, when opted in, only signs a token; see test_dev_sign_in.)
+    unchanging = {("POST", "/v1/decisions/{decision_id}/verify")}
     assert unchanging <= documented
     assert len(documented - unchanging) == len(MUTATIONS)
 

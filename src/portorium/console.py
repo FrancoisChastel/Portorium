@@ -15,8 +15,10 @@ from pathlib import Path, PurePosixPath
 
 from fastapi import APIRouter
 from fastapi.responses import FileResponse, RedirectResponse, Response
+from pydantic import BaseModel
 
-from portorium.envelope import error_response
+from portorium.context import ContextDep
+from portorium.envelope import Envelope, error_response
 
 PREFIX = "/console"
 SECURITY_HEADERS = {
@@ -27,12 +29,27 @@ SECURITY_HEADERS = {
     ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
 _IMMUTABLE = "public, max-age=31536000, immutable"
 """Files under ``assets/`` carry a content hash in their name, so they never change."""
 _REVALIDATE = "no-cache"
 _METHODS = ["GET", "HEAD"]
 """HEAD too, for link checkers and proxies."""
+
+
+config_router = APIRouter(prefix="/v1/console", tags=["console"])
+
+
+class ConsoleConfigOut(BaseModel):
+    dev_sign_in: bool
+    """Whether ``POST /v1/dev/sign-in`` is offered, so the sign-in page knows what to show."""
+
+
+@config_router.get("/config")
+def console_config(context: ContextDep) -> Envelope[ConsoleConfigOut]:
+    """What the console needs before anyone signs in. Public: it names no secret."""
+    return Envelope(data=ConsoleConfigOut(dev_sign_in=context.settings.offers_dev_sign_in))
 
 
 def console_router(directory: Path) -> APIRouter:
@@ -61,14 +78,16 @@ def _serve(root: Path, path: str) -> Response:
 
 
 def _file_in(root: Path, path: str) -> Path | None:
-    """The file at ``path`` if it is inside ``root``, whatever ``..`` or links it uses."""
+    """The file at ``path`` if it is inside ``root``, whatever ``..`` or links it uses.
+
+    A name the file system cannot even look up (too long, a NUL byte) is no file at all.
+    """
     try:
         candidate = (root / path).resolve()
+        inside = candidate.is_relative_to(root) and candidate.is_file()
     except (OSError, ValueError):
         return None
-    if candidate.is_relative_to(root) and candidate.is_file():
-        return candidate
-    return None
+    return candidate if inside else None
 
 
 def _file(root: Path, file: Path) -> FileResponse:

@@ -38,6 +38,7 @@ def describe() -> str:
         sampling_seed_id="openapi-export",
         signing_key_pem=None,
         console_dir=None,
+        dev_sign_in=True,
     )
     # The temporary signing key is announced with a warning that does not apply here.
     logging.disable(logging.WARNING)

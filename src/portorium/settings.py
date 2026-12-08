@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     max_request_bytes: int = Field(default=1_000_000, ge=1)
     console_dir: Path | None = None
     """The built web console, served under ``/console/``. Unset: no console is served."""
+    dev_sign_in: bool = False
+    """Offer ``POST /v1/dev/sign-in``: a token for any role, without a password. Development
+    only; it also needs ``env=development`` and ``auth_mode=dev``. ``scripts/dev.sh`` sets it."""
 
     @field_validator("plugin_allowed_hosts", mode="before")
     @classmethod
@@ -118,7 +121,14 @@ class Settings(BaseSettings):
             problems.append(f"{_env('auth_mode')}=dev is not allowed in production")
         if self.signing_key_pem is None:
             problems.append(f"{_env('signing_key_pem')} is required in production")
+        if self.dev_sign_in:
+            problems.append(f"{_env('dev_sign_in')} is not allowed in production")
         return problems
+
+    @property
+    def offers_dev_sign_in(self) -> bool:
+        """Development sign-in is offered only when asked for, in development, with dev tokens."""
+        return self.dev_sign_in and self.env == "development" and self.auth_mode == "dev"
 
     @property
     def sampling_seed_bytes(self) -> bytes:

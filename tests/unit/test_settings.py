@@ -41,6 +41,7 @@ def test_development_defaults_are_accepted_with_dev_auth() -> None:
     settings = make_settings()
 
     assert settings.auth_mode == "dev"
+    assert Settings.model_fields["dev_sign_in"].default is False
     assert settings.sampling_seed_bytes == settings.sampling_seed.get_secret_value().encode()
     assert settings.max_request_bytes == 1_000_000
 
@@ -64,6 +65,7 @@ def test_production_configuration_is_accepted() -> None:
         (_production(database_url="sqlite:///./x.db"), "PORTORIUM_DATABASE_URL"),
         (_production(auth_mode="dev"), "PORTORIUM_AUTH_MODE"),
         (_production(signing_key_pem=None), "PORTORIUM_SIGNING_KEY_PEM"),
+        (_production(dev_sign_in=True), "PORTORIUM_DEV_SIGN_IN"),
         ({"oidc_roles_claim": ""}, "PORTORIUM_OIDC_ROLES_CLAIM"),
         ({"max_request_bytes": 0}, "PORTORIUM_MAX_REQUEST_BYTES"),
         ({"plugin_token_ttl_seconds": 0}, "PORTORIUM_PLUGIN_TOKEN_TTL_SECONDS"),

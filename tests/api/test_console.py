@@ -40,6 +40,7 @@ def _assert_secured(headers: Headers) -> None:
     assert headers["Content-Security-Policy"] == CSP
     assert headers["X-Content-Type-Options"] == "nosniff"
     assert headers["Referrer-Policy"] == "no-referrer"
+    assert headers["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
 
 
 def test_console_root_redirects_to_its_trailing_slash(console: TestClient) -> None:
@@ -108,6 +109,16 @@ def test_nothing_outside_the_console_directory_is_served(console: TestClient, pa
 
     assert response.status_code == 404
     assert "not for the browser" not in response.text
+
+
+@pytest.mark.parametrize("name", ["a" * 300, "a" * 300 + ".js", "b/" + "c" * 5000])
+def test_an_overlong_path_is_never_a_server_error(console: TestClient, name: str) -> None:
+    response = console.get(f"/console/{name}")
+
+    assert response.status_code in {200, 404}
+    _assert_secured(response.headers)
+    if name.endswith(".js"):
+        assert (response.status_code, error(response)["code"]) == (404, "not_found")
 
 
 def test_the_console_is_not_part_of_the_api_description(console_dir: Path) -> None:
