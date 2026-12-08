@@ -96,3 +96,18 @@ def verify_chain(inspection_id: str, links: Sequence[Link]) -> ChainStatus:
             return ChainStatus(False, len(links), expected)
         previous = link.hash
     return ChainStatus(True, len(links), None)
+
+
+def chain_status(
+    inspection_id: str, links: Sequence[Link], head_sequence: int, head_hash: str
+) -> ChainStatus:
+    """``verify_chain``, and the chain must end exactly at the inspection's head: an event stored
+    past the head, or a head past the last event stored, is reported where it starts."""
+    status = verify_chain(inspection_id, links)
+    if not status.valid:
+        return status
+    if len(links) != head_sequence:
+        return ChainStatus(False, len(links), min(len(links), head_sequence) + 1)
+    if links and links[-1].hash != head_hash:
+        return ChainStatus(False, len(links), len(links))
+    return status

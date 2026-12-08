@@ -20,6 +20,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from portorium.audit import service as audit
+from portorium.audit.orm import AuditEntry
+from portorium.audit.service import recomputed_hash
 from portorium.auth.principal import Principal
 from portorium.configuration.document import SettingsDocument
 from portorium.configuration.service import get_version as get_settings_version
@@ -37,7 +39,7 @@ from portorium.errors import (
     OutsideOffice,
     StoredDecisionUnreadable,
 )
-from portorium.inspections.chain import verify_chain
+from portorium.inspections.chain import chain_status
 from portorium.inspections.commands import Context
 from portorium.inspections.events import (
     Event,
@@ -55,6 +57,8 @@ from portorium.outcomes.taxonomy_service import get_taxonomy
 
 ENTITY = "inspection"
 OPENED, TAKEN_OVER = "inspection.opened", "inspection.taken_over"
+_AUDITED_KINDS = {"opened": OPENED, "taken_over": TAKEN_OVER}
+"""The events whose hash the audit log records."""
 logger = logging.getLogger(__name__)
 
 Decide = Callable[[InspectionState, Context], Payload]
@@ -156,12 +160,33 @@ def _agrees(row: Inspection, state: InspectionState) -> bool:
     ) == (state.sequence, state.hash)
 
 
+def _audited(session: Session, inspection_id: str, events: Sequence[Event]) -> bool:
+    """The opening and every take-over are the events the audit log recorded.
+
+    Without it, someone able to write the tables could rewrite a chain from its first event, or
+    add a take-over, and leave a chain that verifies. The audit entries are chained themselves.
+    """
+    entries = session.execute(
+        select(AuditEntry)
+        .where(AuditEntry.entity_type == ENTITY, AuditEntry.entity_id == inspection_id)
+        .order_by(AuditEntry.seq)
+    ).scalars()
+    recorded = set()
+    for entry in entries:
+        if entry.hash != recomputed_hash(entry):
+            return False
+        recorded.add((entry.action, entry.details.get("event_sha256")))
+    owners = [event for event in events if event.kind in _AUDITED_KINDS]
+    return all((_AUDITED_KINDS[event.kind], event.hash) in recorded for event in owners)
+
+
 def load(session: Session, inspection_id: str, *, lock: bool = False) -> Loaded:
     """The inspection with its events folded, or ``InspectionUnreadable`` when its chain does
-    not verify, does not fold or disagrees with its head."""
+    not verify or does not end at its head, does not fold, disagrees with its head, or does not
+    start (or change hands) where the audit log says."""
     row = _row(session, inspection_id, lock=lock)
     stored = stored_events(session, row.id)
-    if not verify_chain(row.id, stored).valid:
+    if not chain_status(row.id, stored, row.last_sequence, row.last_hash).valid:
         raise _unreadable(row, "chain_broken")
     try:
         events = [_typed(item) for item in stored]
@@ -170,6 +195,8 @@ def load(session: Session, inspection_id: str, *, lock: bool = False) -> Loaded:
         raise _unreadable(row, "events_do_not_fold") from None
     if not _agrees(row, state):
         raise _unreadable(row, "head_disagrees")
+    if not _audited(session, row.id, events):
+        raise _unreadable(row, "not_the_audited_chain")
     decision = session.get(Decision, row.decision_id)
     if decision is None:
         raise _unreadable(row, "decision_missing")

@@ -205,9 +205,19 @@ these does not hold is a valid vulnerability.
     without appending an event (its head moves only forward, to the last event stored), any change
     to a signed inspection or event added to one, and deleting or truncating inspections.
 
-  An inspection's events form a hash chain of their own, which every read verifies; an inspection
-  whose chain breaks is refused (`409 inspection_unreadable`) and logged. Drafting an inspection is
-  not written to the audit log: only opening and taking over are.
+  An inspection's events form a hash chain of their own, which every read verifies: the chain must
+  end at the inspection's head, and its first event and every take-over must be the events whose
+  hashes the audit log recorded. An inspection that fails any of these is refused
+  (`409 inspection_unreadable`) and logged, and `GET /v1/inspections/{id}/events` says where its
+  chain breaks. Drafting an inspection is not written to the audit log: only opening and taking
+  over are.
+
+  **Before signing, the chain proves order and integrity, not authorship.** Its hashes are not
+  keyed, so whoever can write the tables with the service's role can append an event in the
+  owner's name, chain it and move the head, and the draft verifies. What it cannot do unseen is
+  change or remove an event already written, rewrite the chain from its start, or change its owner
+  without the audit log. Signing, which comes with the report, signs the head of the chain with the
+  platform key and records it in the audit log; from then on the whole draft is bound.
 
   CHECK constraints on taxonomy and settings versions hold even with the triggers switched off: a
   known status, a reviewer and a review time out of draft, and a reviewer other than the author for

@@ -24,7 +24,7 @@ from portorium.declarations.models import Identifier
 from portorium.envelope import Envelope, page_meta
 from portorium.errors import OutsideOffice
 from portorium.inspections import lists, service, starting
-from portorium.inspections.chain import verify_chain
+from portorium.inspections.chain import chain_status
 from portorium.inspections.checks import problems
 from portorium.inspections.clock import active_time
 from portorium.inspections.commands import Command, decide
@@ -201,10 +201,11 @@ def get_inspection(
 def list_events(
     inspection_id: InspectionId, principal: Reader, session: SessionDep
 ) -> Envelope[list[EventOut]]:
-    """The inspection's chain, in order, with whether it verifies."""
-    service.get_row(session, inspection_id)
+    """The inspection's chain, in order, with whether it verifies and ends at the inspection's
+    head."""
+    row = service.get_row(session, inspection_id)
     stored = service.stored_events(session, inspection_id)
-    status = verify_chain(inspection_id, stored)
+    status = chain_status(inspection_id, stored, row.last_sequence, row.last_hash)
     events = [
         EventOut(
             sequence=item.sequence,

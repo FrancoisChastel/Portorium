@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from portorium.inspections.chain import GENESIS_HASH, verify_chain
+from portorium.inspections.chain import GENESIS_HASH, chain_status, verify_chain
 from portorium.inspections.clock import active_time
 from portorium.inspections.events import (
     Paused,
@@ -141,3 +141,29 @@ def test_tampering_with_the_chain_is_detected(tamper: Any, first_invalid: int) -
     status = verify_chain("I-1", tamper(_stored()))
 
     assert (status.valid, status.first_invalid_sequence) == (False, first_invalid)
+
+
+HEADS = [
+    ("agrees", lambda e: e, 4, None),
+    ("dangling-event", lambda e: e, 3, 4),
+    ("tail-removed", lambda e: e[:2], 4, 3),
+    ("head-names-another-hash", lambda e: e, 4, 4),
+]
+
+
+@pytest.mark.parametrize(
+    ("events", "head", "first_invalid"),
+    [case[1:] for case in HEADS],
+    ids=[case[0] for case in HEADS],
+)
+def test_the_chain_must_end_at_the_head_of_its_inspection(
+    events: Any, head: int, first_invalid: int | None
+) -> None:
+    stored = events(_stored())
+    head_hash = _stored()[head - 1].hash
+    if first_invalid == head == 4:
+        head_hash = "f" * 64
+
+    status = chain_status("I-1", stored, head, head_hash)
+
+    assert (status.valid, status.first_invalid_sequence) == (first_invalid is None, first_invalid)
