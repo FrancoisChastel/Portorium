@@ -9,16 +9,19 @@ that is accepted and documented.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from portorium.decisions.policy_orm import PolicyVersion
 from portorium.decisions.sampler import uniform_draw
-from tests.conftest import FakePluginHosts
+from tests.conftest import FakePluginHosts, build_app
 from tests.factories import SEED, SEED_ID, declaration_payload
+from tests.golden.snapshot import load_tables, read_snapshot, snapshot_paths
 from tests.support import (
     ADMIN,
     INSPECTING_CONNECTOR,
@@ -30,6 +33,7 @@ from tests.support import (
     data,
     enabled_plugin,
     error,
+    make_settings,
     tampering,
 )
 
@@ -239,6 +243,23 @@ def test_no_officer_facing_key_names_anything_about_selection(
         assert SEED_ID not in response.text
         assert "NBO:import" not in response.text
     assert data(responses[0])["reasons"] != []
+
+
+@pytest.mark.parametrize("path", snapshot_paths(), ids=lambda path: path.stem)
+def test_every_decision_stored_by_an_earlier_release_has_an_officer_view(path: Path) -> None:
+    snapshot = read_snapshot(path)
+    app = build_app(make_settings())
+    load_tables(app.state.engine, snapshot["tables"])
+
+    with TestClient(app) as client:
+        views = [
+            client.get(f"/v1/decisions/{decision['id']}", headers=VERIFIER)
+            for decision in snapshot["decisions"]
+        ]
+
+    for response in views:
+        assert response.status_code == 200, response.text
+        assert {key for key in _keys(data(response)) for term in DENIED if term in key} == set()
 
 
 def test_officer_view_is_refused_when_the_decisions_policy_is_missing(
