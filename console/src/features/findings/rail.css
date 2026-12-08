@@ -1,0 +1,91 @@
+/* Rail */
+.rail {
+  position: sticky;
+  top: calc(var(--bar-height) + var(--space-4));
+}
+
+.rail ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+}
+
+.rail__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+  line-height: 1.3;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) ease;
+}
+
+.rail__item:hover {
+  background: var(--color-surface-2);
+  color: var(--color-ink);
+}
+
+.rail__item[aria-current='true'] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 600;
+  box-shadow:
+    inset 3px 0 0 var(--color-ink),
+    0 0 0 1px var(--color-rule);
+}
+
+.rail__item--empty {
+  color: var(--color-mute);
+}
+
+.rail__code {
+  margin-left: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--color-mute);
+}
+
+.rail__count {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-mute);
+}
+
+/* Narrower screens: the categories as a row of filters above the list */
+@media (max-width: 1279px) {
+  .rail {
+    position: static;
+    grid-column: 1 / -1;
+  }
+
+  .rail ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .rail__item {
+    min-height: 40px;
+    padding: 6px var(--space-3);
+    border: 1px solid var(--color-rule);
+    background: var(--color-surface);
+    font-size: var(--text-sm);
+  }
+
+  .rail__item[aria-current='true'] {
+    border-color: var(--color-ink);
+    box-shadow: inset 0 0 0 1px var(--color-ink);
+  }
+
+  .rail__code {
+    display: none;
+  }
+}

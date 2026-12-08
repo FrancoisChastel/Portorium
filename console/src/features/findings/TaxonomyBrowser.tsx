@@ -8,7 +8,7 @@ import { CategoryRail } from './CategoryRail';
 import { PARAM } from './params';
 import { TypeDetail } from './TypeDetail';
 import { TypeList } from './TypeList';
-import './findings.css';
+import './browser.css';
 
 interface TaxonomyBrowserProps {
   readonly taxonomy: TaxonomyDocument;
@@ -101,6 +101,8 @@ export function TaxonomyBrowser({ taxonomy, marks }: TaxonomyBrowserProps) {
         )}
       </section>
 
+      {/* The detail scrolls on its own, so it must be reachable by keyboard (WCAG 2.1.1). */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className="browser__detail" role="region" aria-label={t('findings.detail')} tabIndex={0}>
         {selected ? (
           <TypeDetail key={selected.code} type={selected} taxonomy={taxonomy} language={language} />

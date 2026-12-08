@@ -67,6 +67,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/console/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Console Config
+         * @description What the console needs before anyone signs in. Public: it names no secret.
+         */
+        get: operations["console_config_v1_console_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rules": {
         parameters: {
             query?: never;
@@ -766,6 +786,11 @@ export interface components {
          * @enum {string}
          */
         ComparisonOp: "equals" | "not_equals" | "less_than" | "less_than_or_equals" | "greater_than" | "greater_than_or_equals" | "in" | "not_in" | "contains" | "starts_with";
+        /** ConsoleConfigOut */
+        ConsoleConfigOut: {
+            /** Dev Sign In */
+            dev_sign_in: boolean;
+        };
         /**
          * CorrectionMapping
          * @description A correction to the declaration that proposes this finding type.
@@ -933,6 +958,16 @@ export interface components {
         /** Envelope[ChainStatusOut] */
         Envelope_ChainStatusOut_: {
             data: components["schemas"]["ChainStatusOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[ConsoleConfigOut] */
+        Envelope_ConsoleConfigOut_: {
+            data: components["schemas"]["ConsoleConfigOut"];
             /** Error */
             error?: null;
             /** Meta */
@@ -1584,6 +1619,8 @@ export interface components {
             document: {
                 [key: string]: unknown;
             };
+            /** Document Sha256 */
+            document_sha256: string;
             /** Status */
             status: string;
             /** Created By */
@@ -1698,6 +1735,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    console_config_v1_console_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ConsoleConfigOut_"];
                 };
             };
         };

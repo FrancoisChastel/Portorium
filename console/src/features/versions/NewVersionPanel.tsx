@@ -48,21 +48,32 @@ export function NewVersionPanel({ id, onCancel, onCreated }: NewVersionPanelProp
       <p className="panel__lede">{t('upload.lede')}</p>
       <form className="panel__form" onSubmit={(event) => void submit(event)} noValidate>
         <div className="field">
-          <label className="field__label" htmlFor={`${id}-file`}>
+          <p className="field__label" id={`${id}-label`}>
             {t('upload.file')}
-          </label>
-          <input
-            id={`${id}-file`}
-            className="file-input"
-            type="file"
-            accept=".json,application/json"
-            aria-describedby={`${id}-help`}
-            onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null);
-              setUnreadable(false);
-              creating.reset();
-            }}
-          />
+          </p>
+          <div className="file-picker">
+            {/* The browser's own button cannot be translated; this label opens the same picker. */}
+            <input
+              id={`${id}-file`}
+              className="file-picker__input"
+              type="file"
+              accept=".json,application/json"
+              aria-labelledby={`${id}-label`}
+              aria-describedby={`${id}-chosen ${id}-help`}
+              onChange={(event) => {
+                setFile(event.target.files?.[0] ?? null);
+                setUnreadable(false);
+                creating.reset();
+              }}
+            />
+            <label htmlFor={`${id}-file`} className="button button--secondary file-picker__button">
+              <Icon name="doc" />
+              {t('upload.choose')}
+            </label>
+            <span className="file-picker__chosen" id={`${id}-chosen`} aria-live="polite">
+              {file ? file.name : t('upload.none')}
+            </span>
+          </div>
           <p className="field__help" id={`${id}-help`}>
             {t('upload.help')}
           </p>

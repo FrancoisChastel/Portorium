@@ -3,6 +3,7 @@ import { formatNumber } from '../../i18n/catalogue';
 import { useI18n } from '../../i18n/I18nProvider';
 import { textIn, type Category } from '../../lib/taxonomy';
 import { PARAM, withParams } from './params';
+import './rail.css';
 
 interface CategoryRailProps {
   readonly categories: readonly Category[];
@@ -33,7 +34,6 @@ export function CategoryRail({ categories, counts, total, current, language }: C
               to={{ search: withParams(params, { [PARAM.category]: entry.code }) }}
               aria-current={entry.code === current ? 'true' : undefined}
               className={entry.count === 0 ? 'rail__item rail__item--empty' : 'rail__item'}
-              replace
             >
               <span className="rail__label">
                 {entry.label}

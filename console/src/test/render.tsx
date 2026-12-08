@@ -17,18 +17,20 @@ export interface FakeApi {
 
 export function fakeApi(handlers: Record<string, Handler>): FakeApi {
   const requests: Request[] = [];
-  const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(input, init);
     requests.push(request.clone());
     const url = new URL(request.url);
     const handler = handlers[`${request.method} ${url.pathname}`];
     if (!handler) {
-      return json(404, { data: null, error: { code: 'not_found', message: 'No such resource.', details: null }, meta: null });
+      return Promise.resolve(
+        json(404, { data: null, error: { code: 'not_found', message: 'No such resource.', details: null }, meta: null }),
+      );
     }
     const answer = handler(request);
-    return json(answer.status, answer.body ?? null, answer.headers);
+    return Promise.resolve(json(answer.status, answer.body ?? null, answer.headers));
   };
-  return { fetch: fetch as typeof globalThis.fetch, requests };
+  return { fetch, requests };
 }
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
@@ -61,10 +63,14 @@ interface RenderOptions {
 /** The whole console at `path`, signed in as `session`, talking to the fake API. */
 export function renderAt(path: string, { api, session: signedIn = ADMIN_B, lang = 'en' }: RenderOptions) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const result = render(
-    <Providers lang={lang} session={signedIn} fetch={api.fetch} baseUrl="http://console.test" queryClient={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+    <Providers lang={lang} session={signedIn} fetch={api.fetch} baseUrl="http://console.test" queryClient={queryClient}>
       <RouterProvider router={router} />
     </Providers>,
   );
-  return { ...result, router };
+  return { ...result, router, queryClient };
 }
+
+/** Development sign-in offered, as `make dev` runs the API. */
+export const DEV_SIGN_IN = { 'GET /v1/console/config': ok({ dev_sign_in: true }) };

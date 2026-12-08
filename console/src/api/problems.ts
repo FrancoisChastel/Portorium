@@ -13,6 +13,11 @@ export interface ProblemDetail {
 export const NETWORK = 'network';
 export const UNREADABLE = 'unreadable';
 
+/** Whether trying again may help: the network, an unreadable answer, or the server failing. */
+export function isTransient(error: unknown): boolean {
+  return error instanceof ApiProblem && (error.code === NETWORK || error.code === UNREADABLE || error.status >= 500);
+}
+
 export class ApiProblem extends Error {
   readonly status: number;
   readonly code: string;
@@ -47,7 +52,11 @@ export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
   let result: FetchResult<T>;
   try {
     result = await request;
-  } catch {
+  } catch (error) {
+    // A body that is not JSON fails to parse; a request that never got an answer fails to fetch.
+    if (error instanceof SyntaxError) {
+      throw new ApiProblem({ status: 0, code: UNREADABLE, message: 'The answer could not be read.' });
+    }
     throw new ApiProblem({ status: 0, code: NETWORK, message: 'The server cannot be reached.' });
   }
   if (result.response.ok && result.data !== undefined) {

@@ -3,6 +3,7 @@ import { useT } from '../../i18n/I18nProvider';
 import { isLineLevel, textIn, type Category, type FindingType } from '../../lib/taxonomy';
 import { ChangeTag, InfractionBadge, LineMarker } from './badges';
 import { FOCUS_IF_STACKED, PARAM, withParams } from './params';
+import './type-list.css';
 
 interface TypeListProps {
   readonly types: readonly FindingType[];
@@ -57,7 +58,6 @@ function Rows({ types, selected, language, marks, labelledBy }: RowsProps) {
               to={{ search: withParams(params, { [PARAM.type]: type.code }) }}
               state={FOCUS_IF_STACKED}
               aria-current={type.code === selected ? 'true' : undefined}
-              replace
             >
               <span className="type-row__code mono">{type.code}</span>
               <span className="type-row__label">

@@ -7,10 +7,14 @@ import {
   EXAMPLE,
   fakeApi,
   failure,
+  field,
+  findingType,
   OFFICER,
   ok,
   renderAt,
   summary,
+  taxonomyDocument,
+  text,
   version,
 } from '../../test/render-fixtures';
 
@@ -25,16 +29,53 @@ describe('the findings list', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading the findings list');
     const strip = await screen.findByLabelText('About the version in force');
     expect(strip).toHaveTextContent('Version1');
-    expect(strip).toHaveTextContent('Approved byadmin-b');
+    expect(strip).toHaveTextContent('Approved byB. Silva admin-b');
     expect(strip).toHaveTextContent('Categories2');
     expect(strip).toHaveTextContent('Finding types3');
-    expect(await within(strip).findByText('3f2a9c1e7b4d')).toBeInTheDocument();
+    expect(within(strip).getByText('3f2a9c1e7b4d')).toBeInTheDocument();
+  });
+
+  it('says so, without retry, when the document cannot be shown', async () => {
+    renderAt('/findings', { api: api(version({ document: { languages: 'en' } })) });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This findings list cannot be shown');
+    expect(within(alert).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('shows a field type or a correction it does not know yet as it is, instead of failing', async () => {
+    const document = taxonomyDocument({
+      types: [
+        findingType('VAL.001', {
+          fields: [field('colour', { type: 'colour' as never, label: text('Colour', 'Couleur') })],
+          correctable_from: [{ field: 'line.colour' as never, direction: 'sideways' as never, prefill: { colour: '$tint' as never } }],
+          severity: 'critical' as never,
+        }),
+      ],
+    });
+    renderAt('/findings?type=VAL.001', { api: api(version({ document })) });
+
+    const detail = await screen.findByRole('article', { name: 'Undervaluation' });
+    expect(within(detail).getByRole('row', { name: /Colour.*colour.*Optional/ })).toBeInTheDocument();
+    expect(detail).toHaveTextContent('line.colour (sideways)');
+    expect(detail).toHaveTextContent('Colour ← takes $tint');
+    expect(detail).toHaveTextContent('Infraction, critical');
   });
 
   it('says so when no version is in force yet', async () => {
     renderAt('/findings', { api: fakeApi({ 'GET /v1/taxonomies': ok([]) }) });
 
     expect(await screen.findByRole('heading', { name: 'No findings list is in force yet' })).toBeInTheDocument();
+  });
+
+  it('selecting a type adds to the history, so the back button returns to the list', async () => {
+    const { router } = renderAt('/findings', { api: api() });
+
+    await userEvent.click(await screen.findByRole('link', { name: /VAL\.002/ }));
+    await screen.findByRole('article', { name: 'Overvaluation' });
+    await router.navigate(-1);
+
+    expect(await screen.findByText(/Choose a finding type/)).toBeInTheDocument();
   });
 
   it('explains a failure in plain words, with a reference and a way to retry', async () => {
@@ -61,7 +102,7 @@ describe('the findings list', () => {
   });
 
   it('searches labels and keywords in the chosen language, ignoring accents', async () => {
-    renderAt('/findings', { api: api(version({ document: EXAMPLE as never })), lang: 'fr' });
+    renderAt('/findings', { api: api(version({ document: EXAMPLE })), lang: 'fr' });
 
     await userEvent.type(await screen.findByRole('searchbox', { name: 'Rechercher' }), 'surevaluation');
 
@@ -110,11 +151,11 @@ describe('the findings list', () => {
 });
 
 describe('navigation by role', () => {
-  it('offers an officer the findings list only', async () => {
+  it('offers anyone who reads the findings list its versions too', async () => {
     renderAt('/findings', { api: api(), session: OFFICER });
 
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Findings list']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Findings list', 'Versions']);
     expect(screen.getByText('Officer')).toBeInTheDocument();
   });
 

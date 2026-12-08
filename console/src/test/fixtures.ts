@@ -108,7 +108,8 @@ export const SHA = '3f2a9c1e7b4d00112233445566778899aabbccddeeff0011223344556677
 export function version(overrides: Partial<TaxonomyVersion> = {}): TaxonomyVersion {
   return {
     version: 1,
-    document: taxonomyDocument() as unknown as TaxonomyVersion['document'],
+    document: taxonomyDocument(),
+    document_sha256: SHA,
     status: 'active',
     created_by: 'admin-a',
     created_at: '2026-12-08T09:00:00Z',

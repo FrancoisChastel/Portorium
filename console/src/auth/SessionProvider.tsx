@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient } from '../api/client';
 import { can, type ConsolePermission } from './permissions';
@@ -33,17 +34,28 @@ export function SessionProvider({ children, initial, fetch, baseUrl }: SessionPr
   const token = useRef<string | null>(session?.token ?? null);
   token.current = session?.token ?? null;
 
-  const signOut = useCallback((reason: SessionEnd) => {
-    clearSession();
-    setSession(null);
-    setEnded(reason);
-  }, []);
+  // Whatever was fetched belongs to the person who fetched it: the next one starts empty.
+  const queries = useQueryClient();
 
-  const signIn = useCallback((next: Session) => {
-    writeSession(next);
-    setSession(next);
-    setEnded(null);
-  }, []);
+  const signOut = useCallback(
+    (reason: SessionEnd) => {
+      clearSession();
+      queries.clear();
+      setSession(null);
+      setEnded(reason);
+    },
+    [queries],
+  );
+
+  const signIn = useCallback(
+    (next: Session) => {
+      queries.clear();
+      writeSession(next);
+      setSession(next);
+      setEnded(null);
+    },
+    [queries],
+  );
 
   const api = useMemo(
     () =>

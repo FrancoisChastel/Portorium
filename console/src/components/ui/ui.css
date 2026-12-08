@@ -240,3 +240,8 @@
   align-items: center;
   gap: var(--space-3);
 }
+
+.person-name__subject {
+  font-size: 0.8125em;
+  color: var(--color-mute);
+}

@@ -1,0 +1,102 @@
+/* The findings browser's layout: categories, then the list beside the detail; and the search. */
+.browser {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.browser__list {
+  min-width: 0;
+}
+
+.browser__detail {
+  position: sticky;
+  top: calc(var(--bar-height) + var(--space-4));
+  max-height: calc(100vh - var(--bar-height) - var(--space-8));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.page-notice {
+  margin-bottom: var(--space-5);
+}
+
+/* Search */
+.search {
+  display: grid;
+  gap: 6px;
+}
+
+.search__label {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.search__control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 1.5px solid var(--color-ink);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-mute);
+}
+
+.search__control:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.search__input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-base);
+}
+
+.search__input:focus-visible {
+  outline: none;
+}
+
+.browser__count {
+  margin: var(--space-3) 0;
+  font-size: var(--text-sm);
+  color: var(--color-mute);
+}
+
+.browser__empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px dashed var(--color-rule-strong);
+  color: var(--color-ink-2);
+}
+
+/* Narrower screens: categories as a row of filters, then list and detail side by side */
+@media (max-width: 1279px) {
+  .browser {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+}
+
+/* Tablets and phones: the list, then the detail below it */
+@media (max-width: 959px) {
+  .browser {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .browser__detail {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}

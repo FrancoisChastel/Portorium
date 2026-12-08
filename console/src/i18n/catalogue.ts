@@ -26,6 +26,11 @@ export function localeOf(lang: Lang): string {
   return LOCALES[lang];
 }
 
+/** Whether `key` names a message, for codes from data that the console may not know yet. */
+export function isMessageKey(key: string): key is MessageKey {
+  return Object.hasOwn(catalogues.en, key);
+}
+
 export function isLang(value: unknown): value is Lang {
   return typeof value === 'string' && (LANGUAGES as readonly string[]).includes(value);
 }

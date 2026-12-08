@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { isTransient } from '../../api/problems';
 import { useT } from '../../i18n/I18nProvider';
 import { Icon } from './Icon';
 import { problemKey, requestIdOf } from './problemText';
@@ -23,8 +24,19 @@ export function EmptyState({ title, children, action }: { title: string; childre
   );
 }
 
-/** A failed request, in plain words, with a way to try again and a reference for support. */
-export function ProblemView({ error, onRetry, title }: { error: unknown; onRetry?: () => void; title?: string }) {
+/**
+ * A failed request, in plain words, with a reference for support, and a way to try again when
+ * that may help: not after a refusal such as a 403.
+ */
+interface ProblemViewProps {
+  readonly error: unknown;
+  readonly onRetry?: () => void;
+  readonly title?: string;
+  /** Overrides the words chosen from the error, for problems the console finds itself. */
+  readonly message?: string;
+}
+
+export function ProblemView({ error, onRetry, title, message }: ProblemViewProps) {
   const t = useT();
   const reference = requestIdOf(error);
   return (
@@ -33,13 +45,13 @@ export function ProblemView({ error, onRetry, title }: { error: unknown; onRetry
         <Icon name="alert" />
         {title ?? t('problem.title')}
       </h2>
-      <p className="state__body">{t(problemKey(error))}</p>
+      <p className="state__body">{message ?? t(problemKey(error))}</p>
       {reference ? (
         <p className="state__reference">
           {t('problem.reference')} <code>{reference}</code>
         </p>
       ) : null}
-      {onRetry ? (
+      {onRetry && isTransient(error) ? (
         <div className="state__action">
           <button type="button" className="button button--secondary" onClick={onRetry}>
             {t('action.retry')}

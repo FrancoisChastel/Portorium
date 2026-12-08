@@ -34,9 +34,6 @@ export function AppShell() {
   const person = useSignedIn();
   const { signOut } = useSession();
   const canRead = useCan('outcomes:read');
-  const canWrite = useCan('taxonomy:write');
-  const canApprove = useCan('taxonomy:approve');
-  const canManage = canWrite || canApprove;
   useFocusOnNavigation();
   const role = person.roles[0];
 
@@ -52,7 +49,7 @@ export function AppShell() {
         </Link>
         <nav className="app-nav" aria-label={t('shell.nav')}>
           {canRead ? <NavLink to="/findings">{t('nav.findings')}</NavLink> : null}
-          {canManage ? <NavLink to="/versions">{t('nav.versions')}</NavLink> : null}
+          {canRead ? <NavLink to="/versions">{t('nav.versions')}</NavLink> : null}
         </nav>
         <div className="app-bar__end">
           <LanguageSwitch />
@@ -65,7 +62,13 @@ export function AppShell() {
               <span className="me__role">{role ? t(ROLE_LABELS[role]) : person.subject}</span>
             </span>
           </div>
-          <button type="button" className="button button--ghost app-bar__sign-out" onClick={() => signOut('signed-out')}>
+          <button
+            type="button"
+            className="button button--ghost app-bar__sign-out"
+            onClick={() => {
+              signOut('signed-out');
+            }}
+          >
             <Icon name="signOut" />
             <span className="app-bar__sign-out-text">{t('shell.signOut')}</span>
           </button>

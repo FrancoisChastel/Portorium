@@ -1,8 +1,9 @@
-import { ApiProblem, NETWORK } from '../../api/problems';
+import { ApiProblem, NETWORK, UNREADABLE } from '../../api/problems';
 import type { MessageKey } from '../../i18n/catalogue';
 
 const KNOWN: Readonly<Record<string, MessageKey>> = {
   [NETWORK]: 'problem.network',
+  [UNREADABLE]: 'problem.unreadable',
   unauthenticated: 'problem.unauthenticated',
   forbidden: 'problem.forbidden',
   separation_of_duties: 'problem.separationOfDuties',

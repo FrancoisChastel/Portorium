@@ -8,6 +8,7 @@ import { formatDate } from '../../i18n/catalogue';
 import { useI18n } from '../../i18n/I18nProvider';
 import { shortFingerprint, type TaxonomySummary } from '../../lib/taxonomy';
 import { StatusPill } from '../findings/badges';
+import { PersonName } from '../PersonName';
 import { useTaxonomyList } from '../taxonomy/queries';
 import { NewVersionPanel } from './NewVersionPanel';
 import './versions.css';
@@ -15,12 +16,12 @@ import './versions.css';
 /** Every version of the findings list, with who wrote and who reviewed it. */
 export function VersionsPage() {
   const { t } = useI18n();
+  const canRead = useCan('outcomes:read');
   const canWrite = useCan('taxonomy:write');
-  const canApprove = useCan('taxonomy:approve');
   const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
 
-  if (!canWrite && !canApprove) {
+  if (!canRead) {
     return (
       <div className="page page--narrow">
         <title>{`${t('versions.title')} · Portorium`}</title>
@@ -44,7 +45,9 @@ export function VersionsPage() {
             className="button button--primary"
             aria-expanded={creating}
             aria-controls="new-version"
-            onClick={() => setCreating(true)}
+            onClick={() => {
+              setCreating(true);
+            }}
           >
             <Icon name="plus" />
             {t('versions.new')}
@@ -54,8 +57,12 @@ export function VersionsPage() {
       {creating ? (
         <NewVersionPanel
           id="new-version"
-          onCancel={() => setCreating(false)}
-          onCreated={(version) => navigate(`/versions/${version}`, { state: { created: true } })}
+          onCancel={() => {
+            setCreating(false);
+          }}
+          onCreated={(version) => {
+            void navigate(`/versions/${version}`, { state: { created: true } });
+          }}
         />
       ) : null}
       <VersionList />
@@ -116,13 +123,17 @@ function VersionRow({ summary }: { summary: TaxonomySummary }) {
         <StatusPill status={summary.status} />
       </td>
       <td>
-        <span className="table__who">{summary.created_by}</span>
+        <span className="table__who">
+          <PersonName subject={summary.created_by} />
+        </span>
         <span className="table__when">{formatDate(lang, summary.created_at)}</span>
       </td>
       <td>
         {summary.reviewed_by && summary.reviewed_at ? (
           <>
-            <span className="table__who">{summary.reviewed_by}</span>
+            <span className="table__who">
+              <PersonName subject={summary.reviewed_by} />
+            </span>
             <span className="table__when">{formatDate(lang, summary.reviewed_at)}</span>
           </>
         ) : (

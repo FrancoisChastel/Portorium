@@ -1,4 +1,5 @@
 import type { components } from '../api/schema';
+import { asTaxonomyDocument } from './taxonomyGuard';
 
 /** The taxonomy document, typed from the API's own description of it. */
 export type TaxonomyDocument = components['schemas']['TaxonomyDocument'];
@@ -21,9 +22,9 @@ export type PrefillSource = CorrectionMapping['prefill'] extends
 
 export type VersionStatus = 'draft' | 'active' | 'superseded' | 'rejected';
 
-/** The API stores the document as JSON; it was validated against this shape when created. */
-export function documentOf(version: TaxonomyVersion): TaxonomyDocument {
-  return version.document as unknown as TaxonomyDocument;
+/** The version's document, or null when it does not have the shape the console can show. */
+export function documentOf(version: TaxonomyVersion): TaxonomyDocument | null {
+  return asTaxonomyDocument(version.document);
 }
 
 export function statusOf(value: string): VersionStatus {

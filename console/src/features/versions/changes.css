@@ -1,0 +1,150 @@
+/* What a version changes, compared with the version in force. */
+.changes {
+  margin-bottom: var(--space-8);
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  border-top: 2px solid var(--color-ink);
+}
+
+.changes__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+}
+
+.changes__summary {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.changes__none {
+  margin-top: var(--space-3);
+  color: var(--color-ink-2);
+}
+
+.changes__group {
+  margin-top: var(--space-5);
+}
+
+.changes__group-title {
+  margin-bottom: var(--space-2);
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-mute);
+}
+
+.changes__types {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+}
+
+.change {
+  padding: var(--space-4) 0 0;
+  border-top: 1px solid var(--color-rule);
+}
+
+.change__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-base);
+}
+
+.change__code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.change__parts {
+  display: grid;
+  gap: 0;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+}
+
+.part {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.32fr) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-top: 1px dashed var(--color-rule);
+  font-size: var(--text-md);
+}
+
+.part:first-child {
+  border-top: 0;
+}
+
+.part--type {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.part__what {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.part__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.part__side {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+
+.part > ins,
+.part > del,
+.part__side > ins,
+.part__side > del {
+  justify-self: start;
+}
+
+.part__words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.changes del,
+.changes ins {
+  padding: 1px 6px;
+  text-decoration: none;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.changes del {
+  background: var(--color-bad-soft);
+  color: var(--color-bad-ink);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.changes ins {
+  background: var(--color-ok-soft);
+  color: var(--color-ok-ink);
+}
+
+@media (max-width: 720px) {
+  .part,
+  .part__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .changes {
+    padding: var(--space-4);
+  }
+}

@@ -1,30 +1,19 @@
 import { Icon } from '../../components/ui/Icon';
 import type { MessageKey } from '../../i18n/catalogue';
 import { useT } from '../../i18n/I18nProvider';
-import { statusOf, type FindingType, type Severity, type VersionStatus } from '../../lib/taxonomy';
+import { statusOf, type FindingType, type VersionStatus } from '../../lib/taxonomy';
+import { severityText, severityTone, type Translate } from './words';
 
-const SEVERITY_TONE: Readonly<Record<Severity, string>> = {
-  high: 'pill--bad',
-  medium: 'pill--todo',
-  low: 'pill--na',
-  none: 'pill--na',
-};
+const PILL_TONE = { high: 'pill--bad', medium: 'pill--todo', low: 'pill--na', none: 'pill--na' } as const;
 
-const SEVERITY_LABEL: Readonly<Record<Severity, MessageKey>> = {
-  high: 'severity.high',
-  medium: 'severity.medium',
-  low: 'severity.low',
-  none: 'severity.none',
-};
-
-function infractionText(t: ReturnType<typeof useT>, type: FindingType): string {
+function infractionText(t: Translate, type: FindingType): string {
   if (!type.infraction) {
     return t('type.notInfraction');
   }
   if (type.severity === 'none') {
     return t('type.infraction');
   }
-  return t('type.infractionWith', { severity: t(SEVERITY_LABEL[type.severity]) });
+  return t('type.infractionWith', { severity: severityText(t, type.severity) });
 }
 
 /**
@@ -34,15 +23,11 @@ function infractionText(t: ReturnType<typeof useT>, type: FindingType): string {
 export function InfractionBadge({ type, compact = false }: { type: FindingType; compact?: boolean }) {
   const t = useT();
   const text = infractionText(t, type);
+  const tone = type.infraction ? severityTone(type.severity) : 'none';
   if (compact) {
-    return <span className={`severity severity--${type.infraction ? type.severity : 'none'}`}>{text}</span>;
+    return <span className={`severity severity--${tone}`}>{text}</span>;
   }
-  const tone = type.infraction ? SEVERITY_TONE[type.severity] : 'pill--na';
-  return <span className={`pill ${tone}`}>{text}</span>;
-}
-
-export function severityLabel(severity: Severity): MessageKey {
-  return SEVERITY_LABEL[severity];
+  return <span className={`pill ${PILL_TONE[tone]}`}>{text}</span>;
 }
 
 /** A type tied to one line of the declaration. */
