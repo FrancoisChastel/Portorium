@@ -118,4 +118,10 @@ The first version: the decision core as an API service. There is no user interfa
 - **Project files.** Contribution guide, code of conduct, security policy, governance, continuous
   integration on Python 3.12 and 3.13 and against PostgreSQL 17.
 
+### Fixed
+
+- Tariff codes and plugin manifest versions accept only ASCII digits. Python's `\d` also matches
+  other scripts' digits (Arabic-Indic, full-width, Devanagari), which would have let two spellings
+  of the same code or version count as different values.
+
 [0.1.0]: https://github.com/FrancoisChastel/Portorium/tree/main
