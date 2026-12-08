@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from portorium.decisions.engine import decide
 from portorium.decisions.orm import Decision
 from portorium.decisions.policy import PolicyDocument
+from portorium.decisions.policy_orm import PolicyVersion
 from portorium.declarations.models import Declaration
 from portorium.index.service import write_index
 from portorium.plugins.client import CallStatus, PluginCall
@@ -162,4 +163,21 @@ def index_decisions(session: Session, decisions: Sequence[Decision]) -> None:
         session.flush()
         document = PolicyDocument.model_validate(VARIANT_POLICIES[decision.policy_version])
         write_index(session, decision, document.signal_thresholds)
+    session.commit()
+
+
+def store_policies(session: Session) -> None:
+    """The variants' policy versions, as rows, for code that reads a decision's policy."""
+    session.add_all(
+        [
+            PolicyVersion(
+                version=version,
+                document=document,
+                status="superseded",
+                created_by="admin-cy",
+                created_at=DECIDED_AT,
+            )
+            for version, document in VARIANT_POLICIES.items()
+        ]
+    )
     session.commit()

@@ -2,18 +2,18 @@
 
 The draw is ``HMAC-SHA256(seed, declaration_id)``, so every version of a declaration gets the
 same draw value under the same seed. A version is selected when that draw is below the rate of
-*its* segment under the policy version it was decided with. An amendment that changes a field the
-policy segments by (office, flow, regime, HS chapter), or a policy that changes the rate, can
-therefore select a version whose earlier version was not selected, or the other way round. A new
-seed (``seed_id``) gives a new draw.
+*its* segment under the policy version it was decided with. An amendment that changes a field
+the policy segments by (office, flow, regime, HS chapter), or a policy that changes the rate,
+can therefore select one version and not another. A new seed (``seed_id``) gives a new draw.
 
-So the control group takes one version per declaration, the unit version:
+So that an amendment cannot take a declaration out of the control group:
 
-* the version that was inspected, when one was (inspections arrive in 0.2's P2);
-* otherwise the highest version decided as of ``as_of``.
-
-A declaration belongs to the control group when its unit version was selected. Its segment and
-rate are that version's.
+* a declaration is a member as of ``as_of`` if **any** of its versions decided by then was
+  selected;
+* it is counted once, at its **first selected version** (the lowest selected version number),
+  which gives its segment, its rate and so its weight: that is the probability it was drawn with;
+* its outcome is the latest inspection of the declaration, at any version, recorded by
+  ``as_of``. A member without one is non-response, not clean.
 """
 
 from __future__ import annotations
@@ -22,15 +22,16 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, Subquery, func, select
+from sqlalchemy import Select, func, literal, select
 from sqlalchemy.orm import Session
 
 from portorium.index.orm import DecisionFact
 
 InspectedVersions = Callable[[datetime], Select[str, int] | None]
-"""The seam for P2. Given ``as_of``, a query of ``(declaration_id, declaration_version)``, one row
-per declaration, naming the version inspected as of ``as_of``; or ``None`` when nothing records
-inspections. The columns must carry those two names."""
+"""The seam for P2. Given ``as_of``, a query of ``(declaration_id, declaration_version)`` naming,
+for each declaration inspected by ``as_of``, the version of its latest inspection; or ``None``
+while nothing records inspections. The columns must carry those two names. It must return at most
+one row per declaration; should it return more, the highest version is kept."""
 
 
 def no_inspections(as_of: datetime) -> None:
@@ -42,6 +43,7 @@ def no_inspections(as_of: datetime) -> None:
 class ControlGroupMember:
     declaration_id: str
     declaration_version: int
+    """The first selected version."""
     decision_id: str
     decided_at: datetime
     policy_version: int
@@ -49,58 +51,54 @@ class ControlGroupMember:
     rate: float
     channel: str
     control_type: str
+    inspected_version: int | None
+    """The version of the latest inspection by ``as_of``; ``None`` is non-response."""
 
 
-def _unit_versions(as_of: datetime, inspected: InspectedVersions) -> Subquery:
-    latest = (
-        select(
-            DecisionFact.declaration_id,
-            func.max(DecisionFact.declaration_version).label("version"),
-        )
-        .where(DecisionFact.decided_at <= as_of)
-        .group_by(DecisionFact.declaration_id)
-    )
-    chosen = inspected(as_of)
-    if chosen is None:
-        return latest.subquery()
-    decided, picked = latest.subquery(), chosen.subquery()
-    return (
-        select(
-            decided.c.declaration_id,
-            func.coalesce(picked.c.declaration_version, decided.c.version).label("version"),
-        )
-        .select_from(decided)
-        .outerjoin(picked, picked.c.declaration_id == decided.c.declaration_id)
-        .subquery()
-    )
+_COLUMNS = (
+    DecisionFact.declaration_id,
+    DecisionFact.declaration_version,
+    DecisionFact.decision_id,
+    DecisionFact.decided_at,
+    DecisionFact.policy_version,
+    DecisionFact.segment,
+    DecisionFact.rate,
+    DecisionFact.channel,
+    DecisionFact.control_type,
+)
 
 
 def control_group(
     session: Session, as_of: datetime, inspected: InspectedVersions = no_inspections
 ) -> list[ControlGroupMember]:
-    """One row per declaration in the control group as of ``as_of``, by declaration id."""
-    units = _unit_versions(as_of, inspected)
-    facts = session.execute(
-        select(DecisionFact)
-        .join(
-            units,
-            (DecisionFact.declaration_id == units.c.declaration_id)
-            & (DecisionFact.declaration_version == units.c.version),
+    """One row per declaration in the control group as of ``as_of``, by declaration id.
+
+    Only selected facts are read (a partial index covers them), and only members are returned.
+    """
+    facts = DecisionFact
+    first = (
+        select(facts.declaration_id, func.min(facts.declaration_version).label("version"))
+        .where(facts.selected.is_(True), facts.decided_at <= as_of)
+        .group_by(facts.declaration_id)
+        .subquery()
+    )
+    statement = select(*_COLUMNS).join(
+        first,
+        (facts.declaration_id == first.c.declaration_id)
+        & (facts.declaration_version == first.c.version),
+    )
+    named = inspected(as_of)
+    if named is None:
+        statement = statement.add_columns(literal(None).label("inspected_version"))
+    else:
+        given = named.subquery()
+        latest = (
+            select(given.c.declaration_id, func.max(given.c.declaration_version).label("version"))
+            .group_by(given.c.declaration_id)
+            .subquery()
         )
-        .where(DecisionFact.selected.is_(True), DecisionFact.decided_at <= as_of)
-        .order_by(DecisionFact.declaration_id)
-    ).scalars()
-    return [
-        ControlGroupMember(
-            declaration_id=fact.declaration_id,
-            declaration_version=fact.declaration_version,
-            decision_id=fact.decision_id,
-            decided_at=fact.decided_at,
-            policy_version=fact.policy_version,
-            segment=fact.segment,
-            rate=fact.rate,
-            channel=fact.channel,
-            control_type=fact.control_type,
+        statement = statement.add_columns(latest.c.version.label("inspected_version")).outerjoin(
+            latest, latest.c.declaration_id == facts.declaration_id
         )
-        for fact in facts
-    ]
+    rows = session.execute(statement.order_by(facts.declaration_id)).all()
+    return [ControlGroupMember(**row._mapping) for row in rows]

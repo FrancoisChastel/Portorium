@@ -1,8 +1,8 @@
-"""Write a decision's index rows, and check them against the stored decision.
+"""Write a decision's index rows, check them against the stored decision, and repair a gap.
 
 The rows are written in the transaction that stores the decision, so a decision and its index
-commit or roll back together. Verification derives the rows again from the stored decision and
-reports every table whose rows differ.
+commit or roll back together. Verification derives the rows again from the stored decision, with
+the derivation version its fact records, and reports every table whose rows differ.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from dataclasses import asdict, fields
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, tuple_
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,7 @@ from portorium.index.rows import (
 )
 
 COMPONENT = "index"
+BACKFILL_BATCH = 1000
 
 
 def _insert_rule_set(session: Session, rule_set: RuleSetRow) -> None:
@@ -46,7 +47,8 @@ def _insert_rule_set(session: Session, rule_set: RuleSetRow) -> None:
 def write_index(
     session: Session, decision: Decision, thresholds: Sequence[SignalThreshold]
 ) -> None:
-    """Insert the index rows of a decision that has just been flushed."""
+    """Insert the index rows of a decision that has just been flushed, by the current
+    derivation."""
     rows = index_rows(decision, thresholds)
     _insert_rule_set(session, rows.rule_set)
     session.execute(insert(DecisionFact), [asdict(rows.fact)])
@@ -58,6 +60,45 @@ def write_index(
         )
 
 
+def _thresholds(session: Session, policy_version: int) -> list[SignalThreshold] | None:
+    policy = session.get(PolicyVersion, policy_version)
+    if policy is None:
+        return None
+    try:
+        return PolicyDocument.model_validate(policy.document).signal_thresholds
+    except ValidationError:
+        return None
+
+
+def backfill_missing(session: Session, batch_size: int = BACKFILL_BATCH) -> int:
+    """Index every stored decision that has no fact row, oldest first, committing each batch.
+
+    For decisions that an older version wrote without an index, during or after the upgrade to
+    0004. Safe to run again; run one at a time. Returns how many decisions were indexed."""
+    indexed, last = 0, None
+    while True:
+        statement = (
+            select(Decision)
+            .outerjoin(DecisionFact, DecisionFact.decision_id == Decision.id)
+            .where(DecisionFact.decision_id.is_(None))
+            .order_by(Decision.decided_at, Decision.id)
+            .limit(batch_size)
+        )
+        if last is not None:
+            statement = statement.where(tuple_(Decision.decided_at, Decision.id) > last)
+        batch = session.execute(statement).scalars().all()
+        if not batch:
+            return indexed
+        for decision in batch:
+            thresholds = _thresholds(session, decision.policy_version)
+            if thresholds is None:
+                raise ValueError(f"Decision {decision.id} names a policy that cannot be read.")
+            write_index(session, decision, thresholds)
+        session.commit()
+        indexed += len(batch)
+        last = (batch[-1].decided_at, batch[-1].id)
+
+
 def _columns(row_type: type[Any], stored: object | None) -> dict[str, Any] | None:
     """A stored row as the plain values of the row type it should equal."""
     if stored is None:
@@ -65,7 +106,9 @@ def _columns(row_type: type[Any], stored: object | None) -> dict[str, Any] | Non
     return {field.name: getattr(stored, field.name) for field in fields(row_type)}
 
 
-def _stored_pairs(session: Session, expected: IndexRows) -> list[tuple[str, Any, Any]]:
+def _stored_pairs(
+    session: Session, expected: IndexRows, fact: DecisionFact | None
+) -> list[tuple[str, Any, Any]]:
     decision_id = expected.fact.decision_id
     hits = session.execute(
         select(DecisionRuleHit)
@@ -77,17 +120,10 @@ def _stored_pairs(session: Session, expected: IndexRows) -> list[tuple[str, Any,
         .where(DecisionSignalScore.decision_id == decision_id)
         .order_by(DecisionSignalScore.position)
     ).scalars()
+    rule_set = session.get(RuleSet, expected.rule_set.id)
     return [
-        (
-            "rule_set",
-            _columns(RuleSetRow, session.get(RuleSet, expected.rule_set.id)),
-            asdict(expected.rule_set),
-        ),
-        (
-            "decision_facts",
-            _columns(FactRow, session.get(DecisionFact, decision_id)),
-            asdict(expected.fact),
-        ),
+        ("rule_set", _columns(RuleSetRow, rule_set), asdict(expected.rule_set)),
+        ("decision_facts", _columns(FactRow, fact), asdict(expected.fact)),
         (
             "decision_rule_hits",
             [_columns(RuleHitRow, hit) for hit in hits],
@@ -101,27 +137,25 @@ def _stored_pairs(session: Session, expected: IndexRows) -> list[tuple[str, Any,
     ]
 
 
-def _expected(session: Session, decision: Decision) -> IndexRows | None:
-    policy = session.get(PolicyVersion, decision.policy_version)
-    if policy is None:
-        return None
-    try:
-        thresholds = PolicyDocument.model_validate(policy.document).signal_thresholds
-        return index_rows(decision, thresholds)
-    except (ValidationError, AttributeError, KeyError, TypeError):
-        return None
-
-
 def index_differences(session: Session, decision: Decision) -> list[Difference]:
-    """Every index table whose rows for ``decision`` are not exactly ``index_rows(decision)``.
+    """Every index table whose rows for ``decision`` are not exactly ``index_rows(decision)``,
+    derived with the version the stored fact names (the current one when there is no fact).
 
-    ``stored`` is what the table holds, ``recomputed`` what the stored decision gives.
+    ``stored`` is what the table holds, ``recomputed`` what the stored decision gives. The
+    field names (``index.rule_set``, ``index.decision_facts``, ``index.decision_rule_hits``,
+    ``index.decision_signal_scores`` and ``index.inputs``) are stable.
     """
-    expected = _expected(session, decision)
-    if expected is None:
-        return [Difference(field=f"{COMPONENT}.inputs", stored="unreadable", recomputed=None)]
+    unreadable = [Difference(field=f"{COMPONENT}.inputs", stored="unreadable", recomputed=None)]
+    fact = session.get(DecisionFact, decision.id)
+    thresholds = _thresholds(session, decision.policy_version)
+    if thresholds is None:
+        return unreadable
+    try:
+        expected = index_rows(decision, thresholds, None if fact is None else fact.index_version)
+    except (ValidationError, TypeError):
+        return unreadable
     return [
         Difference(field=f"{COMPONENT}.{table}", stored=stored, recomputed=again)
-        for table, stored, again in _stored_pairs(session, expected)
+        for table, stored, again in _stored_pairs(session, expected, fact)
         if stored != again
     ]

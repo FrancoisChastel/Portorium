@@ -92,7 +92,6 @@ def _accepted(engine: Engine, statement: str, **parameters: Any) -> int:
         "UPDATE decisions SET result = '{}'",
         "UPDATE decisions SET requested_by = 'someone-else'",
         "DELETE FROM decisions",
-        "TRUNCATE decisions",
         "DELETE FROM rule_versions WHERE status = 'draft'",
         "DELETE FROM rule_versions WHERE status = 'superseded'",
         "TRUNCATE rule_versions",
@@ -110,6 +109,15 @@ def test_history_cannot_be_changed_or_removed(seeded: Engine, statement: str) ->
             for table in ("audit_log", "decisions", "rule_versions", "policy_versions")
         ]
     assert counts == [1, 1, 3, 2]
+
+
+def test_decisions_cannot_be_truncated(seeded: Engine) -> None:
+    # Refused by the foreign key from the decision index before the trigger is reached; which of
+    # the two refuses does not matter. TRUNCATE ... CASCADE is refused by the index's triggers.
+    _refused(seeded, "TRUNCATE decisions")
+
+    with seeded.connect() as connection:
+        assert connection.execute(text("SELECT count(*) FROM decisions")).scalar_one() == 1
 
 
 @pytest.mark.parametrize(

@@ -1,8 +1,9 @@
-"""The control group counts each declaration once, at one decided version.
+"""The control group counts each declaration once, at its first selected version.
 
 The draw is ``HMAC(seed, declaration_id)``, so every version of a declaration gets the same draw.
 Whether a version is selected also depends on the rate of that version's segment under the policy
-it was decided with, so versions of one declaration can differ in selection.
+it was decided with, so versions of one declaration can differ in selection. A declaration that
+was selected at any version stays in the control group, at the version it was drawn at.
 """
 
 from __future__ import annotations
@@ -26,16 +27,25 @@ from tests.decision_variants import (
 from tests.factories import declaration, line
 
 ELECTRONICS = [line(hs_code="85171300")]
+"""Chapter 85: rate 0 under the segmented policy, where chapter 64 has rate 1."""
 
 
 def _at(hours: int) -> datetime:
     return DECIDED_AT + timedelta(hours=hours)
 
 
-def _decision(number: int, declaration_id: str, version: int, policy: int, hours: int) -> Decision:
+def _decision(
+    number: int,
+    declaration_id: str,
+    version: int,
+    policy: int = SEGMENTED_POLICY,
+    hours: int = 0,
+    electronics: bool = False,
+) -> Decision:
+    lines = {"line_items": ELECTRONICS} if electronics else {}
     return stored_decision(
         f"00000000-0000-0000-0001-{number:012d}",
-        subject=declaration(declaration_id=declaration_id, version=version),
+        subject=declaration(declaration_id=declaration_id, version=version, **lines),
         policy_version=policy,
         decided_at=_at(hours),
     )
@@ -46,23 +56,11 @@ def _units(members: list[ControlGroupMember]) -> list[tuple[str, int]]:
 
 
 def test_every_version_of_a_declaration_gets_the_same_draw_but_its_own_rate() -> None:
-    footwear = stored_decision(
-        "v1",
-        subject=declaration(declaration_id="D-AMENDED"),
-        policy_version=SEGMENTED_POLICY,
-    )
-    electronics = stored_decision(
-        "v2",
-        subject=declaration(declaration_id="D-AMENDED", version=2, line_items=ELECTRONICS),
-        policy_version=SEGMENTED_POLICY,
-    )
-    same_segment = stored_decision(
-        "v3",
-        subject=declaration(declaration_id="D-AMENDED", version=3),
-        policy_version=SEGMENTED_POLICY,
-    )
+    footwear = _decision(1, "D-AMENDED", 1)
+    electronics = _decision(2, "D-AMENDED", 2, electronics=True)
+    footwear_again = _decision(3, "D-AMENDED", 3)
 
-    draws = [d.result["random"] for d in (footwear, electronics, same_segment)]
+    draws = [d.result["random"] for d in (footwear, electronics, footwear_again)]
 
     assert len({draw["draw"] for draw in draws}) == 1
     assert [(draw["segment"], draw["rate"], draw["selected"]) for draw in draws] == [
@@ -72,90 +70,99 @@ def test_every_version_of_a_declaration_gets_the_same_draw_but_its_own_rate() ->
     ]
 
 
-def test_declaration_selected_at_every_version_counts_once_at_its_latest(session: Session) -> None:
+def test_amendment_into_a_lower_rate_segment_leaves_the_declaration_in_the_group_at_v1(
+    session: Session,
+) -> None:
+    index_decisions(
+        session, [_decision(1, "D-1", 1), _decision(2, "D-1", 2, hours=3, electronics=True)]
+    )
+
+    members = control_group(session, _at(4))
+
+    assert _units(members) == [("D-1", 1)]
+    assert (members[0].segment, members[0].rate) == ("NBO:import:64", 1.0)
+    assert members[0].decision_id == "00000000-0000-0000-0001-000000000001"
+
+
+def test_declaration_never_selected_is_not_in_the_group(session: Session) -> None:
     index_decisions(
         session,
         [
-            _decision(1, "D-1", 1, RANDOM_POLICY, hours=0),
-            _decision(2, "D-1", 2, RANDOM_POLICY, hours=1),
-            _decision(3, "D-1", 3, RANDOM_POLICY, hours=2),
-            _decision(4, "D-2", 1, RANDOM_POLICY, hours=0),
+            _decision(1, "D-GREEN", 1, policy=BASE_POLICY),
+            _decision(2, "D-GREEN", 2, policy=BASE_POLICY, hours=1),
+            _decision(3, "D-CHAPTER-85", 1, electronics=True),
         ],
     )
 
-    members = control_group(session, _at(5))
-
-    assert _units(members) == [("D-1", 3), ("D-2", 1)]
-    assert members[0].decision_id == "00000000-0000-0000-0001-000000000003"
-    assert (members[0].segment, members[0].rate, members[0].policy_version) == (
-        "NBO:import",
-        1.0,
-        RANDOM_POLICY,
-    )
+    assert control_group(session, _at(4)) == []
 
 
-def test_as_of_picks_the_latest_version_decided_by_then(session: Session) -> None:
+def test_declaration_selected_only_at_v2_is_in_the_group_at_v2_once_decided(
+    session: Session,
+) -> None:
     index_decisions(
-        session,
-        [
-            _decision(1, "D-1", 1, RANDOM_POLICY, hours=0),
-            _decision(2, "D-1", 2, RANDOM_POLICY, hours=10),
-            _decision(3, "D-LATE", 1, RANDOM_POLICY, hours=10),
-        ],
+        session, [_decision(1, "D-1", 1, electronics=True), _decision(2, "D-1", 2, hours=3)]
     )
 
     before = control_group(session, _at(1))
-    exactly = control_group(session, _at(10))
+    after = control_group(session, _at(3))
 
-    assert _units(before) == [("D-1", 1)]
-    assert _units(exactly) == [("D-1", 2), ("D-LATE", 1)]
+    assert before == []
+    assert _units(after) == [("D-1", 2)]
+    assert after[0].segment == "NBO:import:64"
 
 
-def test_declaration_whose_unit_version_was_not_selected_is_not_in_the_group(
-    session: Session,
-) -> None:
-    amended = stored_decision(
-        "00000000-0000-0000-0001-000000000002",
-        subject=declaration(declaration_id="D-1", version=2, line_items=ELECTRONICS),
-        policy_version=SEGMENTED_POLICY,
-        decided_at=_at(3),
-    )
+def test_declaration_selected_at_every_version_counts_once_at_its_first(session: Session) -> None:
     index_decisions(
         session,
         [
-            _decision(1, "D-1", 1, SEGMENTED_POLICY, hours=0),
-            amended,
-            _decision(3, "D-GREEN", 1, BASE_POLICY, hours=0),
+            _decision(1, "D-1", 1, policy=RANDOM_POLICY),
+            _decision(2, "D-1", 2, policy=RANDOM_POLICY, hours=1),
+            _decision(3, "D-1", 3, policy=RANDOM_POLICY, hours=2),
+            _decision(4, "D-2", 1, policy=RANDOM_POLICY, hours=5),
         ],
     )
 
-    while_footwear = control_group(session, _at(1))
-    after_amendment = control_group(session, _at(4))
+    early = control_group(session, _at(4))
+    later = control_group(session, _at(5))
 
-    assert _units(while_footwear) == [("D-1", 1)]
-    assert after_amendment == []
+    assert _units(early) == [("D-1", 1)]
+    assert _units(later) == [("D-1", 1), ("D-2", 1)]
+    assert (later[0].policy_version, later[0].rate) == (RANDOM_POLICY, 1.0)
 
 
-def _first_versions(as_of: datetime) -> Select[str, int]:
-    """Stands in for P2: every declaration was inspected at version 1."""
+def test_member_without_an_inspection_is_non_response(session: Session) -> None:
+    index_decisions(session, [_decision(1, "D-1", 1)])
+
+    (member,) = control_group(session, _at(1))
+
+    assert member.inspected_version is None
+
+
+def _every_version(as_of: datetime) -> Select[str, int]:
+    """A seam that breaks its contract: every decided version, as if all were inspected."""
     return select(DecisionFact.declaration_id, DecisionFact.declaration_version).where(
-        DecisionFact.declaration_version == 1, DecisionFact.decided_at <= as_of
+        DecisionFact.decided_at <= as_of
     )
 
 
-def test_inspected_version_is_the_unit_when_there_is_one(session: Session) -> None:
-    amended = stored_decision(
-        "00000000-0000-0000-0001-000000000002",
-        subject=declaration(declaration_id="D-1", version=2, line_items=ELECTRONICS),
-        policy_version=SEGMENTED_POLICY,
-        decided_at=_at(3),
+def test_inspected_version_is_reported_once_even_when_the_seam_gives_two(
+    session: Session,
+) -> None:
+    index_decisions(
+        session,
+        [
+            _decision(1, "D-1", 1),
+            _decision(2, "D-1", 2, hours=3, electronics=True),
+            _decision(3, "D-NOT-SELECTED", 1, electronics=True),
+        ],
     )
-    index_decisions(session, [_decision(1, "D-1", 1, SEGMENTED_POLICY, hours=0), amended])
 
-    members = control_group(session, _at(4), inspected=_first_versions)
+    members = control_group(session, _at(4), inspected=_every_version)
 
-    assert _units(members) == [("D-1", 1)]
-    assert members[0].segment == "NBO:import:64"
+    assert [(m.declaration_id, m.declaration_version, m.inspected_version) for m in members] == [
+        ("D-1", 1, 2)
+    ]
 
 
 def test_no_decision_means_an_empty_group(session: Session) -> None:

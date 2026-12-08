@@ -26,7 +26,7 @@ from portorium.index.orm import DecisionFact, DecisionRuleHit, DecisionSignalSco
 from portorium.index.rows import FactRow, RuleHitRow, SignalScoreRow, index_rows
 from portorium.migrate import alembic_config, upgrade_to_head
 from portorium.orm import Base
-from tests.decision_variants import DECIDED_AT, VARIANT_POLICIES, variants
+from tests.decision_variants import DECIDED_AT, VARIANT_NAMES, VARIANT_POLICIES, variants
 from tests.golden.snapshot import index_migration, read_snapshot, snapshot_paths
 from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, TEST_DATABASE_URL
 
@@ -34,7 +34,6 @@ postgres_only = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 snapshots = pytest.mark.parametrize("path", snapshot_paths(), ids=lambda path: path.stem)
 
 INDEX_TABLES = ("rule_sets", "decision_facts", "decision_rule_hits", "decision_signal_scores")
-COUNT_TABLES = ("daily_count_days", "daily_decision_counts", "daily_rule_hit_counts")
 _TIMESTAMPS = frozenset({"created_at", "reviewed_at", "decided_at"})
 
 
@@ -156,6 +155,56 @@ def test_backfill_in_small_batches_inserts_each_shared_rule_set_once(
     assert indexed == live
 
 
+def _as_stored(decision: Decision) -> dict[str, Any]:
+    """A decision as the migration reads it: the columns, as plain values."""
+    return {column.name: getattr(decision, column.name) for column in Decision.__table__.columns}
+
+
+def test_frozen_copy_and_live_writer_ignore_the_same_unused_keys() -> None:
+    decision = variants()[VARIANT_NAMES.index("score-no-threshold-uses")]
+    decision.result = decision.result | {"added_by_a_later_engine": True}
+    decision.plugin_calls = [call | {"latency_class": "slow"} for call in decision.plugin_calls]
+    document = VARIANT_POLICIES[decision.policy_version]
+    thresholds = PolicyDocument.model_validate(document).signal_thresholds
+
+    frozen = index_migration().index_rows(_as_stored(decision), document["signal_thresholds"])
+    live = index_rows(decision, thresholds)
+
+    assert frozen["decision_facts"] == [dataclasses.asdict(live.fact)]
+    assert frozen["decision_signal_scores"] == [dataclasses.asdict(s) for s in live.signal_scores]
+    assert frozen["decision_rule_hits"] == [dataclasses.asdict(h) for h in live.rule_hits]
+    assert frozen["rule_sets"] == [dataclasses.asdict(live.rule_set)]
+
+
+@pytest.mark.parametrize(
+    ("damage", "named"),
+    [
+        ({"result": {}}, "not readable (KeyError"),
+        ({"result": {"random": "not an object"}}, "not readable"),
+        ({"evaluated_rules": [{"version": 1}]}, "not readable (KeyError"),
+        ({"policy_version": 999}, "policy version 999 does not exist"),
+    ],
+    ids=["empty-result", "wrong-shape", "rule-without-id", "missing-policy"],
+)
+def test_upgrade_stops_on_an_unreadable_decision_and_names_it(
+    tmp_path: Path, damage: dict[str, Any], named: str
+) -> None:
+    url = f"sqlite:///{tmp_path / 'portorium.db'}"
+    command.upgrade(alembic_config(url), "0003")
+    engine = create_db_engine(url)
+    broken = _as_stored(variants()[0]) | damage
+    with engine.begin() as connection:
+        policies, _ = _stored(snapshot_paths()[0])
+        connection.execute(Base.metadata.tables["policy_versions"].insert(), policies)
+        connection.execute(Base.metadata.tables["decisions"].insert(), [broken])
+    engine.dispose()
+
+    with pytest.raises(RuntimeError, match=f"Decision {broken['id']} cannot be indexed") as stopped:
+        upgrade_to_head(url)
+
+    assert named in str(stopped.value)
+
+
 def _schema_differences(engine: Engine) -> list[object]:
     with engine.connect() as connection:
         context = MigrationContext.configure(connection, opts={"compare_type": True})
@@ -169,8 +218,7 @@ def _triggers(engine: Engine) -> int:
     )
     with engine.connect() as connection:
         return sum(
-            connection.execute(statement, {"table": table}).scalar_one()
-            for table in (*INDEX_TABLES, *COUNT_TABLES)
+            connection.execute(statement, {"table": table}).scalar_one() for table in INDEX_TABLES
         )
 
 
@@ -195,9 +243,9 @@ def test_backfill_on_postgresql_gives_the_live_writers_rows_across_a_round_trip(
         upgrade_to_head(TEST_DATABASE_URL)
 
     indexed, live, decisions = first
-    assert rolled_back.isdisjoint({*INDEX_TABLES, *COUNT_TABLES})
+    assert rolled_back.isdisjoint(INDEX_TABLES)
     assert indexed == live
     assert len(indexed["facts"]) == decisions == stored
     assert second == first
-    assert _triggers(engine) == 2 * len((*INDEX_TABLES, *COUNT_TABLES))
+    assert _triggers(engine) == 2 * len(INDEX_TABLES)
     assert _schema_differences(engine) == []

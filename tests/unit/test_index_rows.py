@@ -5,11 +5,12 @@ import dataclasses
 from datetime import timedelta
 
 import pytest
+from pydantic import ValidationError
 
-from portorium.audit.service import digest
+from portorium.canonical import digest
 from portorium.decisions.orm import Decision
 from portorium.decisions.policy import PolicyDocument, SignalThreshold
-from portorium.index.rows import IndexRows, index_rows, rule_set_of
+from portorium.index.rows import INDEX_VERSION, IndexRows, index_rows, rule_set_of
 from tests.decision_variants import (
     BASE_POLICY,
     DECIDED_AT,
@@ -92,6 +93,7 @@ def test_facts_repeat_what_the_stored_result_says() -> None:
         "channel": "orange",
         "control_type": "scanner",
         "basis_layer": "rules",
+        "index_version": INDEX_VERSION,
     }
     assert (fact.channel, fact.control_type) == (
         result["outcome"]["channel"],
@@ -185,3 +187,77 @@ def test_every_row_names_its_decision() -> None:
         named |= {score.decision_id for score in rows.signal_scores}
         assert named == {decision.id}
         assert decision.policy_version >= BASE_POLICY
+
+
+def test_threshold_met_means_any_threshold_of_the_policy_on_that_signal() -> None:
+    two = PolicyDocument.model_validate(
+        VARIANT_POLICIES[BASE_POLICY]
+        | {
+            "signal_thresholds": [
+                {
+                    "signal": "ml-scorer.p_fraud",
+                    "at_least": 0.4,
+                    "channel": "orange",
+                    "control_type": "documentary",
+                },
+                {
+                    "signal": "ml-scorer.p_fraud",
+                    "at_least": 0.8,
+                    "channel": "red",
+                    "control_type": "physical",
+                },
+            ]
+        }
+    )
+    between = _variant("score-no-threshold-uses")
+    below = _variant("score-below-every-threshold")
+
+    met_between = [
+        row.threshold_met for row in index_rows(between, two.signal_thresholds).signal_scores
+    ]
+    met_below = [
+        row.threshold_met for row in index_rows(below, two.signal_thresholds).signal_scores
+    ]
+
+    assert met_between == [True, False]
+    assert met_below == [False]
+
+
+def test_keys_the_derivation_does_not_use_are_ignored() -> None:
+    decision = _variant("score-no-threshold-uses")
+    plain = index_rows(decision, _thresholds(decision))
+    decision.result = decision.result | {"added_by_a_later_engine": [1, 2]}
+    decision.plugin_calls = [
+        {"plugin_id": call["plugin_id"], "status": call["status"], "extra": True}
+        for call in decision.plugin_calls
+    ]
+    decision.evaluated_rules = [{"rule_id": "R-A", "version": 1, "note": "x"}]
+
+    extended = index_rows(decision, _thresholds(decision))
+
+    assert extended.fact == dataclasses.replace(plain.fact, rule_set_id=extended.rule_set.id)
+    assert extended.signal_scores == plain.signal_scores
+    assert extended.rule_set.rules == [{"rule_id": "R-A", "version": 1}]
+
+
+@pytest.mark.parametrize(
+    "result",
+    [{}, {"random": "not an object"}],
+    ids=["empty", "wrong-shape"],
+)
+def test_unreadable_result_is_refused(result: dict[str, object]) -> None:
+    decision = _variant("default-without-plugins")
+    decision.result = result
+
+    with pytest.raises(ValidationError):
+        index_rows(decision, _thresholds(decision))
+
+
+def test_a_stored_index_version_is_derived_with_that_version() -> None:
+    decision = _variant("random-selection")
+
+    current = index_rows(decision, _thresholds(decision))
+    explicit = index_rows(decision, _thresholds(decision), version=1)
+
+    assert current == explicit
+    assert current.fact.index_version == INDEX_VERSION == 1

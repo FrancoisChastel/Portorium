@@ -25,6 +25,7 @@ from portorium.decisions.policy import PolicyDocument
 from portorium.decisions.policy_orm import PolicyVersion
 from portorium.decisions.service import ENGINE_VERSION
 from portorium.declarations.models import Declaration
+from portorium.index.service import COMPONENT as INDEX
 from portorium.index.service import index_differences
 from portorium.rules.models import EffectiveRule
 from portorium.rules.orm import RuleVersion
@@ -95,6 +96,10 @@ def _replay_differences(session: Session, decision: Decision, seed: bytes) -> li
     return _result_differences(decision, recomputed)
 
 
+def _index_only(differences: list[Difference]) -> bool:
+    return all(difference.field.startswith(f"{INDEX}.") for difference in differences)
+
+
 def verify_decision(
     session: Session, decision: Decision, seed: bytes, seed_id: str
 ) -> VerificationOut:
@@ -114,9 +119,10 @@ def verify_decision(
         differences += _replay_differences(session, decision, seed)
     if not differences:
         return VerificationOut(status="reproduced", differences=[])
-    if decision.engine_version != ENGINE_VERSION:
+    if decision.engine_version != ENGINE_VERSION and not _index_only(differences):
         # A newer engine may legitimately decide differently; the reader needs
-        # to know the comparison was made across versions.
+        # to know the comparison was made across versions. The index has its own
+        # version, so a difference there says nothing about the engine.
         differences.append(
             Difference(
                 field="engine_version", stored=decision.engine_version, recomputed=ENGINE_VERSION

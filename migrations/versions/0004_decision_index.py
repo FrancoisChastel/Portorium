@@ -1,12 +1,13 @@
-"""Decision index and daily counts, backfilled from the decisions already stored.
+"""Decision index, backfilled from the decisions already stored.
 
 Revision ID: 0004
 Revises: 0003
 
 The upgrade derives the index rows of every stored decision, in batches of ``BATCH_SIZE``, with a
-frozen copy of ``portorium.index.rows.index_rows``: a released migration must give the same rows
-whatever the application code becomes. ``tests/unit/test_index_backfill.py`` checks that this
-copy and the live writer give identical rows.
+frozen copy of version 1 of ``portorium.index.rows.index_rows``: a released migration must give
+the same rows whatever the application code becomes. ``tests/unit/test_index_backfill.py`` checks
+that this copy and the live writer give identical rows. Secondary indexes are built after the
+load. A decision that cannot be read stops the upgrade with a message naming it.
 """
 
 from __future__ import annotations
@@ -28,21 +29,45 @@ depends_on: str | None = None
 _JSON = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 _HASH = sa.String(64)
 _CODE = sa.String(32)
-_RULE_ID = sa.String(64)
 _REFUSE = "portorium_refuse_change"
 """Created by 0001."""
 
 INDEX_TABLES = ("rule_sets", "decision_facts", "decision_rule_hits", "decision_signal_scores")
-COUNT_TABLES = ("daily_count_days", "daily_decision_counts", "daily_rule_hit_counts")
 BATCH_SIZE = 1000
+_INDEX_VERSION = 1
+
+# (name, table, columns, partial condition)
+_SECONDARY_INDEXES: tuple[tuple[str, str, list[str], str | None], ...] = (
+    ("ix_decision_facts_decided_at", "decision_facts", ["decided_at"], None),
+    ("ix_decision_facts_segment", "decision_facts", ["segment"], None),
+    (
+        "ix_decision_facts_declaration",
+        "decision_facts",
+        ["declaration_id", "declaration_version"],
+        None,
+    ),
+    (
+        "ix_decision_facts_selected",
+        "decision_facts",
+        ["declaration_id", "declaration_version", "decided_at"],
+        "selected",
+    ),
+    ("ix_decision_rule_hits_rule", "decision_rule_hits", ["rule_id", "version"], None),
+    ("ix_decision_signal_scores_signal", "decision_signal_scores", ["signal"], None),
+)
 
 
 def _timestamp() -> sa.DateTime:
     return sa.DateTime(timezone=True)
 
 
-def _decision_id() -> sa.Column[str]:
-    return sa.Column("decision_id", sa.String(36), nullable=False)
+def _fact_id(table: str) -> list[Any]:
+    return [
+        sa.Column("decision_id", sa.String(36), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["decision_id"], ["decision_facts.decision_id"], name=f"fk_{table}_fact"
+        ),
+    ]
 
 
 def _create_rule_set_and_fact_tables() -> None:
@@ -54,7 +79,7 @@ def _create_rule_set_and_fact_tables() -> None:
     )
     op.create_table(
         "decision_facts",
-        _decision_id(),
+        sa.Column("decision_id", sa.String(36), nullable=False),
         sa.Column("declaration_id", sa.String(64), nullable=False),
         sa.Column("declaration_version", sa.Integer(), nullable=False),
         sa.Column("decided_at", _timestamp(), nullable=False),
@@ -68,32 +93,31 @@ def _create_rule_set_and_fact_tables() -> None:
         sa.Column("channel", _CODE, nullable=False),
         sa.Column("control_type", _CODE, nullable=False),
         sa.Column("basis_layer", sa.String(16), nullable=False),
+        sa.Column("index_version", sa.Integer(), nullable=False),
         sa.PrimaryKeyConstraint("decision_id"),
-    )
-    op.create_index("ix_decision_facts_decided_at", "decision_facts", ["decided_at"])
-    op.create_index("ix_decision_facts_segment", "decision_facts", ["segment"])
-    op.create_index(
-        "ix_decision_facts_declaration",
-        "decision_facts",
-        ["declaration_id", "declaration_version"],
+        sa.ForeignKeyConstraint(
+            ["decision_id"], ["decisions.id"], name="fk_decision_facts_decision"
+        ),
+        sa.ForeignKeyConstraint(
+            ["rule_set_id"], ["rule_sets.id"], name="fk_decision_facts_rule_set"
+        ),
     )
 
 
 def _create_hit_and_score_tables() -> None:
     op.create_table(
         "decision_rule_hits",
-        _decision_id(),
-        sa.Column("rule_id", _RULE_ID, nullable=False),
+        *_fact_id("decision_rule_hits"),
+        sa.Column("rule_id", sa.String(64), nullable=False),
         sa.Column("version", sa.Integer(), autoincrement=False, nullable=False),
         sa.Column("channel", _CODE, nullable=False),
         sa.Column("control_type", _CODE, nullable=False),
         sa.Column("mandatory", sa.Boolean(), nullable=False),
         sa.PrimaryKeyConstraint("decision_id", "rule_id", "version"),
     )
-    op.create_index("ix_decision_rule_hits_rule", "decision_rule_hits", ["rule_id", "version"])
     op.create_table(
         "decision_signal_scores",
-        _decision_id(),
+        *_fact_id("decision_signal_scores"),
         sa.Column("position", sa.Integer(), autoincrement=False, nullable=False),
         sa.Column("plugin_id", sa.String(63), nullable=False),
         sa.Column("signal", sa.String(127), nullable=True),
@@ -102,38 +126,12 @@ def _create_hit_and_score_tables() -> None:
         sa.Column("threshold_met", sa.Boolean(), nullable=False),
         sa.PrimaryKeyConstraint("decision_id", "position"),
     )
-    op.create_index("ix_decision_signal_scores_signal", "decision_signal_scores", ["signal"])
 
 
-def _create_count_tables() -> None:
-    op.create_table(
-        "daily_count_days",
-        sa.Column("day", sa.Date(), nullable=False),
-        sa.Column("counted_at", _timestamp(), nullable=False),
-        sa.PrimaryKeyConstraint("day"),
-    )
-    dimensions = ("day", "policy_version", "rule_set_id", "segment", "selected", "channel")
-    op.create_table(
-        "daily_decision_counts",
-        sa.Column("day", sa.Date(), nullable=False),
-        sa.Column("policy_version", sa.Integer(), autoincrement=False, nullable=False),
-        sa.Column("rule_set_id", _HASH, nullable=False),
-        sa.Column("segment", sa.Text(), nullable=False),
-        sa.Column("selected", sa.Boolean(), nullable=False),
-        sa.Column("channel", _CODE, nullable=False),
-        sa.Column("control_type", _CODE, nullable=False),
-        sa.Column("decisions", sa.Integer(), nullable=False),
-        sa.PrimaryKeyConstraint(*dimensions, "control_type"),
-    )
-    op.create_table(
-        "daily_rule_hit_counts",
-        sa.Column("day", sa.Date(), nullable=False),
-        sa.Column("rule_id", _RULE_ID, nullable=False),
-        sa.Column("version", sa.Integer(), autoincrement=False, nullable=False),
-        sa.Column("hits", sa.Integer(), nullable=False),
-        sa.Column("selected_hits", sa.Integer(), nullable=False),
-        sa.PrimaryKeyConstraint("day", "rule_id", "version"),
-    )
+def _create_secondary_indexes() -> None:
+    for name, table, columns, condition in _SECONDARY_INDEXES:
+        where = None if condition is None else sa.text(condition)
+        op.create_index(name, table, columns, postgresql_where=where, sqlite_where=where)
 
 
 # PostgreSQL triggers, as for decisions in 0001: every table here is append-only. A role that owns
@@ -141,7 +139,7 @@ def _create_count_tables() -> None:
 
 
 def _create_postgresql_guards() -> None:
-    for table in (*INDEX_TABLES, *COUNT_TABLES):
+    for table in INDEX_TABLES:
         op.execute(
             f"CREATE TRIGGER {table}_no_update_or_delete BEFORE UPDATE OR DELETE ON {table} "
             f"FOR EACH ROW EXECUTE FUNCTION {_REFUSE}()"
@@ -153,12 +151,12 @@ def _create_postgresql_guards() -> None:
 
 
 def _drop_postgresql_guards() -> None:
-    for table in (*INDEX_TABLES, *COUNT_TABLES):
+    for table in INDEX_TABLES:
         op.execute(f"DROP TRIGGER {table}_no_update_or_delete ON {table}")
         op.execute(f"DROP TRIGGER {table}_no_truncate ON {table}")
 
 
-# --- Frozen copy of portorium.index.rows.index_rows, on the stored JSON --------------------------
+# --- Frozen copy of version 1 of portorium.index.rows.index_rows, on the stored JSON ----------
 
 
 def _rule_set(evaluated_rules: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -219,6 +217,7 @@ def _fact(decision: Mapping[str, Any], rule_set_id: str) -> dict[str, Any]:
         "channel": outcome["channel"],
         "control_type": outcome["control_type"],
         "basis_layer": result["basis"]["layer"],
+        "index_version": _INDEX_VERSION,
     }
 
 
@@ -238,6 +237,30 @@ def index_rows(decision: Mapping[str, Any], thresholds: Sequence[Any]) -> dict[s
             decision["id"], decision["result"], decision["plugin_calls"], thresholds
         ),
     }
+
+
+class UnreadableDecision(RuntimeError):
+    """A stored decision whose index rows cannot be derived; the upgrade stops on it."""
+
+
+def readable_index_rows(
+    decision: Mapping[str, Any], thresholds: Mapping[int, Sequence[Any]]
+) -> dict[str, list[Any]]:
+    """``index_rows``, or a message that names the decision instead of a bare ``KeyError``."""
+    decision_id, policy_version = decision["id"], decision["policy_version"]
+    if policy_version not in thresholds:
+        raise UnreadableDecision(
+            f"Decision {decision_id} cannot be indexed: its policy version {policy_version} "
+            "does not exist."
+        )
+    try:
+        return index_rows(decision, thresholds[policy_version])
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
+        raise UnreadableDecision(
+            f"Decision {decision_id} cannot be indexed: its stored result, rule references or "
+            f"plugin calls are not readable ({type(error).__name__}: {error}). Check it with "
+            f"POST /v1/decisions/{decision_id}/verify before upgrading."
+        ) from error
 
 
 # --- Backfill ------------------------------------------------------------------------------------
@@ -286,7 +309,7 @@ def backfill(bind: sa.Connection) -> int:
     for batch in _batches(bind):
         rows: dict[str, list[dict[str, Any]]] = {table: [] for table in INDEX_TABLES}
         for decision in batch:
-            derived = index_rows(decision, thresholds[decision["policy_version"]])
+            derived = readable_index_rows(decision, thresholds)
             for table in INDEX_TABLES:
                 # A rule set is shared: it is inserted once, by the first decision that has it.
                 new = [
@@ -303,14 +326,14 @@ def backfill(bind: sa.Connection) -> int:
 def upgrade() -> None:
     _create_rule_set_and_fact_tables()
     _create_hit_and_score_tables()
-    _create_count_tables()
     if op.get_bind().dialect.name == "postgresql":
         _create_postgresql_guards()
     backfill(op.get_bind())
+    _create_secondary_indexes()
 
 
 def downgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
         _drop_postgresql_guards()
-    for table in (*reversed(COUNT_TABLES), *reversed(INDEX_TABLES)):
+    for table in reversed(INDEX_TABLES):
         op.drop_table(table)

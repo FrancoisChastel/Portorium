@@ -209,9 +209,6 @@ PROTECTED_TABLES = (
     "decision_facts",
     "decision_rule_hits",
     "decision_signal_scores",
-    "daily_count_days",
-    "daily_decision_counts",
-    "daily_rule_hit_counts",
 )
 """Tables whose rows PostgreSQL triggers refuse to change or remove."""
 

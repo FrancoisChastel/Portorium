@@ -1,25 +1,26 @@
-"""The decision index on PostgreSQL: append-only triggers, and writers that meet.
+"""The decision index on PostgreSQL: append-only triggers, foreign keys, and writers that meet.
 
-SQLite in memory shares one connection between threads, so these run on PostgreSQL only.
+SQLite in memory shares one connection between threads and does not enforce foreign keys, so
+these run on PostgreSQL only.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, func, select, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import Engine, func, insert, select, text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
 from portorium.decisions.policy import PolicyDocument
-from portorium.index.aggregates import count_closed_days
-from portorium.index.orm import DailyCountDay, DecisionFact, RuleSet
+from portorium.index.orm import DecisionFact, DecisionRuleHit, RuleSet
+from portorium.index.rows import index_rows
 from portorium.index.service import write_index
 from tests.decision_variants import (
     BASE_POLICY,
@@ -39,26 +40,21 @@ from tests.support import (
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 
-LATER = datetime(2026, 7, 1, 12, 0, tzinfo=UTC)
-THROUGH = date(2026, 6, 30)
 WRITERS = 8
 _A_COLUMN = {
     "rule_sets": "id",
     "decision_facts": "decision_id",
     "decision_rule_hits": "decision_id",
     "decision_signal_scores": "decision_id",
-    "daily_count_days": "day",
-    "daily_decision_counts": "day",
-    "daily_rule_hit_counts": "day",
 }
+_THRESHOLDS = PolicyDocument.model_validate(VARIANT_POLICIES[BASE_POLICY]).signal_thresholds
 
 
 @pytest.fixture
 def indexed(engine: Engine) -> Engine:
-    """Every index and count table holds rows."""
+    """Every index table holds rows."""
     with Session(engine) as session:
-        index_decisions(session, variants(apart=timedelta(hours=7)))
-        count_closed_days(session, THROUGH, LATER)
+        index_decisions(session, variants())
     return engine
 
 
@@ -66,27 +62,60 @@ def _counts(engine: Engine) -> dict[str, int]:
     with engine.connect() as connection:
         return {
             table: connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()  # noqa: S608
-            for table in _A_COLUMN
+            for table in (*_A_COLUMN, "decisions")
         }
+
+
+def _refused(engine: Engine, statement: str) -> str:
+    before = _counts(engine)
+    with pytest.raises(DBAPIError) as refused, engine.begin() as connection:
+        connection.execute(text(statement))
+    assert all(before.values())
+    assert _counts(engine) == before
+    return str(refused.value.orig)
 
 
 @pytest.mark.parametrize("table", list(_A_COLUMN))
 @pytest.mark.parametrize(
     "statement",
-    ["UPDATE {table} SET {column} = {column}", "DELETE FROM {table}", "TRUNCATE {table}"],
-    ids=["update", "delete", "truncate"],
+    ["UPDATE {table} SET {column} = {column}", "DELETE FROM {table}", "TRUNCATE {table} CASCADE"],
+    ids=["update", "delete", "truncate-cascade"],
 )
-def test_index_and_counts_cannot_be_changed_or_removed(
+def test_index_rows_cannot_be_changed_or_removed(
     indexed: Engine, table: str, statement: str
 ) -> None:
-    before = _counts(indexed)
+    message = _refused(indexed, statement.format(table=table, column=_A_COLUMN[table]))
 
-    with pytest.raises(DBAPIError) as refused, indexed.begin() as connection:
-        connection.execute(text(statement.format(table=table, column=_A_COLUMN[table])))
+    assert "append-only" in message
 
-    assert "append-only" in str(refused.value.orig)
-    assert all(before.values())
-    assert _counts(indexed) == before
+
+@pytest.mark.parametrize("table", list(_A_COLUMN))
+def test_truncating_a_table_of_the_index_is_refused(indexed: Engine, table: str) -> None:
+    _refused(indexed, f"TRUNCATE {table}")
+
+
+def test_truncating_decisions_with_cascade_is_refused_by_the_triggers(indexed: Engine) -> None:
+    assert "append-only" in _refused(indexed, "TRUNCATE decisions CASCADE")
+
+
+def test_fact_for_a_decision_that_does_not_exist_is_refused(engine: Engine) -> None:
+    rows = index_rows(variants()[0], _THRESHOLDS)
+    with Session(engine) as session:
+        session.execute(insert(RuleSet), [dataclasses.asdict(rows.rule_set)])
+
+        with pytest.raises(IntegrityError, match="fk_decision_facts_decision"):
+            session.execute(insert(DecisionFact), [dataclasses.asdict(rows.fact)])
+
+
+def test_rule_hit_without_its_fact_is_refused(engine: Engine) -> None:
+    decision = variants()[VARIANT_NAMES.index("rule-hit-with-mandatory-floor")]
+    (hit,) = index_rows(decision, _THRESHOLDS).rule_hits
+    with Session(engine) as session:
+        session.add(decision)
+        session.flush()
+
+        with pytest.raises(IntegrityError, match="fk_decision_rule_hits_fact"):
+            session.execute(insert(DecisionRuleHit), [dataclasses.asdict(hit)])
 
 
 def _waiting_on_a_lock(engine: Engine) -> int:
@@ -105,7 +134,6 @@ def test_a_writer_that_meets_an_uncommitted_rule_set_waits_and_does_not_fail(
     every = variants()
     one = every[VARIANT_NAMES.index("rule-hit-with-mandatory-floor")]
     other = every[VARIANT_NAMES.index("same-rule-set-in-another-order")]
-    thresholds = PolicyDocument.model_validate(VARIANT_POLICIES[BASE_POLICY]).signal_thresholds
     errors: list[Exception] = []
 
     def second_writer() -> None:
@@ -113,7 +141,7 @@ def test_a_writer_that_meets_an_uncommitted_rule_set_waits_and_does_not_fail(
             with Session(engine) as second:
                 second.add(other)
                 second.flush()
-                write_index(second, other, thresholds)
+                write_index(second, other, _THRESHOLDS)
                 second.commit()
         except Exception as error:
             errors.append(error)
@@ -121,7 +149,7 @@ def test_a_writer_that_meets_an_uncommitted_rule_set_waits_and_does_not_fail(
     with Session(engine) as first:
         first.add(one)
         first.flush()
-        write_index(first, one, thresholds)
+        write_index(first, one, _THRESHOLDS)
         writer = threading.Thread(target=second_writer)
         writer.start()
         deadline = time.monotonic() + 10
@@ -137,26 +165,6 @@ def test_a_writer_that_meets_an_uncommitted_rule_set_waits_and_does_not_fail(
     assert waited == 1
     assert errors == []
     assert (rule_sets, facts) == (1, 2)
-
-
-def test_concurrent_count_runs_count_each_day_once(engine: Engine) -> None:
-    with Session(engine) as session:
-        index_decisions(session, variants(apart=timedelta(hours=7)))
-    start = threading.Barrier(WRITERS)
-
-    def count(_: int) -> list[date]:
-        start.wait(timeout=10)
-        with Session(engine) as session:
-            return count_closed_days(session, THROUGH, LATER)
-
-    with ThreadPoolExecutor(max_workers=WRITERS) as pool:
-        runs = list(pool.map(count, range(WRITERS)))
-
-    counted = [day for run in runs for day in run]
-    with Session(engine) as session:
-        days = session.execute(select(DailyCountDay.day)).scalars().all()
-    assert sorted(counted) == sorted(days)
-    assert len(set(counted)) == len(counted) == (THROUGH - date(2026, 6, 15)).days + 1
 
 
 def test_concurrent_decisions_that_share_a_rule_set_all_succeed(

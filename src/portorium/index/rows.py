@@ -2,23 +2,30 @@
 
 The index is a set of narrow, append-only tables that statistics can query without opening the
 JSON of every decision. Every row follows from the stored decision and its policy's signal
-thresholds, through ``index_rows`` alone: the live writer, verification and (through a frozen copy)
-the backfill in migration 0004 all use it.
+thresholds, through ``index_rows`` alone: the live writer, verification, ``portorium index
+backfill`` and (through a frozen copy) the backfill in migration 0004 all use it.
+
+The derivation is versioned. A fact records the ``index_version`` it was derived with, and
+verification derives it again with that version, so a later change to the derivation adds a
+version instead of turning every earlier decision into a mismatch.
 
 This module is pure: no database, no clock, no state.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
 
-from portorium.audit.service import digest
-from portorium.decisions.engine import DecisionResult
+from pydantic import BaseModel, ConfigDict
+
+from portorium.canonical import digest
 from portorium.decisions.policy import SignalThreshold
-from portorium.plugins.client import PluginCall
+
+INDEX_VERSION = 1
+"""The derivation new index rows follow."""
 
 
 class StoredDecision(Protocol):
@@ -40,6 +47,55 @@ class StoredDecision(Protocol):
     def evaluated_rules(self) -> list[dict[str, Any]]: ...
     @property
     def plugin_calls(self) -> list[dict[str, Any]]: ...
+
+
+class _Read(BaseModel):
+    """Only what the derivation uses: other keys are ignored, types are not coerced."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore", strict=True)
+
+
+class _Outcome(_Read):
+    channel: str
+    control_type: str
+
+
+class _Basis(_Read):
+    layer: str
+
+
+class _Draw(_Read):
+    segment: str
+    rate: float
+    selected: bool
+
+
+class _Hit(_Read):
+    rule_id: str
+    version: int
+    channel: str
+    control_type: str
+    mandatory: bool
+
+
+class _Result(_Read):
+    outcome: _Outcome
+    baseline: _Outcome
+    basis: _Basis
+    random: _Draw
+    rule_hits: list[_Hit]
+    signals: dict[str, float]
+    unavailable_signals: list[str]
+
+
+class _Call(_Read):
+    plugin_id: str
+    status: str
+
+
+class _RuleReference(_Read):
+    rule_id: str
+    version: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +122,7 @@ class FactRow:
     channel: str
     control_type: str
     basis_layer: str
+    index_version: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +148,7 @@ class SignalScoreRow:
     call_status: str | None
     """The status of the plugin's call; ``None`` when the plugin was not called at all."""
     threshold_met: bool
+    """The score meets at least one of the policy's thresholds on this signal, whichever."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,12 +160,13 @@ class IndexRows:
 
 
 def rule_set_of(evaluated_rules: Sequence[Mapping[str, Any]]) -> RuleSetRow:
-    members = sorted({(item["rule_id"], item["version"]) for item in evaluated_rules})
+    references = [_RuleReference.model_validate(item) for item in evaluated_rules]
+    members = sorted({(item.rule_id, item.version) for item in references})
     rules = [{"rule_id": rule_id, "version": version} for rule_id, version in members]
     return RuleSetRow(id=digest(rules), rules=rules)
 
 
-def _fact(decision: StoredDecision, result: DecisionResult, rule_set_id: str) -> FactRow:
+def _fact(decision: StoredDecision, result: _Result, rule_set_id: str) -> FactRow:
     return FactRow(
         decision_id=decision.id,
         declaration_id=decision.declaration_id,
@@ -123,6 +182,7 @@ def _fact(decision: StoredDecision, result: DecisionResult, rule_set_id: str) ->
         channel=result.outcome.channel,
         control_type=result.outcome.control_type,
         basis_layer=result.basis.layer,
+        index_version=1,
     )
 
 
@@ -133,8 +193,8 @@ def _plugin_of(signal: str) -> str:
 
 def _signal_scores(
     decision_id: str,
-    result: DecisionResult,
-    calls: Sequence[PluginCall],
+    result: _Result,
+    calls: Sequence[_Call],
     thresholds: Sequence[SignalThreshold],
 ) -> tuple[SignalScoreRow, ...]:
     status = {call.plugin_id: call.status for call in calls}
@@ -160,11 +220,9 @@ def _signal_scores(
     )
 
 
-def index_rows(decision: StoredDecision, thresholds: Sequence[SignalThreshold]) -> IndexRows:
-    """Every index row of ``decision``. ``thresholds`` are those of the policy version the
-    decision was taken under."""
-    result = DecisionResult.model_validate(decision.result)
-    calls = [PluginCall.model_validate(call) for call in decision.plugin_calls]
+def _rows_v1(decision: StoredDecision, thresholds: Sequence[SignalThreshold]) -> IndexRows:
+    result = _Result.model_validate(decision.result)
+    calls = [_Call.model_validate(call) for call in decision.plugin_calls]
     rule_set = rule_set_of(decision.evaluated_rules)
     hits = sorted(result.rule_hits, key=lambda hit: (hit.rule_id, hit.version))
     return IndexRows(
@@ -183,3 +241,20 @@ def index_rows(decision: StoredDecision, thresholds: Sequence[SignalThreshold]) 
         ),
         signal_scores=_signal_scores(decision.id, result, calls, thresholds),
     )
+
+
+Derivation = Callable[[StoredDecision, Sequence[SignalThreshold]], IndexRows]
+DERIVATIONS: dict[int, Derivation] = {1: _rows_v1}
+
+
+def index_rows(
+    decision: StoredDecision, thresholds: Sequence[SignalThreshold], version: int | None = None
+) -> IndexRows:
+    """Every index row of ``decision``, by the derivation ``version`` (by default the current
+    one; an unknown version is derived by the current one, whose rows then name it).
+    ``thresholds`` are those of the policy version the decision was taken under.
+
+    Raises ``pydantic.ValidationError`` when the stored decision cannot be read."""
+    chosen = INDEX_VERSION if version is None else version
+    derive = DERIVATIONS.get(chosen, DERIVATIONS[INDEX_VERSION])
+    return derive(decision, thresholds)
