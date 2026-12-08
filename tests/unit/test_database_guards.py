@@ -6,6 +6,7 @@ or a hand-typed statement. They do not stop a role that owns the tables.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -16,8 +17,8 @@ from sqlalchemy.orm import Session
 from portorium.audit import service as audit
 from portorium.db import utcnow
 from portorium.decisions.orm import Decision
-from tests.factories import comparison, declaration_payload, policy_payload
-from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, policy_row, rule_row
+from tests.factories import comparison, declaration_payload, policy_payload, taxonomy_payload
+from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, policy_row, rule_row, taxonomy_row
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 
@@ -194,3 +195,89 @@ def test_unchanged_content_written_again_is_not_refused(seeded: Engine) -> None:
     )
 
     assert _accepted(seeded, statement, expression=json.dumps(same_expression)) == 1
+
+
+# --- taxonomy versions ---------------------------------------------------------------
+
+_TAXONOMY_STATUSES = ("superseded", "active", "rejected", "draft")
+"""Seeded in this order, so a version number names its status."""
+
+
+@pytest.fixture
+def taxonomies(engine: Engine) -> Engine:
+    with Session(engine) as session:
+        session.add_all([taxonomy_row(status) for status in _TAXONOMY_STATUSES])
+        session.commit()
+    return engine
+
+
+def _document_update(version: int) -> tuple[str, dict[str, Any]]:
+    edited = taxonomy_payload(languages=["en", "fr", "pt"])
+    statement = (
+        "UPDATE taxonomy_versions SET document = CAST(:document AS jsonb) WHERE version = :version"
+    )
+    return statement, {"document": json.dumps(edited), "version": version}
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "DELETE FROM taxonomy_versions WHERE status = 'draft'",
+        "DELETE FROM taxonomy_versions WHERE status = 'superseded'",
+        "TRUNCATE taxonomy_versions",
+    ],
+)
+def test_taxonomy_versions_cannot_be_removed(taxonomies: Engine, statement: str) -> None:
+    message = _refused(taxonomies, statement)
+
+    assert "append-only" in message
+    with taxonomies.connect() as connection:
+        count = connection.execute(text("SELECT count(*) FROM taxonomy_versions")).scalar_one()
+    assert count == len(_TAXONOMY_STATUSES)
+
+
+@pytest.mark.parametrize("status", ["superseded", "active", "rejected"])
+def test_taxonomy_document_is_frozen_once_it_has_left_draft(
+    taxonomies: Engine, status: str
+) -> None:
+    statement, parameters = _document_update(_TAXONOMY_STATUSES.index(status) + 1)
+
+    assert "frozen" in _refused(taxonomies, statement, **parameters)
+
+
+def test_taxonomy_document_can_change_while_it_is_a_draft(taxonomies: Engine) -> None:
+    statement, parameters = _document_update(_TAXONOMY_STATUSES.index("draft") + 1)
+
+    assert _accepted(taxonomies, statement, **parameters) == 1
+
+
+def test_taxonomy_version_that_has_left_draft_cannot_return_to_it(taxonomies: Engine) -> None:
+    message = _refused(
+        taxonomies, "UPDATE taxonomy_versions SET status = 'draft' WHERE version = 2"
+    )
+
+    assert "draft" in message
+
+
+@pytest.mark.parametrize(
+    "assignment", ["created_by = 'someone-else'", "created_at = now()", "version = 9"]
+)
+def test_identity_and_author_of_a_taxonomy_version_never_change(
+    taxonomies: Engine, assignment: str
+) -> None:
+    statement = f"UPDATE taxonomy_versions SET {assignment} WHERE status = 'draft'"  # noqa: S608
+
+    assert "identity" in _refused(taxonomies, statement)
+
+
+def test_taxonomy_lifecycle_columns_can_still_change(taxonomies: Engine) -> None:
+    supersede = "UPDATE taxonomy_versions SET status = 'superseded' WHERE status = 'active'"
+    approve = (
+        "UPDATE taxonomy_versions SET status = 'active', reviewed_by = 'other',"
+        " reviewed_at = now(), review_comment = 'ok' WHERE status = 'draft'"
+    )
+    unchanged = "UPDATE taxonomy_versions SET document = document WHERE status = 'active'"
+
+    assert _accepted(taxonomies, supersede) == 1
+    assert _accepted(taxonomies, approve) == 1
+    assert _accepted(taxonomies, unchanged) == 1

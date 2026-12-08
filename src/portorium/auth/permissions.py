@@ -27,6 +27,9 @@ class Permission(StrEnum):
     PLUGINS_MANAGE = "plugins:manage"
     PLUGINS_USE = "plugins:use"
     AUDIT_READ = "audit:read"
+    OUTCOMES_READ = "outcomes:read"
+    TAXONOMY_WRITE = "taxonomy:write"
+    TAXONOMY_APPROVE = "taxonomy:approve"
 
 
 _P = Permission
@@ -35,7 +38,13 @@ ROLE_PERMISSIONS: Mapping[str, frozenset[Permission]] = MappingProxyType(
     {
         "integrator": frozenset({_P.DECISIONS_CREATE, _P.DECISIONS_READ}),
         "verifier": frozenset(
-            {_P.DECISIONS_READ, _P.DECISIONS_INSPECT, _P.PLUGINS_READ, _P.PLUGINS_USE}
+            {
+                _P.DECISIONS_READ,
+                _P.DECISIONS_INSPECT,
+                _P.PLUGINS_READ,
+                _P.PLUGINS_USE,
+                _P.OUTCOMES_READ,
+            }
         ),
         "rule_author": frozenset(
             {
@@ -46,6 +55,7 @@ ROLE_PERMISSIONS: Mapping[str, frozenset[Permission]] = MappingProxyType(
                 _P.DECISIONS_INSPECT,
                 _P.PLUGINS_READ,
                 _P.PLUGINS_USE,
+                _P.OUTCOMES_READ,
             }
         ),
         "rule_approver": frozenset(
@@ -58,6 +68,7 @@ ROLE_PERMISSIONS: Mapping[str, frozenset[Permission]] = MappingProxyType(
                 _P.DECISIONS_INSPECT,
                 _P.PLUGINS_READ,
                 _P.PLUGINS_USE,
+                _P.OUTCOMES_READ,
             }
         ),
         "risk_admin": frozenset(
@@ -74,6 +85,9 @@ ROLE_PERMISSIONS: Mapping[str, frozenset[Permission]] = MappingProxyType(
                 _P.DECISIONS_INSPECT,
                 _P.DECISIONS_VERIFY,
                 _P.AUDIT_READ,
+                _P.OUTCOMES_READ,
+                _P.TAXONOMY_WRITE,
+                _P.TAXONOMY_APPROVE,
             }
         ),
         "auditor": frozenset(
@@ -85,16 +99,18 @@ ROLE_PERMISSIONS: Mapping[str, frozenset[Permission]] = MappingProxyType(
                 _P.DECISIONS_VERIFY,
                 _P.PLUGINS_READ,
                 _P.AUDIT_READ,
+                _P.OUTCOMES_READ,
             }
         ),
     }
 )
 """``decisions:read`` shows a decision's outcome; ``decisions:inspect`` also shows
 how it was reached. The integrator, which can submit any declaration it likes,
-has only the first, so it cannot probe the rules or the random control group."""
+has only the first, so it cannot probe the rules or the random control group.
+``outcomes:read`` reads the finding taxonomy, the vocabulary of inspection outcomes."""
 
 DELEGATED_PERMISSIONS: frozenset[Permission] = frozenset(
-    {_P.DECISIONS_READ, _P.DECISIONS_INSPECT, _P.RULES_READ, _P.POLICIES_READ}
+    {_P.DECISIONS_READ, _P.DECISIONS_INSPECT, _P.RULES_READ, _P.POLICIES_READ, _P.OUTCOMES_READ}
 )
 """The most a token delegated to a plugin can do, whatever the user's roles."""
 

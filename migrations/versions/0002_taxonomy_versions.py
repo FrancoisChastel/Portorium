@@ -1,0 +1,100 @@
+"""Finding taxonomy versions.
+
+Revision ID: 0002
+Revises: 0001
+"""
+
+from __future__ import annotations
+
+import sqlalchemy as sa
+from alembic import op
+from sqlalchemy.dialects import postgresql
+
+revision: str = "0002"
+down_revision: str | None = "0001"
+branch_labels: str | None = None
+depends_on: str | None = None
+
+_JSON = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
+_SUBJECT = sa.String(256)
+_ACTIVE = sa.text("status = 'active'")
+
+# PostgreSQL triggers, as in 0001: the database refuses what the application
+# never does. A taxonomy version is never removed, its author never changes, and
+# its document is frozen once it has left draft. A role that owns the table can
+# still remove the triggers; see SECURITY.md.
+
+_PROTECT_TAXONOMY_VERSION = """
+CREATE FUNCTION portorium_protect_taxonomy_version() RETURNS trigger AS $$
+BEGIN
+    IF (NEW.version, NEW.created_by, NEW.created_at)
+       IS DISTINCT FROM (OLD.version, OLD.created_by, OLD.created_at) THEN
+        RAISE EXCEPTION 'taxonomy_versions: the identity and author of a version cannot change';
+    END IF;
+    IF OLD.status <> 'draft' AND NEW.status = 'draft' THEN
+        RAISE EXCEPTION 'taxonomy_versions: a version that has left draft cannot return to it';
+    END IF;
+    IF OLD.status <> 'draft' AND NEW.document IS DISTINCT FROM OLD.document THEN
+        RAISE EXCEPTION 'taxonomy_versions: the document is frozen once it leaves draft';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql
+"""
+
+_FUNCTION = "portorium_protect_taxonomy_version"
+_REFUSE = "portorium_refuse_change"
+"""Created by 0001."""
+
+# (trigger name, events, FOR EACH, function)
+_TRIGGERS = (
+    ("taxonomy_versions_no_delete", "DELETE", "ROW", _REFUSE),
+    ("taxonomy_versions_no_truncate", "TRUNCATE", "STATEMENT", _REFUSE),
+    ("taxonomy_versions_frozen_document", "UPDATE", "ROW", _FUNCTION),
+)
+
+
+def _create_postgresql_guards() -> None:
+    op.execute(_PROTECT_TAXONOMY_VERSION)
+    for name, events, scope, function in _TRIGGERS:
+        op.execute(
+            f"CREATE TRIGGER {name} BEFORE {events} ON taxonomy_versions "
+            f"FOR EACH {scope} EXECUTE FUNCTION {function}()"
+        )
+
+
+def _drop_postgresql_guards() -> None:
+    for name, *_ in _TRIGGERS:
+        op.execute(f"DROP TRIGGER {name} ON taxonomy_versions")
+    op.execute(f"DROP FUNCTION {_FUNCTION}()")
+
+
+def upgrade() -> None:
+    op.create_table(
+        "taxonomy_versions",
+        sa.Column("version", sa.Integer(), autoincrement=True, nullable=False),
+        sa.Column("document", _JSON, nullable=False),
+        sa.Column("status", sa.String(16), nullable=False),
+        sa.Column("created_by", _SUBJECT, nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("reviewed_by", _SUBJECT, nullable=True),
+        sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("review_comment", sa.Text(), nullable=True),
+        sa.PrimaryKeyConstraint("version"),
+    )
+    op.create_index(
+        "uq_taxonomy_versions_active",
+        "taxonomy_versions",
+        ["status"],
+        unique=True,
+        postgresql_where=_ACTIVE,
+        sqlite_where=_ACTIVE,
+    )
+    if op.get_bind().dialect.name == "postgresql":
+        _create_postgresql_guards()
+
+
+def downgrade() -> None:
+    if op.get_bind().dialect.name == "postgresql":
+        _drop_postgresql_guards()
+    op.drop_table("taxonomy_versions")
