@@ -45,7 +45,7 @@ def _decision_id() -> sa.Column[str]:
     return sa.Column("decision_id", sa.String(36), nullable=False)
 
 
-def _create_index_tables() -> None:
+def _create_rule_set_and_fact_tables() -> None:
     op.create_table(
         "rule_sets",
         sa.Column("id", _HASH, nullable=False),
@@ -77,6 +77,9 @@ def _create_index_tables() -> None:
         "decision_facts",
         ["declaration_id", "declaration_version"],
     )
+
+
+def _create_hit_and_score_tables() -> None:
     op.create_table(
         "decision_rule_hits",
         _decision_id(),
@@ -298,7 +301,8 @@ def backfill(bind: sa.Connection) -> int:
 
 
 def upgrade() -> None:
-    _create_index_tables()
+    _create_rule_set_and_fact_tables()
+    _create_hit_and_score_tables()
     _create_count_tables()
     if op.get_bind().dialect.name == "postgresql":
         _create_postgresql_guards()

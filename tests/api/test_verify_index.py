@@ -230,3 +230,30 @@ def test_index_of_a_decision_whose_policy_is_gone_cannot_be_recomputed(
         "differences"
     ]
     assert db.get(PolicyVersion, 999) is None
+
+
+def test_decision_without_signals_or_plugins_has_no_score_rows(
+    client: TestClient, db: Session
+) -> None:
+    active_policy(client, signal_thresholds=[])
+
+    created = _decide(client)
+
+    scores = db.execute(select(DecisionSignalScore)).scalars().all()
+    assert scores == []
+    assert _verify(client, created["id"]) == {"status": "reproduced", "differences": []}
+
+
+def test_index_of_an_unreadable_result_cannot_be_recomputed(
+    client: TestClient, plugin_hosts: FakePluginHosts, db: Session
+) -> None:
+    created = _flagged(client, plugin_hosts)
+    with tampering(db):
+        db.execute(update(Decision).where(Decision.id == created["id"]).values(result={}))
+
+    verification = _verify(client, created["id"])
+
+    assert verification["status"] == "mismatch"
+    assert {"field": "index.inputs", "stored": "unreadable", "recomputed": None} in verification[
+        "differences"
+    ]
