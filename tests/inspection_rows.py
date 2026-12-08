@@ -7,6 +7,7 @@ report, then the inspection, in one transaction.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import Connection, Engine, text
@@ -25,6 +26,8 @@ DECISION = "00000000-0000-0000-0000-000000000001"
 DRAFT = Draft.opened().add(Paused())
 SIGNED_HASH = "b" * 64
 """The hash of the ``signed`` event ``sign_directly`` writes at sequence 3."""
+SIGNED_AT = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+"""When that event was written, and so when its report was signed."""
 
 
 def inspection_row(**overrides: Any) -> Inspection:
@@ -124,6 +127,7 @@ def report_values(**overrides: Any) -> dict[str, Any]:
         "office": "NBO",
         "result": "compliant",
         "signed_by": "officer-flo",
+        "signed_at": SIGNED_AT,
         "last_sequence": 3,
         "last_hash": SIGNED_HASH,
         "frozen_inputs": "{}",
@@ -134,9 +138,10 @@ def report_values(**overrides: Any) -> dict[str, Any]:
 
 INSERT_SIGNED_EVENT = (
     "INSERT INTO inspection_events (inspection_id, sequence, kind, payload, actor, at,"
-    " previous_hash, hash) VALUES ('I-1', 3, 'signed', '{}', 'officer-flo', now(),"
-    " :previous, :hash)"
+    " previous_hash, hash) VALUES ('I-1', 3, 'signed', CAST(:payload AS JSONB), 'officer-flo',"
+    " :at, :previous, :hash)"
 )
+SIGNED_PAYLOAD = '{"report_id": "R-1", "revision": 1}'
 INSERT_REPORT = (
     "INSERT INTO inspection_reports (id, inspection_id, revision, supersedes, declaration_id,"
     " declaration_version, decision_id, controlling_decision_id, office, result,"
@@ -144,7 +149,7 @@ INSERT_REPORT = (
     " frozen_inputs_sha256, report_builder_version, report_sha256, key_id, signature)"
     " VALUES (:id, :inspection_id, :revision, :supersedes, :declaration_id,"
     " :declaration_version, :decision_id, :controlling_decision_id, :office, :result, NULL,"
-    " :signed_by, now(), :last_sequence, :last_hash, CAST(:frozen_inputs AS JSONB),"
+    " :signed_by, :signed_at, :last_sequence, :last_hash, CAST(:frozen_inputs AS JSONB),"
     " repeat('a', 64), 1, :report_sha256, 'kid', 'jws')"
 )
 SIGN_INSPECTION = (
@@ -153,10 +158,18 @@ SIGN_INSPECTION = (
 )
 
 
+def signed_event_values(**overrides: Any) -> dict[str, Any]:
+    values = {
+        "payload": SIGNED_PAYLOAD,
+        "at": SIGNED_AT,
+        "previous": DRAFT.events[1].hash,
+        "hash": SIGNED_HASH,
+    }
+    return values | overrides
+
+
 def signed_event(connection: Connection) -> None:
-    connection.execute(
-        text(INSERT_SIGNED_EVENT), {"previous": DRAFT.events[1].hash, "hash": SIGNED_HASH}
-    )
+    connection.execute(text(INSERT_SIGNED_EVENT), signed_event_values())
 
 
 def sign_directly(engine: Engine) -> None:

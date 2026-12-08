@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from typing import Any
 
+import pytest
 from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
@@ -195,3 +197,37 @@ def test_details_survive_storage_unchanged_and_still_hash_the_same(session: Sess
     assert audit.recomputed_hash(stored) == recorded_hash
     assert audit.verify(session) == audit.ChainStatus(valid=True, entries=1, first_invalid_seq=None)
     assert audit.digest(stored.details) == audit.digest(DETAILS)
+
+
+def test_an_entry_is_linked_when_intact_and_named_by_the_next_entry_or_the_head(
+    session: Session,
+) -> None:
+    first, last = _append(session, 1), _append(session, 2)
+    session.commit()
+
+    assert (audit.linked(session, first), audit.linked(session, last)) == (True, True)
+    with tampering(session):
+        session.execute(update(AuditEntry).where(AuditEntry.seq == 2).values(prev_hash="f" * 64))
+    session.expire_all()
+    assert (audit.linked(session, first), audit.linked(session, last)) == (False, False)
+
+
+def test_linked_reads_the_head_before_the_entry_after(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Read the other way round, an entry appended between the two reads would make the last
+    entry look unlinked: no entry after it, and a head that has moved on."""
+    entry = _append(session, 1)
+    session.commit()
+    reads: list[tuple[str, object]] = []
+    original = session.get
+
+    def spy(entity: Any, ident: Any, **options: Any) -> Any:
+        reads.append((entity.__name__, ident))
+        return original(entity, ident, **options)
+
+    monkeypatch.setattr(session, "get", spy)
+
+    assert audit.linked(session, entry) is True
+    assert reads.index(("AuditHead", 1)) < len(reads)
+    assert ("AuditEntry", entry.seq + 1) not in reads[: reads.index(("AuditHead", 1))]

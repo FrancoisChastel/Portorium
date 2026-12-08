@@ -7,11 +7,13 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from portorium.db import utcnow
+from portorium.reports.orm import InspectionReport
 from tests.inspections_support import OFFICER, decide, in_force, opened
 from tests.reports_support import delegated_by, ready, revise, signed, write
-from tests.support import AUDITOR, bearer, bearer_at, data, error
+from tests.support import AUDITOR, bearer, bearer_at, data, error, tampering
 
 SIGNAL = {"category": "smuggling_route", "note": "Same consignee as the seizure in May."}
 ANALYST = bearer("analyst-kim", "rule_author")
@@ -118,3 +120,20 @@ def test_an_analyst_scoped_to_an_office_sees_only_that_office(
 
 def test_as_of_must_name_its_time_zone(client: TestClient, reports: list[dict[str, Any]]) -> None:
     assert _listed(client, as_of="2026-12-08T10:00:00").status_code == 422
+
+
+def test_a_report_whose_signal_cannot_be_read_is_named(
+    client: TestClient, reports: list[dict[str, Any]], db: Session
+) -> None:
+    row = db.get(InspectionReport, reports[2]["id"])
+    assert row is not None
+    with tampering(db):
+        details = row.frozen_inputs["draft"]["details"] | {"intelligence": None}
+        draft = row.frozen_inputs["draft"] | {"details": details}
+        row.frozen_inputs = row.frozen_inputs | {"draft": draft}
+
+    response = _listed(client)
+
+    assert response.status_code == 409
+    assert error(response)["code"] == "report_unreadable"
+    assert error(response)["details"] == {"report_id": reports[2]["id"]}

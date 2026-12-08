@@ -9,6 +9,7 @@ they hold. See ``docs/reports.md``.
 
 from __future__ import annotations
 
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
@@ -43,6 +44,7 @@ from portorium.reports.views import (
 from portorium.schemas import MAX_INT32
 
 router = APIRouter(tags=["reports"])
+logger = logging.getLogger(__name__)
 
 Recorder = Annotated[Principal, Depends(require(Permission.OUTCOMES_RECORD))]
 Reader = Annotated[Principal, Depends(require(Permission.OUTCOMES_READ))]
@@ -181,8 +183,15 @@ def list_intelligence(
         raise OutsideOffice("Your token is for another office.")
     moment = as_of or utcnow()
     rows, total = latest.intelligence(session, moment, principal.office or office, limit, offset)
+    return Envelope(data=[_signal(row) for row in rows], meta=page_meta(total, limit, offset))
+
+
+def _signal(row: InspectionReport) -> IntelligenceItem:
     try:
-        items = [intelligence_item(row) for row in rows]
+        return intelligence_item(row)
     except ValueError:
-        raise ReportUnreadable("A report's intelligence signal cannot be read.") from None
-    return Envelope(data=items, meta=page_meta(total, limit, offset))
+        logger.error("report_unreadable", extra={"report_id": row.id, "problem": "intelligence"})
+        raise ReportUnreadable(
+            "A report's intelligence signal cannot be read. An operator has to examine it.",
+            details={"report_id": row.id},
+        ) from None

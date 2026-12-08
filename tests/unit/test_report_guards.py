@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -12,13 +13,16 @@ from sqlalchemy.orm import Session
 from tests.inspection_rows import (
     DRAFT,
     INSERT_REPORT,
+    INSERT_SIGNED_EVENT,
     SIGN_INSPECTION,
+    SIGNED_AT,
     SIGNED_HASH,
     inspection_row,
     open_one,
     report_values,
     second_event,
     sign_directly,
+    signed_event_values,
 )
 from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON
 
@@ -46,14 +50,11 @@ def _refused(engine: Engine, *steps: tuple[str, dict[str, Any]]) -> str:
     return str(refused.value.orig)
 
 
-SIGNED_EVENT = (
-    "INSERT INTO inspection_events (inspection_id, sequence, kind, payload, actor, at,"
-    " previous_hash, hash) VALUES ('I-1', 3, :kind, '{}', 'officer-flo', now(), :previous, :hash)"
-)
+SIGNED_EVENT = INSERT_SIGNED_EVENT.replace("'signed'", ":kind")
 
 
-def _event(kind: str = "signed") -> tuple[str, dict[str, Any]]:
-    return SIGNED_EVENT, {"kind": kind, "previous": DRAFT.events[1].hash, "hash": SIGNED_HASH}
+def _event(kind: str = "signed", **overrides: Any) -> tuple[str, dict[str, Any]]:
+    return SIGNED_EVENT, signed_event_values(kind=kind, **overrides)
 
 
 def _report(**overrides: Any) -> tuple[str, dict[str, Any]]:
@@ -93,8 +94,20 @@ def test_a_report_of_an_inspection_already_signed_is_refused(ready: Engine) -> N
         ("signed", {"declaration_version": 2}, "what its inspection was opened on"),
         ("signed", {"office": "MSA"}, "what its inspection was opened on"),
         ("signed", {"revision": 2, "supersedes": None}, "next revision"),
+        ("signed", {"id": "R-OTHER"}, "names the event that signs"),
+        ("signed", {"signed_at": SIGNED_AT + timedelta(seconds=1)}, "names the event that signs"),
+        ("signed", {"signed_by": "officer-gus"}, "signed by the owner"),
     ],
-    ids=["not-a-signed-event", "another-head", "another-version", "another-office", "not-next"],
+    ids=[
+        "not-a-signed-event",
+        "another-head",
+        "another-version",
+        "another-office",
+        "not-next",
+        "an-event-naming-another-report",
+        "another-time",
+        "not-the-owner",
+    ],
 )
 def test_a_report_names_its_signed_event_its_inspection_and_the_next_revision(
     ready: Engine, event: str, overrides: dict[str, Any], message: str
@@ -131,18 +144,26 @@ def _revision_open(engine: Engine) -> None:
         session.add(inspection_row(id="I-2"))
         session.commit()
     with engine.begin() as connection:
-        for sequence, kind, previous, digest in (
-            (1, "opened_as_revision", "0" * 64, "1" * 64),
-            (2, "paused", "1" * 64, "2" * 64),
-            (3, "signed", "2" * 64, "3" * 64),
+        signed = '{"report_id": "R-2", "revision": 2}'
+        for sequence, kind, payload, previous, digest in (
+            (1, "opened_as_revision", "{}", "0" * 64, "1" * 64),
+            (2, "paused", "{}", "1" * 64, "2" * 64),
+            (3, "signed", signed, "2" * 64, "3" * 64),
         ):
             connection.execute(
                 text(
                     "INSERT INTO inspection_events (inspection_id, sequence, kind, payload,"
-                    " actor, at, previous_hash, hash) VALUES ('I-2', :sequence, :kind, '{}',"
-                    " 'officer-gus', now(), :previous, :hash)"
+                    " actor, at, previous_hash, hash) VALUES ('I-2', :sequence, :kind,"
+                    " CAST(:payload AS JSONB), 'officer-flo', :at, :previous, :hash)"
                 ),
-                {"sequence": sequence, "kind": kind, "previous": previous, "hash": digest},
+                {
+                    "sequence": sequence,
+                    "kind": kind,
+                    "payload": payload,
+                    "at": SIGNED_AT,
+                    "previous": previous,
+                    "hash": digest,
+                },
             )
 
 

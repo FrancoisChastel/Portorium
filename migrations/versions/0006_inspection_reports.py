@@ -23,8 +23,10 @@ _RESULTS = "'compliant', 'irregularity', 'inconclusive', 'not_performed'"
 
 # PostgreSQL triggers, in the style of 0001 to 0005. A report is written once, in the transaction
 # that signs its inspection, and never changed or removed. It is written while its inspection is
-# not yet signed, names the inspection's ``signed`` event as its head, is of what the inspection
-# was opened on, and is the next revision of its declaration, superseding the last. At commit,
+# not yet signed, by the inspection's owner, names the inspection's ``signed`` event as its head
+# (that event names the report, and was written when the report says it was signed), is of what
+# the inspection was opened on, and is the next revision of its declaration, superseding the
+# last. At commit,
 # its inspection must be signed at that head: a deferred constraint trigger, so "signed in the
 # same transaction" holds whatever the order of the statements in between. The inspection, in
 # turn, moves to signed only from open, with closed_at, once its report exists at the same head.
@@ -47,10 +49,14 @@ BEGIN
         NEW.controlling_decision_id, NEW.office) THEN
         RAISE EXCEPTION 'inspection_reports: a report is of what its inspection was opened on';
     END IF;
+    IF signed.owner IS DISTINCT FROM NEW.signed_by THEN
+        RAISE EXCEPTION 'inspection_reports: a report is signed by the owner of its inspection';
+    END IF;
     IF NOT EXISTS (
         SELECT 1 FROM inspection_events
         WHERE inspection_id = NEW.inspection_id AND sequence = NEW.last_sequence
           AND hash = NEW.last_hash AND kind = 'signed'
+          AND payload ->> 'report_id' = NEW.id AND at = NEW.signed_at
     ) THEN
         RAISE EXCEPTION 'inspection_reports: a report names the event that signs its inspection';
     END IF;
