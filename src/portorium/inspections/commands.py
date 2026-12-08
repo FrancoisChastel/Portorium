@@ -38,6 +38,7 @@ from portorium.inspections.events import (
     Payload,
     ProposalConfirmed,
     ProposalRejected,
+    ProposalReopened,
     ReasonChecked,
     TimeNoteAdded,
 )
@@ -131,6 +132,11 @@ class RejectProposal(_Command):
     reason: Note
 
 
+class ReopenProposal(_Command):
+    kind: Literal["proposal_reopened"]
+    proposal_id: ItemId
+
+
 class NewFinding(_FindingForm):
     type: TypeCode
     line_no: LineNo | None = None
@@ -179,6 +185,7 @@ Command = Annotated[
     | RemoveCorrection
     | ConfirmProposal
     | RejectProposal
+    | ReopenProposal
     | AddFindings
     | UpdateFinding
     | RemoveFinding
@@ -268,6 +275,9 @@ _DECIDE: dict[str, _Decide] = {
     "proposal_confirmed": _confirm,
     "proposal_rejected": lambda state, command, context: ProposalRejected(
         proposal_id=command.proposal_id, reason=command.reason
+    ),
+    "proposal_reopened": lambda state, command, context: ProposalReopened(
+        proposal_id=command.proposal_id
     ),
     "findings_added": _add,
     "finding_updated": _update,

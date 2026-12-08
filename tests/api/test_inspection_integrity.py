@@ -26,7 +26,7 @@ from tests.support import data, error, tampering
 def written(client: TestClient) -> dict[str, Any]:
     """An inspection with three events."""
     in_force(client)
-    current = opened(client, decide(client)["id"])
+    current: dict[str, Any] = opened(client, decide(client)["id"])
     for note in ("One.", "Two."):
         current = data(send(client, current, {"kind": "time_note_added", "note": note}))
     return current

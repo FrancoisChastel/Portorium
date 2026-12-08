@@ -132,6 +132,13 @@ class ProposalRejected(_Payload):
     reason: Note
 
 
+class ProposalReopened(_Payload):
+    """A rejected proposal is undecided again."""
+
+    kind: Literal["proposal_reopened"] = "proposal_reopened"
+    proposal_id: ItemId
+
+
 class FindingsAdded(_Payload):
     kind: Literal["findings_added"] = "findings_added"
     findings: list[Finding] = Field(min_length=1)
@@ -186,6 +193,7 @@ Payload = Annotated[
     | CorrectionRemoved
     | ProposalConfirmed
     | ProposalRejected
+    | ProposalReopened
     | FindingsAdded
     | FindingUpdated
     | FindingRemoved

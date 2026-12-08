@@ -128,6 +128,12 @@ class InspectionNotOpen(Conflict):
     code = "inspection_not_open"
 
 
+class CorrectionExists(Conflict):
+    """The place is already corrected; the officer removes that correction to record another."""
+
+    code = "correction_exists"
+
+
 class InspectionUnreadable(Conflict):
     """An inspection's stored events do not verify or do not fold, so it cannot be shown or
     written. Like an unreadable decision, it is for an operator to examine."""

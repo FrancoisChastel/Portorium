@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 
-from portorium.errors import InvalidRequest
+from portorium.errors import CorrectionExists, InvalidRequest
 from portorium.inspections.events import (
     ChecklistTicked,
     CorrectionRecorded,
@@ -25,6 +25,7 @@ from portorium.inspections.events import (
     FindingUpdated,
     ProposalConfirmed,
     ProposalRejected,
+    ProposalReopened,
     ReasonChecked,
     TimeNoteAdded,
 )
@@ -90,8 +91,20 @@ def time_note_added(
 def correction_recorded(state: InspectionState, payload: CorrectionRecorded) -> InspectionState:
     if state.correction(payload.correction_id) is not None:
         raise _refused(f"Correction {payload.correction_id} already exists.")
-    if payload.path == "line.added" and payload.line_no in state.added_lines():
-        raise _refused(f"Line {payload.line_no} has already been added.")
+    live = next(
+        (
+            item
+            for item in state.corrections
+            if (item.path, item.line_no) == (payload.path, payload.line_no)
+        ),
+        None,
+    )
+    if live is not None:
+        raise CorrectionExists(
+            f"Correction {live.id} already corrects {payload.path} here: remove it first "
+            "to record another.",
+            details={"correction_id": live.id},
+        )
     recorded = payload.model_dump(exclude={"kind", "correction_id"})
     correction = Correction.model_validate({**recorded, "id": payload.correction_id})
     return state.model_copy(
@@ -140,6 +153,17 @@ def proposal_confirmed(state: InspectionState, payload: ProposalConfirmed) -> In
             "findings_made": state.findings_made + 1,
         }
     )
+
+
+def proposal_reopened(state: InspectionState, payload: ProposalReopened) -> InspectionState:
+    """A rejected proposal is undecided again, as removing its finding undoes a confirmation."""
+    proposal = state.proposal(payload.proposal_id)
+    if proposal is None:
+        raise _refused(f"The inspection has no proposal {payload.proposal_id}.")
+    if proposal.status != "rejected":
+        raise _refused(f"Proposal {proposal.id} is {proposal.status}; only a rejected one reopens.")
+    reopened = proposal.model_copy(update={"status": "proposed", "rejection": None})
+    return state.model_copy(update={"proposals": _replaced(state.proposals, reopened)})
 
 
 def proposal_rejected(state: InspectionState, payload: ProposalRejected) -> InspectionState:

@@ -7,7 +7,13 @@ from datetime import date
 
 import pytest
 
-from portorium.errors import ApiError, InspectionNotOpen, InvalidRequest, NotOwner
+from portorium.errors import (
+    ApiError,
+    CorrectionExists,
+    InspectionNotOpen,
+    InvalidRequest,
+    NotOwner,
+)
 from portorium.inspections.events import (
     ChecklistTicked,
     Paused,
@@ -301,12 +307,50 @@ def test_a_correction_is_resolved_once() -> None:
         )
 
 
-def test_a_line_is_added_once() -> None:
-    draft = Draft.opened()
-    write(draft, {"kind": "correction_recorded", "path": "line.added", "line_no": 3})
+SAME_PLACE = [
+    ("value", {"path": "line.customs_value", "line_no": 1, "found": "15000"}, {"found": "16000"}),
+    ("declaration", {"path": "declaration.regime_code", "found": "IM7"}, {"found": "IM5"}),
+    ("added-line", {"path": "line.added", "line_no": 3}, {}),
+    (
+        "removed-line",
+        {"path": "line.removed", "line_no": 2, "justification": "Not on the truck."},
+        {},
+    ),
+]
 
-    with pytest.raises(InvalidRequest, match="already been added"):
-        write(draft, {"kind": "correction_recorded", "path": "line.added", "line_no": 3})
+
+@pytest.mark.parametrize(
+    ("first", "second"), [case[1:] for case in SAME_PLACE], ids=[case[0] for case in SAME_PLACE]
+)
+def test_one_live_correction_per_path_and_line(
+    first: dict[str, object], second: dict[str, object]
+) -> None:
+    draft = write(Draft.opened(), {"kind": "correction_recorded"} | first)
+
+    with pytest.raises(CorrectionExists, match="remove it") as refused:
+        write(draft, {"kind": "correction_recorded"} | first | second)
+
+    assert (refused.value.status_code, refused.value.code) == (409, "correction_exists")
+    assert refused.value.details == {"correction_id": "C1"}
+    write(draft, {"kind": "correction_removed", "correction_id": "C1"})
+    write(draft, {"kind": "correction_recorded"} | first | second)
+    assert [item.id for item in draft.state.corrections] == ["C2"]
+
+
+def test_the_same_path_on_another_line_is_another_correction() -> None:
+    draft = Draft.opened()
+    for line_no in (1, 2):
+        write(
+            draft,
+            {
+                "kind": "correction_recorded",
+                "path": "line.hs_code",
+                "line_no": line_no,
+                "found": "640419",
+            },
+        )
+
+    assert [item.line_no for item in draft.state.corrections] == [1, 2]
 
 
 def test_a_confirmed_proposal_becomes_a_finding_and_its_removal_undecides_it() -> None:
@@ -334,7 +378,7 @@ def test_a_confirmed_proposal_becomes_a_finding_and_its_removal_undecides_it() -
     )
 
 
-def test_a_rejected_proposal_keeps_its_reason_and_cannot_be_confirmed() -> None:
+def test_a_rejected_proposal_keeps_its_reason_until_it_is_reopened() -> None:
     draft = Draft.opened(proposals=[PROPOSAL])
     write(draft, {"kind": "proposal_rejected", "proposal_id": "P1", "reason": "Invoice checked."})
 
@@ -342,6 +386,23 @@ def test_a_rejected_proposal_keeps_its_reason_and_cannot_be_confirmed() -> None:
     assert (proposal.status, proposal.rejection) == ("rejected", "Invoice checked.")
     with pytest.raises(InvalidRequest, match="already rejected"):
         write(draft, {"kind": "proposal_confirmed", "proposal_id": "P1"})
+
+    write(draft, {"kind": "proposal_reopened", "proposal_id": "P1"})
+
+    reopened = draft.state.proposals[0]
+    assert (reopened.status, reopened.rejection) == ("proposed", None)
+    write(draft, {"kind": "proposal_confirmed", "proposal_id": "P1"})
+    assert draft.state.proposals[0].status == "confirmed"
+
+
+@pytest.mark.parametrize("decided", ["proposed", "confirmed"])
+def test_only_a_rejected_proposal_is_reopened(decided: str) -> None:
+    draft = Draft.opened(proposals=[PROPOSAL])
+    if decided == "confirmed":
+        write(draft, {"kind": "proposal_confirmed", "proposal_id": "P1"})
+
+    with pytest.raises(InvalidRequest, match="only a rejected"):
+        write(draft, {"kind": "proposal_reopened", "proposal_id": "P1"})
 
 
 def test_details_change_only_where_given() -> None:
