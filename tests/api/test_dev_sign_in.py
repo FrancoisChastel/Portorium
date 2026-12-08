@@ -5,7 +5,10 @@ from typing import Any, get_args
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
+from portorium.audit.orm import AuditEntry
 from portorium.auth.dev_sign_in import RoleName
 from portorium.auth.permissions import ROLE_PERMISSIONS
 from portorium.main import create_app
@@ -71,6 +74,13 @@ def test_unknown_roles_and_bad_subjects_are_refused(client: TestClient, body: An
 
     assert response.status_code == 422
     assert error(response)["code"] == "invalid_request"
+
+
+def test_signing_in_changes_nothing(client: TestClient, db: Session) -> None:
+    response = _sign_in(client)
+
+    assert response.status_code == 200
+    assert db.execute(select(func.count()).select_from(AuditEntry)).scalar_one() == 0
 
 
 def test_sign_in_offers_exactly_the_roles_of_the_permission_table() -> None:
