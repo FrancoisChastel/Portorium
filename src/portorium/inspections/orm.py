@@ -23,25 +23,30 @@ _UNSIGNED = text("status <> 'signed'")
 
 
 class Inspection(Base):
-    """The partial unique index makes "at most one inspection being drafted per decision" a
+    """An inspection of a declaration, opened on its latest decided version (``decision_id``)
+    and guided by the strictest control outcome among its versions (``controlling_decision_id``).
+    The partial unique index makes "at most one inspection being drafted per declaration" a
     property of the database, whatever two officers do at the same moment."""
 
     __tablename__ = "inspections"
     __table_args__ = (
         Index(
-            "uq_inspections_decision_unsigned",
-            "decision_id",
+            "uq_inspections_declaration_unsigned",
+            "declaration_id",
             unique=True,
             postgresql_where=_UNSIGNED,
             sqlite_where=_UNSIGNED,
         ),
-        Index("ix_inspections_decision", "decision_id"),
+        Index("ix_inspections_declaration", "declaration_id", "declaration_version"),
         Index("ix_inspections_status_opened", "status", "opened_at"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     decision_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("decisions.id", name="fk_inspections_decision")
+    )
+    controlling_decision_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("decisions.id", name="fk_inspections_controlling_decision")
     )
     declaration_id: Mapped[str] = mapped_column(String(64))
     declaration_version: Mapped[int] = mapped_column(Integer)

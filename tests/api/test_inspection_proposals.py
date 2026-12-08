@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import FakePluginHosts
-from tests.inspections_support import OFFICER, decide, in_force, opened, send
+from tests.inspections_support import OFFICER, OPENING, decide, in_force, opened, send
 from tests.support import ADMIN, data, enabled_plugin, error
 
 PROPOSALS = [
@@ -153,7 +153,9 @@ def test_a_pre_filled_number_out_of_bounds_is_dropped_and_the_inspection_opens(
     }
     plugin_hosts.handlers["ml-scorer.test"] = lambda request: httpx.Response(200, json=answer)
 
-    response = client.post(f"/v1/decisions/{decide(client)['id']}/inspection", headers=OFFICER)
+    response = client.post(
+        f"/v1/decisions/{decide(client)['id']}/inspection", json=OPENING, headers=OFFICER
+    )
 
     assert response.status_code == 201, response.text
     assert len(response.content) < 20_000

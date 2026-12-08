@@ -19,6 +19,7 @@ _JSON = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 _SUBJECT = sa.String(256)
 _HASH = sa.String(64)
 _UNSIGNED = sa.text("status <> 'signed'")
+_CONTROLLED = sa.text("control_type <> 'none'")
 _REFUSE = "portorium_refuse_change"
 """Created by 0001."""
 
@@ -50,11 +51,13 @@ BEGIN
     IF OLD.status = 'signed' THEN
         RAISE EXCEPTION 'inspections: a signed inspection cannot change';
     END IF;
-    IF (NEW.id, NEW.decision_id, NEW.declaration_id, NEW.declaration_version, NEW.office,
-        NEW.opened_at, NEW.taxonomy_version, NEW.settings_version, NEW.policy_version)
+    IF (NEW.id, NEW.decision_id, NEW.controlling_decision_id, NEW.declaration_id,
+        NEW.declaration_version, NEW.office, NEW.opened_at, NEW.taxonomy_version,
+        NEW.settings_version, NEW.policy_version)
        IS DISTINCT FROM
-       (OLD.id, OLD.decision_id, OLD.declaration_id, OLD.declaration_version, OLD.office,
-        OLD.opened_at, OLD.taxonomy_version, OLD.settings_version, OLD.policy_version) THEN
+       (OLD.id, OLD.decision_id, OLD.controlling_decision_id, OLD.declaration_id,
+        OLD.declaration_version, OLD.office, OLD.opened_at, OLD.taxonomy_version,
+        OLD.settings_version, OLD.policy_version) THEN
         RAISE EXCEPTION 'inspections: what an inspection was opened on cannot change';
     END IF;
     IF NEW.last_sequence <= OLD.last_sequence THEN
@@ -135,6 +138,7 @@ def _create_tables() -> None:
         "inspections",
         sa.Column("id", sa.String(36), nullable=False),
         sa.Column("decision_id", sa.String(36), nullable=False),
+        sa.Column("controlling_decision_id", sa.String(36), nullable=False),
         sa.Column("declaration_id", sa.String(64), nullable=False),
         sa.Column("declaration_version", sa.Integer(), nullable=False),
         sa.Column("office", sa.String(64), nullable=False),
@@ -150,6 +154,11 @@ def _create_tables() -> None:
         sa.Column("last_hash", _HASH, nullable=False),
         sa.PrimaryKeyConstraint("id"),
         sa.ForeignKeyConstraint(["decision_id"], ["decisions.id"], name="fk_inspections_decision"),
+        sa.ForeignKeyConstraint(
+            ["controlling_decision_id"],
+            ["decisions.id"],
+            name="fk_inspections_controlling_decision",
+        ),
     )
     op.create_table(
         "inspection_events",
@@ -170,18 +179,38 @@ def _create_tables() -> None:
 
 def _create_indexes() -> None:
     op.create_index(
-        "uq_inspections_decision_unsigned",
+        "uq_inspections_declaration_unsigned",
         "inspections",
-        ["decision_id"],
+        ["declaration_id"],
         unique=True,
         postgresql_where=_UNSIGNED,
         sqlite_where=_UNSIGNED,
     )
-    op.create_index("ix_inspections_decision", "inspections", ["decision_id"])
+    op.create_index(
+        "ix_inspections_declaration", "inspections", ["declaration_id", "declaration_version"]
+    )
     op.create_index("ix_inspections_status_opened", "inspections", ["status", "opened_at"])
+    op.create_index(
+        "ix_decisions_controlled",
+        "decisions",
+        ["decided_at"],
+        postgresql_where=_CONTROLLED,
+        sqlite_where=_CONTROLLED,
+    )
+
+
+# The waiting list reads decisions with a control outcome, oldest first, at one office. Most
+# decisions have no control (control type 'none'), so partial indexes leave them out. On
+# PostgreSQL an expression index on the declaration's office serves the list of one office; it
+# is not mapped on the model, as autogenerate does not compare expression indexes.
+_WAITING_AT_AN_OFFICE = (
+    "CREATE INDEX ix_decisions_controlled_office ON decisions "
+    "((declaration ->> 'office'), decided_at) WHERE control_type <> 'none'"
+)
 
 
 def _create_postgresql_guards() -> None:
+    op.execute(_WAITING_AT_AN_OFFICE)
     for _, function in _FUNCTIONS:
         op.execute(function)
     for name, table, events, scope, function_name in _TRIGGERS:
@@ -200,6 +229,7 @@ def _drop_postgresql_guards() -> None:
         op.execute(f"DROP TRIGGER {name} ON {table}")
     for function_name, _ in _FUNCTIONS:
         op.execute(f"DROP FUNCTION {function_name}()")
+    op.execute("DROP INDEX ix_decisions_controlled_office")
 
 
 def upgrade() -> None:
@@ -214,3 +244,4 @@ def downgrade() -> None:
         _drop_postgresql_guards()
     op.drop_table("inspection_events")
     op.drop_table("inspections")
+    op.drop_index("ix_decisions_controlled", "decisions")

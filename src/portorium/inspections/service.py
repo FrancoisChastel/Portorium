@@ -72,6 +72,9 @@ class Loaded:
     state: InspectionState
     context: Context
     decision: Decision
+    """The version the inspection was opened on."""
+    controlling: Decision
+    """The decision whose instruction the inspection follows."""
 
 
 def ensure_office(principal: Principal, office: str) -> None:
@@ -110,18 +113,24 @@ def _context(session: Session, row: Inspection, decision: Decision) -> Context:
     )
 
 
-def _row(session: Session, inspection_id: str, *, lock: bool) -> Inspection:
+def _row(session: Session, inspection_id: str, office: str | None, *, lock: bool) -> Inspection:
+    """The inspection, if the caller may see it: one whose token names an office sees only that
+    office's inspections, and another's is not found."""
     statement = select(Inspection).where(Inspection.id == inspection_id)
+    if office is not None:
+        statement = statement.where(Inspection.office == office)
     if lock:
-        statement = statement.with_for_update().execution_options(populate_existing=True)
+        statement = statement.with_for_update(key_share=True).execution_options(
+            populate_existing=True
+        )
     row = session.execute(statement).scalar_one_or_none()
     if row is None:
         raise NotFound(f"Inspection {inspection_id} does not exist.")
     return row
 
 
-def get_row(session: Session, inspection_id: str) -> Inspection:
-    return _row(session, inspection_id, lock=False)
+def get_row(session: Session, inspection_id: str, office: str | None = None) -> Inspection:
+    return _row(session, inspection_id, office, lock=False)
 
 
 def stored_events(session: Session, inspection_id: str) -> list[InspectionEvent]:
@@ -147,7 +156,15 @@ def _typed(stored: InspectionEvent) -> Event:
     )
 
 
-_HEAD = ("decision_id", "declaration_id", "declaration_version", "office", "status", "owner")
+_HEAD = (
+    "decision_id",
+    "controlling_decision_id",
+    "declaration_id",
+    "declaration_version",
+    "office",
+    "status",
+    "owner",
+)
 _VERSIONS = ("taxonomy_version", "settings_version", "policy_version")
 
 
@@ -180,11 +197,13 @@ def _audited(session: Session, inspection_id: str, events: Sequence[Event]) -> b
     return all((_AUDITED_KINDS[event.kind], event.hash) in recorded for event in owners)
 
 
-def load(session: Session, inspection_id: str, *, lock: bool = False) -> Loaded:
+def load(
+    session: Session, inspection_id: str, office: str | None = None, *, lock: bool = False
+) -> Loaded:
     """The inspection with its events folded, or ``InspectionUnreadable`` when its chain does
     not verify or does not end at its head, does not fold, disagrees with its head, or does not
     start (or change hands) where the audit log says."""
-    row = _row(session, inspection_id, lock=lock)
+    row = _row(session, inspection_id, office, lock=lock)
     stored = stored_events(session, row.id)
     if not chain_status(row.id, stored, row.last_sequence, row.last_hash).valid:
         raise _unreadable(row, "chain_broken")
@@ -198,9 +217,11 @@ def load(session: Session, inspection_id: str, *, lock: bool = False) -> Loaded:
     if not _audited(session, row.id, events):
         raise _unreadable(row, "not_the_audited_chain")
     decision = session.get(Decision, row.decision_id)
-    if decision is None:
+    controlling = session.get(Decision, row.controlling_decision_id)
+    if decision is None or controlling is None:
         raise _unreadable(row, "decision_missing")
-    return Loaded(row, events, state, _context(session, row, decision), decision)
+    context = _context(session, row, decision)
+    return Loaded(row, events, state, context, decision, controlling)
 
 
 def append(session: Session, row: Inspection, event: Event, state: InspectionState) -> None:
@@ -236,9 +257,8 @@ def _locked(
     taking_over: bool,
 ) -> Loaded:
     """The inspection, locked, provided the caller may write to it and has seen its last event."""
-    loaded = load(session, inspection_id, lock=True)
+    loaded = load(session, inspection_id, principal.office, lock=True)
     row = loaded.row
-    ensure_office(principal, row.office)
     if row.status == "signed":
         raise InspectionNotOpen("The inspection is signed and can no longer change.")
     if not taking_over and row.owner != principal.subject:
@@ -257,7 +277,14 @@ def _appended(session: Session, loaded: Loaded, payload: Payload, actor: str) ->
     event = seal(loaded.row.id, state.sequence + 1, payload, actor, utcnow(), state.hash)
     changed = apply(state, event)
     append(session, loaded.row, event, changed)
-    return Loaded(loaded.row, [*loaded.events, event], changed, loaded.context, loaded.decision)
+    return Loaded(
+        loaded.row,
+        [*loaded.events, event],
+        changed,
+        loaded.context,
+        loaded.decision,
+        loaded.controlling,
+    )
 
 
 def write(

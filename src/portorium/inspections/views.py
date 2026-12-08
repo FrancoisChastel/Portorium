@@ -8,13 +8,17 @@ the writer of each event withheld.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel
 
+from portorium.decisions.orm import Decision
 from portorium.decisions.service import DecisionInstruction
+from portorium.inspections import controlling
 from portorium.inspections.checks import Problem
+from portorium.inspections.controlling import Version
 from portorium.inspections.state import (
     ChecklistTick,
     Correction,
@@ -22,6 +26,7 @@ from portorium.inspections.state import (
     Dropped,
     Finding,
     InspectionState,
+    Opening,
     Pending,
     Proposal,
     ReasonCheck,
@@ -48,6 +53,9 @@ class DraftOut(BaseModel):
 class InspectionOut(BaseModel):
     id: str
     decision_id: str
+    """The version of the declaration the inspection is on: its latest when it opened."""
+    controlling_decision_id: str
+    """The decision whose instruction it follows: the strictest outcome among the versions."""
     declaration_id: str
     declaration_version: int
     office: str
@@ -64,7 +72,9 @@ class InspectionOut(BaseModel):
     """The number of the last event: what the next write must say it has seen."""
     hash: str
     active_seconds: int
+    opening: Opening
     decision: DecisionInstruction
+    """The officer view of the controlling decision."""
     draft: DraftOut
     problems: list[Problem]
     blockers: list[Problem]
@@ -92,17 +102,50 @@ class InspectionSummary(BaseModel):
 
 
 class WorkItem(BaseModel):
-    """A decision to inspect, with its inspection if it has one. No reasons, and no count of
+    """A declaration to inspect, with its inspection if it has one. No reasons, and no count of
     them: nothing in a list tells one declaration to inspect from another (ADR 0013)."""
 
-    decision_id: str
     declaration_id: str
     declaration_version: int
+    """The latest version decided, or the one the inspection is on."""
+    decision_id: str
+    """That version's decision."""
     office: str
     decided_at: datetime
+    waiting_since: datetime | None
+    """When its first version with a control outcome was decided."""
     channel: str
     control_type: str
+    """The strictest outcome among its versions, or the one the inspection follows."""
     inspection: InspectionSummary | None
+
+
+def work_item(
+    rows: Sequence[Decision],
+    on: str | None = None,
+    follows: str | None = None,
+    inspection: InspectionSummary | None = None,
+    *,
+    versions: Sequence[Version],
+) -> WorkItem:
+    """The item of a declaration, from its decisions. An inspection names the decision it is on
+    (``on``) and the one it follows (``follows``); otherwise they are the latest and the
+    strictest."""
+    by_id = {row.id: row for row in rows}
+    latest = by_id[on or controlling.latest(versions).decision_id]
+    strictest = by_id[follows or controlling.controlling(versions).decision_id]
+    first = controlling.first_controlled(versions)
+    return WorkItem(
+        declaration_id=latest.declaration_id,
+        declaration_version=latest.declaration_version,
+        decision_id=latest.id,
+        office=str(latest.declaration.get("office", "")),
+        decided_at=latest.decided_at,
+        waiting_since=None if first is None else first.decided_at,
+        channel=strictest.channel,
+        control_type=strictest.control_type,
+        inspection=inspection,
+    )
 
 
 _DRAFT_FIELDS = set(DraftOut.model_fields)

@@ -11,8 +11,9 @@ A draft may be incomplete while the officer works, so these are reported, not re
 - no control performed, or a scope that is not one of the control performed;
 - a correction not resolved: it must propose a finding or be an administrative correction.
 
-Each of these blocks signing. An unticked checklist item does not: it is reported so that it
-stays visible, and the report lists it.
+Each of these blocks signing. Two problems do not: an unticked checklist item, reported so that
+it stays visible (the report lists it), and a version of the declaration decided after the
+inspection opened, which the report will name.
 
 Pure: values in, values out.
 """
@@ -150,19 +151,34 @@ def _details(state: InspectionState, settings: SettingsDocument) -> Iterator[Pro
             )
 
 
+def _newer(state: InspectionState, newest_version: int | None) -> Iterator[Problem]:
+    if newest_version is not None and newest_version > state.declaration_version:
+        yield Problem(
+            code="newer_version_decided",
+            blocking=False,
+            message=(
+                f"Version {newest_version} of the declaration was decided after this inspection "
+                f"opened on version {state.declaration_version}."
+            ),
+        )
+
+
 def problems(
     state: InspectionState,
     snapshot: Declaration,
     taxonomy: TaxonomyDocument,
     settings: SettingsDocument,
+    newest_version: int | None = None,
 ) -> list[Problem]:
     """Everything still wrong with the draft, findings first. ``taxonomy`` and ``settings`` are
-    the versions in force when the inspection opened."""
+    the versions in force when the inspection opened; ``newest_version`` is the latest version
+    of the declaration decided by now."""
     kinds = {kind.code: kind for kind in taxonomy.types}
     return [
         *_findings(state, snapshot, kinds),
         *_undecided(state),
         *_details(state, settings),
+        *_newer(state, newest_version),
     ]
 
 
@@ -171,8 +187,8 @@ def blockers(
     snapshot: Declaration,
     taxonomy: TaxonomyDocument,
     settings: SettingsDocument,
+    newest_version: int | None = None,
 ) -> list[Problem]:
     """The problems that stand in the way of signing."""
-    return [
-        problem for problem in problems(state, snapshot, taxonomy, settings) if problem.blocking
-    ]
+    found = problems(state, snapshot, taxonomy, settings, newest_version)
+    return [problem for problem in found if problem.blocking]

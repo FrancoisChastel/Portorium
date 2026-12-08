@@ -28,6 +28,7 @@ ITEM_KEYS = {
     "declaration_version",
     "office",
     "decided_at",
+    "waiting_since",
     "channel",
     "control_type",
     "inspection",

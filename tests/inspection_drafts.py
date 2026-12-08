@@ -30,6 +30,8 @@ COMMANDS: TypeAdapter[Command] = TypeAdapter(Command)
 def opened(**overrides: Any) -> Opened:
     base: dict[str, Any] = {
         "decision_id": "00000000-0000-0000-0000-000000000001",
+        "controlling_decision_id": "00000000-0000-0000-0000-000000000001",
+        "opening": {"via": "next"},
         "declaration_id": "D-2026-000001",
         "declaration_version": 1,
         "office": "NBO",

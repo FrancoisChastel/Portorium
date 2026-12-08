@@ -1,101 +1,163 @@
-"""The lists of work: decisions waiting for an inspection, and inspections by status.
+"""The lists of work: declarations waiting for an inspection, and inspections by status.
 
-A decision waits when its outcome is a control (a control type other than its policy's default
-and other than ``none``), it has no inspection yet, and it was lodged at the office asked for.
-Waiting decisions come oldest first and carry no reason, nor any count of them, so nothing in the
-list tells a declaration with no reason from one with several (ADR 0013); "start next" serves the
-oldest, so none can be left for last.
+A declaration waits when one of its decided versions has a control outcome (a control type other
+than its policy's default and other than ``none``), it has no inspection, and it was lodged at the
+office asked for. It waits since its first version with a control outcome, oldest first, and
+nothing in the list names its reasons or counts them, so nothing tells a declaration with no
+reason from one with several (ADR 0013); "start next" serves the oldest, so none can be left for
+last.
+
+The query reads one row per waiting declaration, the decision of its first controlled version.
+Partial indexes leave out decisions without control, and on PostgreSQL one on the declaration's
+office serves the list of an office (migration 0005).
 """
 
 from __future__ import annotations
 
+from collections.abc import Collection, Iterable
 from typing import Literal
 
-from sqlalchemy import ColumnElement, Select, and_, exists, false, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, Select, and_, exists, false, func, literal_column, or_
+from sqlalchemy import select as query
+from sqlalchemy.orm import Session, aliased
 
 from portorium.decisions.orm import Decision
+from portorium.decisions.policy import PolicyDocument
 from portorium.decisions.policy_orm import PolicyVersion
 from portorium.decisions.policy_service import document_of
+from portorium.inspections.controlling import NO_CONTROL, Version
 from portorium.inspections.orm import Inspection
 
 ListStatus = Literal["waiting", "open", "paused", "pending_external"]
-NO_CONTROL = "none"
 _DECIDED_UNDER = ("active", "superseded")
+Earlier = aliased(Decision, name="earlier")
 
 
-def office_of_decision() -> ColumnElement[str]:
-    """The office the decided declaration was lodged at, read from the stored snapshot."""
+def policies(session: Session) -> dict[int, PolicyDocument]:
+    """Every policy version a decision can have been taken under."""
+    rows = session.execute(
+        query(PolicyVersion).where(PolicyVersion.status.in_(_DECIDED_UNDER))
+    ).scalars()
+    return {row.version: document_of(row) for row in rows}
+
+
+def _controlled(entity: type[Decision], known: dict[int, PolicyDocument]) -> ColumnElement[bool]:
+    """Decisions whose control type calls for an inspection under their own policy version.
+    ``control_type <> 'none'`` is stated literally, so the partial indexes apply."""
+    clauses = [
+        and_(entity.policy_version == version, entity.control_type.in_(controls))
+        for version, document in known.items()
+        if (controls := [code for code in document.control_types[1:] if code != NO_CONTROL])
+    ]
+    return and_(entity.control_type != NO_CONTROL, or_(*clauses) if clauses else false())
+
+
+def _office(session: Session) -> ColumnElement[str]:
+    """The declaration's office, written as the PostgreSQL index on it is."""
+    if session.get_bind().dialect.name == "postgresql":
+        return literal_column("(decisions.declaration ->> 'office')")
     office: ColumnElement[str] = Decision.declaration["office"].as_string()
     return office
 
 
-def _controlled(session: Session) -> ColumnElement[bool]:
-    """Decisions whose control type calls for an inspection under their own policy version."""
-    policies = session.execute(
-        select(PolicyVersion).where(PolicyVersion.status.in_(_DECIDED_UNDER))
-    ).scalars()
-    clauses = []
-    for policy in policies:
-        document = document_of(policy)
-        controls = [code for code in document.control_types[1:] if code != NO_CONTROL]
-        if controls:
-            clauses.append(
-                and_(Decision.policy_version == policy.version, Decision.control_type.in_(controls))
-            )
-    return or_(*clauses) if clauses else false()
-
-
-def _waiting(session: Session, office: str | None) -> Select[Decision]:
-    inspected = exists().where(Inspection.decision_id == Decision.id)
-    statement = select(Decision).where(_controlled(session), ~inspected)
+def _waiting(
+    session: Session, known: dict[int, PolicyDocument], office: str | None
+) -> Select[Decision]:
+    """The first controlled version of each waiting declaration, oldest first."""
+    earlier_controlled = exists().where(
+        Earlier.declaration_id == Decision.declaration_id,
+        Earlier.declaration_version < Decision.declaration_version,
+        _controlled(Earlier, known),
+    )
+    inspected = exists().where(Inspection.declaration_id == Decision.declaration_id)
+    statement = query(Decision).where(_controlled(Decision, known), ~earlier_controlled, ~inspected)
     if office is not None:
-        statement = statement.where(office_of_decision() == office)
-    return statement.order_by(Decision.decided_at, Decision.id)
+        statement = statement.where(_office(session) == office)
+    return statement.order_by(Decision.decided_at, Decision.declaration_id)
 
 
 def _count[*Ts](session: Session, statement: Select[*Ts]) -> int:
-    counted = select(func.count()).select_from(statement.order_by(None).subquery())
+    counted = query(func.count()).select_from(statement.order_by(None).subquery())
     return int(session.execute(counted).scalar_one())
 
 
 def waiting(
     session: Session, office: str | None, limit: int, offset: int
 ) -> tuple[list[Decision], int]:
-    """Decisions waiting for an inspection, oldest first."""
-    statement = _waiting(session, office)
+    """For each waiting declaration, the decision of its first controlled version."""
+    statement = _waiting(session, policies(session), office)
     page = session.execute(statement.limit(limit).offset(offset)).scalars()
     return list(page), _count(session, statement)
 
 
 def inspections(
     session: Session, status: str, office: str | None, limit: int, offset: int
-) -> tuple[list[tuple[Inspection, Decision]], int]:
-    """Inspections in ``status``, with their decisions, oldest opened first."""
+) -> tuple[list[Inspection], int]:
+    """Inspections in ``status``, oldest opened first."""
     statement = (
-        select(Inspection, Decision)
-        .join(Decision, Decision.id == Inspection.decision_id)
+        query(Inspection)
         .where(Inspection.status == status)
         .order_by(Inspection.opened_at, Inspection.id)
     )
     if office is not None:
         statement = statement.where(Inspection.office == office)
-    page = session.execute(statement.limit(limit).offset(offset)).all()
-    return [(inspection, decision) for inspection, decision in page], _count(session, statement)
+    page = session.execute(statement.limit(limit).offset(offset)).scalars()
+    return list(page), _count(session, statement)
 
 
-def oldest_waiting(session: Session, office: str | None, skip: set[str]) -> Decision | None:
-    """The oldest waiting decision, locked. On PostgreSQL a decision another request has locked
-    is skipped (``FOR UPDATE SKIP LOCKED``), so two officers starting at once never get the same
-    one; SQLite has a single writer and ignores the lock."""
-    statement = _waiting(session, office).limit(1)
-    if skip:
-        statement = statement.where(Decision.id.not_in(skip))
-    statement = statement.with_for_update(skip_locked=True, of=Decision)
+def oldest_waiting(
+    session: Session, office: str | None, passed: Collection[str]
+) -> Decision | None:
+    """The first controlled version of the oldest waiting declaration, locked
+    (``FOR NO KEY UPDATE``). On PostgreSQL a row another request has locked is skipped
+    (``SKIP LOCKED``), so two officers starting at once never get the same declaration; SQLite
+    has a single writer and ignores the lock."""
+    statement = _waiting(session, policies(session), office).limit(1)
+    if passed:
+        statement = statement.where(Decision.declaration_id.not_in(passed))
+    statement = statement.with_for_update(key_share=True, skip_locked=True, of=Decision)
     found = session.execute(statement.execution_options(populate_existing=True)).scalars()
     return found.one_or_none()
 
 
-def has_inspection(session: Session, decision_id: str) -> bool:
-    statement = select(exists().where(Inspection.decision_id == decision_id))
+def has_inspection(session: Session, declaration_id: str) -> bool:
+    statement = query(exists().where(Inspection.declaration_id == declaration_id))
     return bool(session.execute(statement).scalar())
+
+
+def decisions_of(session: Session, declaration_ids: Iterable[str]) -> dict[str, list[Decision]]:
+    """Every decided version of each declaration, by version."""
+    ids = list(dict.fromkeys(declaration_ids))
+    found: dict[str, list[Decision]] = {declaration_id: [] for declaration_id in ids}
+    if not ids:
+        return found
+    rows = session.execute(
+        query(Decision)
+        .where(Decision.declaration_id.in_(ids))
+        .order_by(Decision.declaration_id, Decision.declaration_version)
+    ).scalars()
+    for row in rows:
+        found[row.declaration_id].append(row)
+    return found
+
+
+def versions(decisions: Iterable[Decision], known: dict[int, PolicyDocument]) -> list[Version]:
+    return [
+        Version(
+            decision_id=decision.id,
+            version=decision.declaration_version,
+            decided_at=decision.decided_at,
+            channel=decision.channel,
+            control_type=decision.control_type,
+            policy=known[decision.policy_version],
+        )
+        for decision in decisions
+    ]
+
+
+def newest_version(session: Session, declaration_id: str) -> int | None:
+    statement = query(func.max(Decision.declaration_version)).where(
+        Decision.declaration_id == declaration_id
+    )
+    newest: int | None = session.execute(statement).scalar()
+    return newest

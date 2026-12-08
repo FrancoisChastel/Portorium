@@ -30,8 +30,10 @@ from portorium.index.orm import DecisionFact
 InspectedVersions = Callable[[datetime], Select[str, int] | None]
 """The seam for P2. Given ``as_of``, a query of ``(declaration_id, declaration_version)`` naming,
 for each declaration inspected by ``as_of``, the version of its latest inspection; or ``None``
-while nothing records inspections. The columns must carry those two names. It must return at most
-one row per declaration; should it return more, the highest version is kept."""
+while nothing records inspections. An inspection is of a declaration, and its version is the
+latest version of the declaration decided when the inspection opened (``inspections.
+declaration_version``). The columns must carry those two names. It must return at most one row
+per declaration; should it return more, the highest version is kept."""
 
 
 def no_inspections(as_of: datetime) -> None:

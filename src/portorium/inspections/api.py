@@ -30,7 +30,7 @@ from portorium.inspections.clock import active_time
 from portorium.inspections.commands import Command, decide
 from portorium.inspections.events import Paused, PendingEntered, PendingLeft, Resumed
 from portorium.inspections.orm import Inspection
-from portorium.inspections.state import InspectionState, PendingReason
+from portorium.inspections.state import InspectionState, Opening, OpeningReason, PendingReason
 from portorium.inspections.values import Note
 from portorium.inspections.views import (
     EventOut,
@@ -38,6 +38,7 @@ from portorium.inspections.views import (
     InspectionSummary,
     WorkItem,
     draft_of,
+    work_item,
 )
 from portorium.schemas import MAX_INT32
 
@@ -70,6 +71,21 @@ class TakeOverIn(_Body):
     reason: Note
 
 
+class OpenIn(BaseModel):
+    """Why the officer opens this declaration rather than the next one waiting (ADR 0013)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    reason: OpeningReason
+    note: Note | None = None
+
+    @model_validator(mode="after")
+    def _other_says_what(self) -> Self:
+        if self.reason == "other" and self.note is None:
+            raise ValueError("an 'other' reason needs a note")
+        return self
+
+
 class PendingIn(_Body):
     reason: PendingReason
     note: Note | None = None
@@ -89,7 +105,8 @@ def _hidden(principal: Principal, subject: str) -> str | None:
 
 def _out(session: Session, loaded: service.Loaded, principal: Principal) -> InspectionOut:
     row, state, context = loaded.row, loaded.state, loaded.context
-    found = problems(state, context.snapshot, context.taxonomy, context.settings)
+    newest = lists.newest_version(session, row.declaration_id)
+    found = problems(state, context.snapshot, context.taxonomy, context.settings, newest)
     return InspectionOut(
         **{name: getattr(row, name) for name in _ROW_FIELDS},
         status=state.status,
@@ -97,7 +114,8 @@ def _out(session: Session, loaded: service.Loaded, principal: Principal) -> Insp
         sequence=state.sequence,
         hash=state.hash,
         active_seconds=int(active_time(state.clock, row.closed_at or utcnow()).total_seconds()),
-        decision=instruction(session, loaded.decision),
+        opening=state.opening,
+        decision=instruction(session, loaded.controlling),
         draft=draft_of(state),
         problems=found,
         blockers=[problem for problem in found if problem.blocking],
@@ -107,6 +125,7 @@ def _out(session: Session, loaded: service.Loaded, principal: Principal) -> Insp
 _ROW_FIELDS = (
     "id",
     "decision_id",
+    "controlling_decision_id",
     "declaration_id",
     "declaration_version",
     "office",
@@ -139,24 +158,42 @@ def _summary(inspection: Inspection, principal: Principal) -> InspectionSummary:
     )
 
 
-def _item(decision: Decision, inspection: InspectionSummary | None) -> WorkItem:
-    return WorkItem(
-        decision_id=decision.id,
-        declaration_id=decision.declaration_id,
-        declaration_version=decision.declaration_version,
-        office=str(decision.declaration.get("office", "")),
-        decided_at=decision.decided_at,
-        channel=decision.channel,
-        control_type=decision.control_type,
-        inspection=inspection,
-    )
+def _waiting_items(session: Session, firsts: list[Decision]) -> list[WorkItem]:
+    known = lists.policies(session)
+    rows = lists.decisions_of(session, [first.declaration_id for first in firsts])
+    return [
+        work_item(
+            rows[first.declaration_id], versions=lists.versions(rows[first.declaration_id], known)
+        )
+        for first in firsts
+    ]
+
+
+def _inspection_items(
+    session: Session, inspections: list[Inspection], principal: Principal
+) -> list[WorkItem]:
+    known = lists.policies(session)
+    rows = lists.decisions_of(session, [inspection.declaration_id for inspection in inspections])
+    return [
+        work_item(
+            rows[inspection.declaration_id],
+            inspection.decision_id,
+            inspection.controlling_decision_id,
+            _summary(inspection, principal),
+            versions=lists.versions(rows[inspection.declaration_id], known),
+        )
+        for inspection in inspections
+    ]
 
 
 @router.post("/v1/decisions/{decision_id}/inspection", status_code=201)
 def open_inspection(
-    decision_id: DecisionId, principal: Recorder, session: SessionDep
+    decision_id: DecisionId, body: OpenIn, principal: Recorder, session: SessionDep
 ) -> Envelope[InspectionOut]:
-    loaded = starting.open_inspection(session, decision_id, principal)
+    """Open an inspection of the declaration this decision is about, on its latest version,
+    rather than the next one waiting. It needs a reason, which the audit log records."""
+    opening = Opening(via="direct", reason=body.reason, note=body.note)
+    loaded = starting.open_inspection(session, decision_id, principal, opening)
     return Envelope(data=_out(session, loaded, principal))
 
 
@@ -164,7 +201,7 @@ def open_inspection(
 def start_next(
     principal: Recorder, session: SessionDep, office: Office = None
 ) -> Envelope[InspectionOut]:
-    """Open an inspection on the oldest decision waiting at the caller's office."""
+    """Open an inspection of the oldest declaration waiting at the caller's office."""
     loaded = starting.start_next(session, principal, _office(principal, office))
     return Envelope(data=_out(session, loaded, principal))
 
@@ -178,15 +215,15 @@ def list_inspections(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0, le=MAX_INT32)] = 0,
 ) -> Envelope[list[WorkItem]]:
-    """``waiting``: decisions to inspect, oldest first, without reasons. Otherwise the
+    """``waiting``: declarations to inspect, oldest first, without reasons. Otherwise the
     inspections in that status, oldest opened first."""
     office = _office(principal, office)
     if status == "waiting":
-        decisions, total = lists.waiting(session, office, limit, offset)
-        items = [_item(decision, None) for decision in decisions]
+        firsts, total = lists.waiting(session, office, limit, offset)
+        items = _waiting_items(session, firsts)
     else:
-        pairs, total = lists.inspections(session, status, office, limit, offset)
-        items = [_item(decision, _summary(row, principal)) for row, decision in pairs]
+        found, total = lists.inspections(session, status, office, limit, offset)
+        items = _inspection_items(session, found, principal)
     return Envelope(data=items, meta=page_meta(total, limit, offset))
 
 
@@ -194,7 +231,8 @@ def list_inspections(
 def get_inspection(
     inspection_id: InspectionId, principal: Reader, session: SessionDep
 ) -> Envelope[InspectionOut]:
-    return Envelope(data=_out(session, service.load(session, inspection_id), principal))
+    loaded = service.load(session, inspection_id, principal.office)
+    return Envelope(data=_out(session, loaded, principal))
 
 
 @router.get("/v1/inspections/{inspection_id}/events")
@@ -203,7 +241,7 @@ def list_events(
 ) -> Envelope[list[EventOut]]:
     """The inspection's chain, in order, with whether it verifies and ends at the inspection's
     head."""
-    row = service.get_row(session, inspection_id)
+    row = service.get_row(session, inspection_id, principal.office)
     stored = service.stored_events(session, inspection_id)
     status = chain_status(inspection_id, stored, row.last_sequence, row.last_hash)
     events = [

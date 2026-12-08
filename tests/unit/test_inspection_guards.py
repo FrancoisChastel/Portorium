@@ -35,6 +35,7 @@ def _inspection(**overrides: Any) -> Inspection:
     columns: dict[str, Any] = {
         "id": "I-1",
         "decision_id": DECISION,
+        "controlling_decision_id": DECISION,
         "declaration_id": "D-2026-000001",
         "declaration_version": 1,
         "office": "NBO",
@@ -146,6 +147,7 @@ def test_an_inspection_is_created_open_with_no_event(
     "assignment",
     [
         "decision_id = '00000000-0000-0000-0000-000000000002'",
+        "controlling_decision_id = '00000000-0000-0000-0000-000000000002'",
         "office = 'MSA'",
         "declaration_version = 2",
         "opened_at = now()",
@@ -245,10 +247,10 @@ def _sign(engine: Engine) -> None:
     )
 
 
-def test_a_decision_has_at_most_one_inspection_being_drafted(opened: Engine) -> None:
+def test_a_declaration_has_at_most_one_inspection_being_drafted(opened: Engine) -> None:
     with Session(opened) as session:
         session.add(_inspection(id="I-2"))
-        with pytest.raises(DBAPIError, match="uq_inspections_decision_unsigned"):
+        with pytest.raises(DBAPIError, match="uq_inspections_declaration_unsigned"):
             session.flush()
     _sign(opened)
 

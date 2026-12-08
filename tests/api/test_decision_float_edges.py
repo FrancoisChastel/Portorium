@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from portorium.plugins.client import PluginCall
 from portorium.plugins.contract import ProposedFinding
 from tests.conftest import FakePluginHosts
-from tests.inspections_support import OFFICER, decide, in_force
+from tests.inspections_support import OFFICER, OPENING, decide, in_force
 from tests.support import ADMIN, data, enabled_plugin
 
 
@@ -59,7 +59,9 @@ def test_a_decision_with_edge_numbers_verifies_as_reproduced(
     decision = _answered(client, plugin_hosts, answer)
 
     verified = client.post(f"/v1/decisions/{decision['id']}/verify", headers=ADMIN)
-    opened = client.post(f"/v1/decisions/{decision['id']}/inspection", headers=OFFICER)
+    opened = client.post(
+        f"/v1/decisions/{decision['id']}/inspection", json=OPENING, headers=OFFICER
+    )
 
     assert data(verified) == {"status": "reproduced", "differences": []}
     assert opened.status_code == 201, opened.text

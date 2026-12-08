@@ -7,6 +7,7 @@ from typing import Any
 
 from portorium.decisions.reasons import Reason, RuleReason, SignalReason
 from portorium.inspections.opening import OpenedOn, Versions, opened, proposals_from
+from portorium.inspections.state import Opening
 from portorium.plugins.client import PluginCall
 from tests.inspection_drafts import context
 
@@ -114,13 +115,16 @@ def test_the_opening_records_reasons_checklist_and_versions() -> None:
     ]
 
     event = opened(
-        OpenedOn("decision-1", on.snapshot, "physical", reasons, []),
+        OpenedOn("decision-2", on.snapshot, "decision-1", "physical", reasons, []),
+        Opening(via="direct", reason="urgent_cargo"),
         on.taxonomy,
         on.settings,
         Versions(taxonomy=3, settings=4, policy=5),
     )
 
     assert event.reasons == ["rule:R-1@2", "signal:ml-scorer.p_fraud"]
+    assert (event.decision_id, event.controlling_decision_id) == ("decision-2", "decision-1")
+    assert (event.opening.via, event.opening.reason) == ("direct", "urgent_cargo")
     assert event.checklist == ["packages", "seals"]
     assert (event.taxonomy_version, event.settings_version, event.policy_version) == (3, 4, 5)
     assert (event.declaration_id, event.office, event.control_type) == (
@@ -129,7 +133,8 @@ def test_the_opening_records_reasons_checklist_and_versions() -> None:
         "physical",
     )
     unconfigured = opened(
-        OpenedOn("decision-1", on.snapshot, "drone", [], []),
+        OpenedOn("decision-1", on.snapshot, "decision-1", "drone", [], []),
+        Opening(via="next"),
         on.taxonomy,
         on.settings,
         Versions(1, 1, 1),

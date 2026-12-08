@@ -19,7 +19,7 @@ from portorium.configuration.document import SettingsDocument
 from portorium.decisions.reasons import Reason, RuleReason
 from portorium.declarations.models import Declaration
 from portorium.inspections.events import Opened
-from portorium.inspections.state import Dropped, DropReason, Proposal
+from portorium.inspections.state import Dropped, DropReason, Opening, Proposal
 from portorium.inspections.values import field_value, paragraph_or_none
 from portorium.outcomes.taxonomy import LINE_NO, FindingType, TaxonomyDocument
 from portorium.plugins.client import PluginCall
@@ -138,21 +138,30 @@ def proposals_from(
 
 @dataclass(frozen=True, slots=True)
 class OpenedOn:
-    """The stored decision an inspection is opened on, as far as opening needs it."""
+    """What an inspection is opened on: the latest version of the declaration, whose snapshot
+    corrections are read against and whose plugins' proposals it copies, and the controlling
+    decision, whose control type and reasons guide it."""
 
     decision_id: str
     snapshot: Declaration
+    controlling_decision_id: str
     control_type: str
     reasons: Sequence[Reason]
     calls: Sequence[PluginCall]
 
 
 def opened(
-    on: OpenedOn, taxonomy: TaxonomyDocument, settings: SettingsDocument, versions: Versions
+    on: OpenedOn,
+    opening: Opening,
+    taxonomy: TaxonomyDocument,
+    settings: SettingsDocument,
+    versions: Versions,
 ) -> Opened:
     proposals, dropped = proposals_from(on.calls, on.snapshot, taxonomy)
     return Opened(
         decision_id=on.decision_id,
+        controlling_decision_id=on.controlling_decision_id,
+        opening=opening,
         declaration_id=on.snapshot.declaration_id,
         declaration_version=on.snapshot.version,
         office=on.snapshot.office,

@@ -3,10 +3,13 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Integer, String, UniqueConstraint
+from sqlalchemy import Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from portorium.db import Base, JSONType, UTCDateTime
+
+_CONTROLLED = text("control_type <> 'none'")
+"""Decisions that may call for an inspection, for the waiting list (migration 0005)."""
 
 
 class Decision(Base):
@@ -21,6 +24,18 @@ class Decision(Base):
         UniqueConstraint(
             "declaration_id", "declaration_version", name="uq_decisions_declaration_version"
         ),
+        Index(
+            "ix_decisions_controlled",
+            "decided_at",
+            postgresql_where=_CONTROLLED,
+            sqlite_where=_CONTROLLED,
+        ),
+        Index(
+            "ix_decisions_controlled_office",
+            text("(declaration ->> 'office')"),
+            "decided_at",
+            postgresql_where=_CONTROLLED,
+        ).ddl_if(dialect="postgresql"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)

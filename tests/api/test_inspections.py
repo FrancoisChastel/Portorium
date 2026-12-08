@@ -15,6 +15,7 @@ from tests.inspections_support import (
     ANYWHERE,
     ELSEWHERE,
     OFFICER,
+    OPENING,
     OTHER_OFFICER,
     act,
     active_settings,
@@ -51,7 +52,9 @@ def _audited(db: Session) -> list[tuple[str, str]]:
 def test_an_officer_opens_an_inspection_on_a_decision(
     client: TestClient, decision: dict[str, Any], db: Session
 ) -> None:
-    response = client.post(f"/v1/decisions/{decision['id']}/inspection", headers=OFFICER)
+    response = client.post(
+        f"/v1/decisions/{decision['id']}/inspection", json=OPENING, headers=OFFICER
+    )
 
     assert response.status_code == 201, response.text
     inspection = data(response)
@@ -85,7 +88,9 @@ def test_reading_an_inspection_gives_its_state_problems_and_sequence(
 def test_a_decision_has_one_inspection_being_drafted(
     client: TestClient, decision: dict[str, Any], inspection: dict[str, Any]
 ) -> None:
-    again = client.post(f"/v1/decisions/{decision['id']}/inspection", headers=OTHER_OFFICER)
+    again = client.post(
+        f"/v1/decisions/{decision['id']}/inspection", json=OPENING, headers=OTHER_OFFICER
+    )
 
     assert again.status_code == 409
     assert error(again)["code"] == "inspection_exists"
@@ -109,7 +114,9 @@ def test_an_inspection_needs_a_taxonomy_and_settings_in_force(
         active_settings(client)
     decision = decide(client)
 
-    response = client.post(f"/v1/decisions/{decision['id']}/inspection", headers=OFFICER)
+    response = client.post(
+        f"/v1/decisions/{decision['id']}/inspection", json=OPENING, headers=OFFICER
+    )
 
     assert (response.status_code, error(response)["code"]) == (409, code)
 
@@ -117,7 +124,10 @@ def test_an_inspection_needs_a_taxonomy_and_settings_in_force(
 def test_an_unknown_decision_or_inspection_is_not_found(client: TestClient) -> None:
     in_force(client)
 
-    assert client.post("/v1/decisions/nope/inspection", headers=OFFICER).status_code == 404
+    assert (
+        client.post("/v1/decisions/nope/inspection", json=OPENING, headers=OFFICER).status_code
+        == 404
+    )
     assert client.get("/v1/inspections/nope", headers=OFFICER).status_code == 404
     assert client.get("/v1/inspections/nope/events", headers=OFFICER).status_code == 404
 
@@ -253,15 +263,16 @@ def test_taking_over_needs_a_reason_and_is_refused_to_the_owner(
 def test_office_scoping_applies_to_opening_taking_over_and_writing(
     client: TestClient, decision: dict[str, Any]
 ) -> None:
-    outside = client.post(f"/v1/decisions/{decision['id']}/inspection", headers=ELSEWHERE)
+    outside = client.post(
+        f"/v1/decisions/{decision['id']}/inspection", json=OPENING, headers=ELSEWHERE
+    )
     inspection = opened(client, decision["id"], ANYWHERE)
     take_over = act(client, inspection, "take-over", ELSEWHERE, reason="I am closer to it.")
     taken = act(client, inspection, "take-over", OFFICER, reason="I am at NBO today.")
 
     assert (outside.status_code, error(outside)["code"]) == (403, "outside_office")
-    assert (take_over.status_code, error(take_over)["code"]) == (403, "outside_office")
+    assert (take_over.status_code, error(take_over)["code"]) == (404, "not_found")
     assert taken.status_code == 200
-    assert data(client.get(f"/v1/inspections/{inspection['id']}", headers=ELSEWHERE))["id"]
 
 
 def test_the_events_route_returns_the_chain_and_says_whether_it_verifies(

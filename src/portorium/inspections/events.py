@@ -27,6 +27,7 @@ from portorium.inspections.state import (
     Dropped,
     Finding,
     ItemId,
+    Opening,
     PendingReason,
     Proposal,
     Resolution,
@@ -48,6 +49,7 @@ class Opened(_Payload):
 
     kind: Literal["opened"] = "opened"
     decision_id: str
+    controlling_decision_id: str
     declaration_id: str
     declaration_version: int
     office: str
@@ -55,6 +57,7 @@ class Opened(_Payload):
     taxonomy_version: int
     settings_version: int
     policy_version: int
+    opening: Opening
     reasons: list[str]
     """The reasons of the officer view of the decision, to be checked one by one."""
     checklist: list[Code]

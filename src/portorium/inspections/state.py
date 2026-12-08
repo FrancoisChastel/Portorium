@@ -27,6 +27,10 @@ FindingDecision = Literal["confirmed", "other_type", "added"]
 DropReason = Literal[
     "unknown_type", "undeclared_field", "invalid_value", "no_such_line", "not_line_level"
 ]
+Via = Literal["next", "direct"]
+"""Opened with "start next", or directly on a declaration chosen by the officer."""
+OpeningReason = Literal["declarant_present", "urgent_cargo", "supervisor_instruction", "other"]
+"""Why an officer opened a declaration directly rather than with "start next"."""
 ClockKind = Literal["opened", "paused", "resumed", "pending_entered", "pending_left", "signed"]
 ItemId = Annotated[str, Field(max_length=16)]
 """An identifier the server gives within one inspection: ``C1``, ``F3``, ``P2``."""
@@ -202,14 +206,28 @@ class ClockEntry(_Frozen):
     at: datetime
 
 
+class Opening(_Frozen):
+    """How the inspection was opened. A direct opening has a reason, and ``other`` a note."""
+
+    via: Via
+    reason: OpeningReason | None = None
+    note: Note | None = None
+    officer_initiated: bool = False
+    """No version of the declaration had a control outcome: the officer chose to inspect it."""
+
+
 class InspectionState(_Frozen):
     inspection_id: str
     decision_id: str
+    """The latest version of the declaration decided when the inspection opened."""
+    controlling_decision_id: str
+    """The strictest control outcome among the declaration's versions then: the instruction."""
     declaration_id: str
     declaration_version: int
     office: str
     control_type: str
-    """The decision's control type, whose checklist the inspection follows."""
+    """The controlling decision's control type, whose checklist the inspection follows."""
+    opening: Opening
     taxonomy_version: int
     settings_version: int
     policy_version: int

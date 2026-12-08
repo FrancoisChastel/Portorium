@@ -66,8 +66,12 @@ def uncontrolled(client: TestClient, declaration_id: str) -> dict[str, Any]:
     return decide(client, declaration_id=declaration_id, line_items=[line(1, hs_code="01012100")])
 
 
+OPENING = {"reason": "supervisor_instruction"}
+"""Why an officer opens a declaration directly rather than with "start next"."""
+
+
 def opened(client: TestClient, decision_id: str, headers: dict[str, str] = OFFICER) -> Any:
-    response = client.post(f"/v1/decisions/{decision_id}/inspection", headers=headers)
+    response = client.post(f"/v1/decisions/{decision_id}/inspection", json=OPENING, headers=headers)
     assert response.status_code == 201, response.text
     return data(response)
 

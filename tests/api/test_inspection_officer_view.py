@@ -42,8 +42,10 @@ RANDOM = {"default_rate": RATE, "channel": "orange", "control_type": "documentar
 VARYING = {
     "id",
     "decision_id",
+    "controlling_decision_id",
     "declaration_id",
     "decided_at",
+    "waiting_since",
     "opened_at",
     "updated_at",
     "at",

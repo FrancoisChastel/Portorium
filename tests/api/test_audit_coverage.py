@@ -23,7 +23,7 @@ from tests.factories import (
     settings_payload,
     taxonomy_payload,
 )
-from tests.inspections_support import OFFICER, OTHER_OFFICER, decide, in_force, opened
+from tests.inspections_support import OFFICER, OPENING, OTHER_OFFICER, decide, in_force, opened
 from tests.support import (
     ADMIN,
     APPROVER,
@@ -193,7 +193,7 @@ def _waiting(client: TestClient) -> dict[str, Any]:
 
 
 def _open_inspection(client: TestClient) -> Call:
-    return "POST", f"/v1/decisions/{_waiting(client)['id']}/inspection", None, OFFICER
+    return "POST", f"/v1/decisions/{_waiting(client)['id']}/inspection", OPENING, OFFICER
 
 
 def _start_next(client: TestClient) -> Call:

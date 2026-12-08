@@ -13,7 +13,16 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.inspections_support import OFFICER, OTHER_OFFICER, act, decide, in_force, opened, send
+from tests.inspections_support import (
+    OFFICER,
+    OPENING,
+    OTHER_OFFICER,
+    act,
+    decide,
+    in_force,
+    opened,
+    send,
+)
 from tests.support import bearer, data, enabled_plugin
 
 ASSISTANT = {
@@ -25,7 +34,9 @@ ASSISTANT = {
 Request = Callable[[TestClient, dict[str, Any], dict[str, str]], Any]
 
 WRITES: dict[str, Request] = {
-    "open": lambda c, s, h: c.post(f"/v1/decisions/{s['waiting']}/inspection", headers=h),
+    "open": lambda c, s, h: c.post(
+        f"/v1/decisions/{s['waiting']}/inspection", json=OPENING, headers=h
+    ),
     "next": lambda c, s, h: c.post("/v1/inspections/next", headers=h),
     "event": lambda c, s, h: c.post(
         f"/v1/inspections/{s['id']}/events",
