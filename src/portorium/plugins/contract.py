@@ -19,6 +19,7 @@ from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import (
+    AfterValidator,
     AnyHttpUrl,
     BaseModel,
     ConfigDict,
@@ -37,7 +38,16 @@ SIGNALS_PATH = "/v1/signals"
 
 PluginId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{1,62}$")]
 SignalLocalName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,62}$")]
-Score = Annotated[float, Field(ge=0.0, le=1.0)]
+MAX_PREFILLED_NUMBER = 10**15
+"""Pre-filled numbers stay within this, where every float a JSON store keeps is still exact."""
+
+
+def _unsigned_zero(value: float) -> float:
+    """``-0.0`` is ``0.0``: the two compare equal, and a JSON store may keep only one."""
+    return value + 0.0
+
+
+Score = Annotated[float, Field(ge=0.0, le=1.0, allow_inf_nan=False), AfterValidator(_unsigned_zero)]
 
 
 class PluginKind(StrEnum):
@@ -108,9 +118,14 @@ ProposedType = Annotated[str, StringConstraints(pattern=_PRINTABLE % 32)]
 ProposedField = Annotated[str, StringConstraints(pattern=_PRINTABLE % 64)]
 ProposedValue = (
     Annotated[StrictStr, StringConstraints(max_length=2000)]
-    | StrictInt
-    | Annotated[StrictFloat, Field(allow_inf_nan=False)]
+    | Annotated[StrictInt, Field(ge=-MAX_PREFILLED_NUMBER, le=MAX_PREFILLED_NUMBER)]
+    | Annotated[
+        StrictFloat,
+        Field(ge=-MAX_PREFILLED_NUMBER, le=MAX_PREFILLED_NUMBER, allow_inf_nan=False),
+        AfterValidator(_unsigned_zero),
+    ]
 )
+"""A string, or a number within plus or minus ``MAX_PREFILLED_NUMBER``."""
 
 
 class ProposedFinding(BaseModel):
