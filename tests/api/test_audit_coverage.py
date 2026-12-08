@@ -1,4 +1,8 @@
-"""Every route that changes state writes exactly one audit entry, in the same transaction."""
+"""Every route that changes state writes exactly one audit entry, in the same transaction.
+
+The exception is drafting an inspection: those routes append an event to the inspection's own
+hash-chained log instead, so autosaves never take the audit log's lock. Opening and taking over
+an inspection are audited."""
 
 from __future__ import annotations
 
@@ -11,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from portorium.audit.orm import AuditEntry
+from portorium.inspections.orm import InspectionEvent
 from portorium.orm import Base
 from tests.factories import (
     declaration_payload,
@@ -18,6 +23,7 @@ from tests.factories import (
     settings_payload,
     taxonomy_payload,
 )
+from tests.inspections_support import OFFICER, OTHER_OFFICER, decide, in_force, opened
 from tests.support import (
     ADMIN,
     APPROVER,
@@ -181,6 +187,30 @@ def _decide(client: TestClient) -> Call:
     return "POST", "/v1/decisions", declaration_payload(), INTEGRATOR
 
 
+def _waiting(client: TestClient) -> dict[str, Any]:
+    in_force(client)
+    return decide(client)
+
+
+def _open_inspection(client: TestClient) -> Call:
+    return "POST", f"/v1/decisions/{_waiting(client)['id']}/inspection", None, OFFICER
+
+
+def _start_next(client: TestClient) -> Call:
+    _waiting(client)
+    return "POST", "/v1/inspections/next", None, OFFICER
+
+
+def _inspection(client: TestClient) -> dict[str, Any]:
+    result: dict[str, Any] = opened(client, _waiting(client)["id"])
+    return result
+
+
+def _take_over(client: TestClient) -> Call:
+    path = f"/v1/inspections/{_inspection(client)['id']}/take-over"
+    return "POST", path, {"expected_sequence": 1, "reason": "Covering."}, OTHER_OFFICER
+
+
 MUTATIONS: dict[str, Callable[[TestClient], Call]] = {
     "rule.created": _create_rule,
     "rule.version_created": _create_version,
@@ -206,7 +236,31 @@ MUTATIONS: dict[str, Callable[[TestClient], Call]] = {
     "plugin.disabled": _disable_plugin,
     "plugin.token_issued": _issue_token,
     "decision.created": _decide,
+    "inspection.opened": _open_inspection,
+    "inspection.taken_over": _take_over,
 }
+AUDITED = [
+    *((action, action, build) for action, build in MUTATIONS.items()),
+    ("inspection.opened-by-start-next", "inspection.opened", _start_next),
+]
+"""(case, the audit action it writes, how to make the request)."""
+
+
+def _drafting(action: str, **body: Any) -> Callable[[TestClient], Call]:
+    def build(client: TestClient) -> Call:
+        path = f"/v1/inspections/{_inspection(client)['id']}/{action}"
+        return "POST", path, {"expected_sequence": 1, **body}, OFFICER
+
+    return build
+
+
+DRAFTING: dict[str, Callable[[TestClient], Call]] = {
+    "events": _drafting("events", event={"kind": "time_note_added", "note": "Arrived."}),
+    "pause": _drafting("pause"),
+    "pending": _drafting("pending", reason="valuation_query", expected_on="2026-12-31"),
+}
+"""Routes that write an inspection's own chain instead of the audit log. ``resume`` is one too;
+it follows a pause, so it is covered with it below."""
 
 
 def _actions(db: Session) -> list[str]:
@@ -234,15 +288,17 @@ def test_the_table_covers_every_route_that_changes_state(client: TestClient) -> 
     }
 
     # Verification reads and reports; it is the one non-GET route that changes nothing.
-    assert len(documented) - 1 == len(MUTATIONS)
+    assert len(documented) - 1 == len(AUDITED) + len(DRAFTING) + len(["resume"])
     assert ("POST", "/v1/decisions/{decision_id}/verify") in documented
 
 
-@pytest.mark.parametrize("action", sorted(MUTATIONS))
+@pytest.mark.parametrize(
+    ("action", "build"), [case[1:] for case in AUDITED], ids=[c[0] for c in AUDITED]
+)
 def test_mutating_route_writes_its_audit_action_exactly_once(
-    client: TestClient, db: Session, action: str
+    client: TestClient, db: Session, action: str, build: Callable[[TestClient], Call]
 ) -> None:
-    method, path, body, headers = MUTATIONS[action](client)
+    method, path, body, headers = build(client)
     before = _actions(db)
 
     response = client.request(method, path, json=body, headers=headers)
@@ -252,11 +308,14 @@ def test_mutating_route_writes_its_audit_action_exactly_once(
     assert data(client.get("/v1/audit/verify", headers=ADMIN))["valid"] is True
 
 
-@pytest.mark.parametrize("action", sorted(MUTATIONS))
+@pytest.mark.parametrize("build", [case[2] for case in AUDITED], ids=[c[0] for c in AUDITED])
 def test_change_is_not_persisted_when_its_audit_entry_cannot_be_written(
-    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch, action: str
+    client: TestClient,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    build: Callable[[TestClient], Call],
 ) -> None:
-    method, path, body, headers = MUTATIONS[action](client)
+    method, path, body, headers = build(client)
     before = _everything(db)
 
     def refuse(*args: Any, **kwargs: Any) -> None:
@@ -268,3 +327,38 @@ def test_change_is_not_persisted_when_its_audit_entry_cannot_be_written(
 
     assert response.status_code == 500
     assert _everything(db) == before
+
+
+def _events(db: Session) -> list[str]:
+    db.expire_all()
+    statement = select(InspectionEvent.kind).order_by(InspectionEvent.sequence)
+    return list(db.execute(statement).scalars())
+
+
+@pytest.mark.parametrize("route", sorted(DRAFTING))
+def test_drafting_appends_one_event_to_the_inspection_and_nothing_to_the_audit_log(
+    client: TestClient, db: Session, route: str
+) -> None:
+    method, path, body, headers = DRAFTING[route](client)
+    audited, events = _actions(db), _events(db)
+
+    response = client.request(method, path, json=body, headers=headers)
+
+    assert response.status_code == 200, response.text
+    assert _actions(db) == audited
+    assert len(_events(db)) == len(events) + 1
+
+
+def test_resuming_appends_one_event_and_nothing_to_the_audit_log(
+    client: TestClient, db: Session
+) -> None:
+    method, path, body, headers = DRAFTING["pause"](client)
+    client.request(method, path, json=body, headers=headers)
+    audited = _actions(db)
+
+    response = client.post(
+        path.replace("/pause", "/resume"), json={"expected_sequence": 2}, headers=headers
+    )
+
+    assert response.status_code == 200, response.text
+    assert (_actions(db), _events(db)) == (audited, ["opened", "paused", "resumed"])

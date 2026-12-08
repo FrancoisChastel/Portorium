@@ -125,3 +125,16 @@ def test_at_most_twenty_proposals_are_accepted() -> None:
     call = _call(_answer(proposed_findings=[PROPOSAL] * 21))
 
     assert call.status == "invalid_response"
+
+
+def test_the_decision_index_reads_calls_narrowly_and_ignores_proposals() -> None:
+    from portorium.decisions.policy import PolicyDocument
+    from portorium.index.rows import index_rows
+    from tests.decision_variants import BASE_POLICY, VARIANT_POLICIES, call, stored_decision
+
+    plain = stored_decision("decision-1", calls=[call("ml-scorer")])
+    proposing = stored_decision("decision-1", calls=[call("ml-scorer")])
+    proposing.plugin_calls = [plain.plugin_calls[0] | {"proposed_findings": [PROPOSAL]}]
+    thresholds = PolicyDocument.model_validate(VARIANT_POLICIES[BASE_POLICY]).signal_thresholds
+
+    assert index_rows(proposing, thresholds) == index_rows(plain, thresholds)

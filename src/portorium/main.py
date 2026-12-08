@@ -18,6 +18,7 @@ from portorium.db import create_db_engine, create_session_factory
 from portorium.decisions import api as decisions_api
 from portorium.decisions import policy_api
 from portorium.error_handlers import register_error_handlers
+from portorium.inspections import api as inspections_api
 from portorium.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from portorium.outcomes import taxonomy_api
 from portorium.plugins import api as plugins_api
@@ -33,6 +34,7 @@ _ROUTERS = (
     configuration_api.router,
     plugins_api.router,
     decisions_api.router,
+    inspections_api.router,
     audit_api.router,
 )
 

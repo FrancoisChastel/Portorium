@@ -29,6 +29,7 @@ class Permission(StrEnum):
     PLUGINS_USE = "plugins:use"
     AUDIT_READ = "audit:read"
     OUTCOMES_READ = "outcomes:read"
+    OUTCOMES_RECORD = "outcomes:record"
     TAXONOMY_WRITE = "taxonomy:write"
     TAXONOMY_APPROVE = "taxonomy:approve"
     SETTINGS_READ = "settings:read"
@@ -48,6 +49,7 @@ ROLE_PERMISSIONS: Mapping[str, frozenset[Permission]] = MappingProxyType(
                 _P.PLUGINS_READ,
                 _P.PLUGINS_USE,
                 _P.OUTCOMES_READ,
+                _P.OUTCOMES_RECORD,
                 _P.SETTINGS_READ,
             }
         ),
@@ -121,7 +123,9 @@ has only the first, so it cannot probe the rules or the random control group.
 ``decisions:instruct`` gives officers their own view: the outcome, the reasons and
 the services that failed, but nothing that tells a random check apart (ADR 0013).
 It takes precedence over ``decisions:inspect``, whatever other roles an officer holds.
-``outcomes:read`` reads the finding taxonomy, the vocabulary of inspection outcomes.
+``outcomes:read`` reads the finding taxonomy, the vocabulary of inspection outcomes, and
+inspections. ``outcomes:record`` opens, takes over and writes inspections: officers only, and
+never through a delegated token.
 ``settings:read`` reads the deployment settings: languages, labels and checklists."""
 
 DELEGATED_PERMISSIONS: frozenset[Permission] = frozenset(
