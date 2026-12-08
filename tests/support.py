@@ -72,9 +72,14 @@ def make_settings(**overrides: Any) -> Settings:
     return Settings(**settings_values(**overrides))
 
 
+TEST_TOKEN_TTL_SECONDS = 86_400
+"""Many tokens are minted when the test modules are imported. On a loaded machine the tests can
+start minutes later, so they must outlive the whole run. Tests of expiry mint their own tokens."""
+
+
 def bearer(subject: str, *roles: str) -> dict[str, str]:
     """Authorization header for a development token."""
-    token = issue_dev_token(make_settings(), subject, list(roles), 300)
+    token = issue_dev_token(make_settings(), subject, list(roles), TEST_TOKEN_TTL_SECONDS)
     return {"Authorization": f"Bearer {token}"}
 
 

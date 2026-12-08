@@ -14,10 +14,10 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 
 from portorium.auth.keys import SERVICE_SUBJECT, PlatformKeys
-from portorium.auth.tokens import DEV_ISSUER, TokenVerifier
+from portorium.auth.tokens import DEV_ALGORITHM, DEV_ISSUER, TokenVerifier
 from portorium.errors import Unauthenticated
 from portorium.settings import Settings
-from tests.support import DEV_SECRET, PUBLIC_URL, make_settings
+from tests.support import DEV_SECRET, PUBLIC_URL, VERIFIER, make_settings
 
 OIDC_ISSUER = "https://idp.test/realms/customs"
 OIDC_AUDIENCE = "portorium"
@@ -317,3 +317,13 @@ def test_oidc_verifier_builds_its_own_jwks_client_from_settings(keys: PlatformKe
 
     with pytest.raises(Unauthenticated):
         verifier.authenticate(_oidc_token(rsa.generate_private_key(65537, 2048)), _enabled)
+
+
+def test_tokens_minted_when_the_tests_are_imported_outlive_a_slow_run() -> None:
+    """Module-level tokens are minted at import; a loaded machine may start the tests minutes
+    later, and an expired token would fail every test that uses it with a 401."""
+    token = VERIFIER["Authorization"].removeprefix("Bearer ")
+
+    claims = jwt.decode(token, DEV_SECRET, algorithms=[DEV_ALGORITHM], issuer=DEV_ISSUER)
+
+    assert claims["exp"] - claims["iat"] >= 6 * 3600
