@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from portorium.localized import Description, Label
+from portorium.localized import Description, Label, LanguageCode
 
 LABEL = TypeAdapter(Label)
 DESCRIPTION = TypeAdapter(Description)
@@ -74,3 +74,55 @@ def test_a_paragraph_keeps_its_line_feeds_and_tabs() -> None:
 
 def test_a_label_refuses_line_feeds() -> None:
     _refused(LABEL, "First\nsecond", "U\\+000A")
+
+
+# --- language tags -------------------------------------------------------------------
+
+TAG = TypeAdapter(LanguageCode)
+
+
+@pytest.mark.parametrize(
+    "tag",
+    [
+        "en",
+        "fr",
+        "ast",
+        "fr-CH",
+        "pt-BR",
+        "zh-Hant",
+        "es-419",
+        "sr-Latn-RS",
+        "sr-Cyrl",
+        "yue-Hant-HK",
+    ],
+)
+def test_a_language_tag_is_a_language_with_an_optional_script_and_region(tag: str) -> None:
+    assert TAG.validate_python(tag) == tag
+
+
+@pytest.mark.parametrize(
+    "tag",
+    [
+        "f",
+        "fran",
+        "EN",
+        "en-gb",
+        "zh-hant",
+        "zh-HANT",
+        "zh-Han",
+        "es-41",
+        "es-4190",
+        "RS-sr",
+        "sr-RS-Latn",
+        "en-GB-oxendict",
+        "en_GB",
+        "en-",
+        "en\n",
+        "es-\u0664\u0661\u0669",
+        "fr-\uff23\uff28",
+    ],
+    ids=lambda tag: repr(tag),
+)
+def test_other_language_tags_are_refused(tag: str) -> None:
+    with pytest.raises(ValidationError, match="pattern"):
+        TAG.validate_python(tag)

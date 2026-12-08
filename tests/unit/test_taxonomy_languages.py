@@ -117,9 +117,20 @@ def test_language_may_carry_a_region_or_have_three_letters(languages: tuple[str,
     assert document.default_language == languages[0]
 
 
-@pytest.mark.parametrize("tag", ["f", "fran", "FR", "fr_CH", "fr-ch", "fr-CHE", "zh-Hans"])
+@pytest.mark.parametrize(
+    "tag", ["f", "fran", "FR", "fr_CH", "fr-ch", "fr-CHE", "zh-hans", "zh-HANS", "RS-sr"]
+)
 def test_malformed_language_tag_is_refused(tag: str) -> None:
     _refused(taxonomy_payload(languages=[tag, "en"]), "pattern")
+
+
+@pytest.mark.parametrize(
+    "languages", [("zh-Hant", "zh-Hans"), ("es-419", "en"), ("sr-Latn-RS", "sr-Cyrl-RS")]
+)
+def test_language_may_carry_a_script_or_a_numeric_region(languages: tuple[str, ...]) -> None:
+    document = TaxonomyDocument.model_validate(_in(*languages))
+
+    assert document.languages == list(languages)
 
 
 # --- characters ----------------------------------------------------------------------

@@ -94,7 +94,7 @@ A small but complete example: one category, one finding type, two languages.
 
 | Key | Meaning |
 |---|---|
-| `languages` | Language tags: two or three lower-case letters, with an optional region in capitals (`en`, `fr`, `ast`, `fr-CH`, `pt-BR`). Every text exists in each of them. The first is the default. |
+| `languages` | BCP 47 language tags in their common shape and canonical case, in ASCII: a language of two or three lower-case letters, an optional script of four letters with a capital first (`Hant`), and an optional region of two capitals or three digits (`en`, `ast`, `fr-CH`, `zh-Hant`, `es-419`, `sr-Latn-RS`). Other subtags (variants, extensions, private use) are not accepted. Every text exists in each of them. The first is the default. |
 | `categories[].code` | Two to five capital letters, for example `VAL`. |
 | `categories[].label`, `description` | Localized text. |
 | `types[].code` | The category code, a dot and three ASCII digits, for example `VAL.001`. |

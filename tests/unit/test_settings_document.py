@@ -107,7 +107,7 @@ def test_report_language_is_enabled() -> None:
     _refused(settings_payload(report_language="pt"), "the report language 'pt' is not enabled")
 
 
-@pytest.mark.parametrize("tag", ["f", "fran", "FR", "fr_CH", "fr-ch", "zh-Hans", ""])
+@pytest.mark.parametrize("tag", ["f", "fran", "FR", "fr_CH", "fr-ch", "zh-hant", "es-41", ""])
 @pytest.mark.parametrize("where", ["enabled", "default", "report"])
 def test_malformed_language_tag_is_refused(tag: str, where: str) -> None:
     payload = settings_payload()

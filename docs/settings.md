@@ -71,7 +71,7 @@ A small but complete example: two languages, one channel and one control type.
 
 | Key | Meaning |
 |---|---|
-| `languages.enabled` | The languages the deployment speaks: 1 to 16 language tags, each once. A tag is two or three lower-case letters with an optional region in capitals (`en`, `fr`, `ast`, `fr-CH`, `pt-BR`). |
+| `languages.enabled` | The languages the deployment speaks: 1 to 16 language tags, each once. Tags are the taxonomy's: BCP 47 language tags in their common shape and canonical case, in ASCII: a language of two or three lower-case letters, an optional script of four letters with a capital first (`Hant`), and an optional region of two capitals or three digits (`en`, `ast`, `fr-CH`, `zh-Hant`, `es-419`, `sr-Latn-RS`). Other subtags (variants, extensions, private use) are not accepted. |
 | `languages.default` | One of `enabled`. The console uses it when a text is not in the reader's language. |
 | `report_language` | One of `enabled`. The official language in which inspection reports are signed and printed. |
 | `labels.channels` | For each channel code, its `name` and `instruction`. Default: none. |

@@ -14,8 +14,12 @@ from typing import Annotated
 
 from pydantic import AfterValidator, StringConstraints
 
-LanguageCode = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}(-[A-Z]{2})?$")]
-"""A language, with an optional region: ``en``, ``fr``, ``ast``, ``fr-CH``, ``pt-BR``."""
+LanguageCode = Annotated[
+    str, StringConstraints(pattern=r"^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$")
+]
+"""A BCP 47 tag in its common shape and canonical case, in ASCII: a language of two or
+three letters, an optional script of four letters and an optional region of two letters
+or three digits. ``en``, ``ast``, ``fr-CH``, ``zh-Hant``, ``es-419``, ``sr-Latn-RS``."""
 
 _BIDI_CONTROLS = frozenset(
     chr(code) for code in (0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A))
