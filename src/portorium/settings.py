@@ -9,6 +9,7 @@ instead of serving requests.
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -19,6 +20,8 @@ from portorium.decisions.sampler import MIN_SEED_BYTES
 
 ENV_PREFIX = "PORTORIUM_"
 MIN_DEV_SECRET_CHARS = 32
+_URI_SCHEME = re.compile(r"[a-z][a-z0-9+.-]*")
+"""A URI scheme name (RFC 3986), in the lowercase form a parsed URI reports."""
 
 
 def _env(field: str) -> str:
@@ -43,22 +46,32 @@ class Settings(BaseSettings):
     plugin_allowed_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
     plugin_token_ttl_seconds: int = Field(default=900, ge=1, le=86_400)
     max_request_bytes: int = Field(default=1_000_000, ge=1)
+    document_reference_schemes: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["https", "urn"]
+    )
 
-    @field_validator("plugin_allowed_hosts", mode="before")
+    @field_validator("plugin_allowed_hosts", "document_reference_schemes", mode="before")
     @classmethod
-    def _parse_hosts(cls, value: object) -> object:
+    def _parse_list(cls, value: object) -> object:
         """Accept ``a.example,b.example`` as well as a JSON list in the environment."""
         if not isinstance(value, str):
             return value
         text = value.strip()
         if text.startswith("["):
             return json.loads(text)
-        return [host for part in text.split(",") if (host := part.strip())]
+        return [item for part in text.split(",") if (item := part.strip())]
 
     @field_validator("plugin_allowed_hosts")
     @classmethod
     def _lowercase_hosts(cls, value: list[str]) -> list[str]:
         return [host.lower() for host in value]
+
+    @field_validator("document_reference_schemes")
+    @classmethod
+    def _scheme_names(cls, value: list[str]) -> list[str]:
+        if not all(_URI_SCHEME.fullmatch(scheme) for scheme in value):
+            raise ValueError("must list lowercase URI scheme names, for example https,urn")
+        return value
 
     @field_validator("public_url")
     @classmethod

@@ -79,6 +79,21 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   threshold. A signal that met several thresholds is one reason. The reasons are computed from the
   stored result and its policy version, so the view works for every stored decision. See
   `docs/architecture.md` ("Who sees what") and `docs/plugins.md`.
+- **Documents attached to a declaration.** The canonical declaration gains an optional `documents`
+  list, at most 200 distinct entries in the order they were lodged: a `kind` (`invoice`,
+  `packing_list`, `transport_document`, `certificate_of_origin`, `licence` or `other`), a `number`,
+  and an optional `date`, `issuer`, `reference` URI and `sha256`. `number` and `issuer` refuse
+  control, zero-width, bidirectional formatting and line separator characters, and blank values.
+  A reference must be a stable identifier: it may not contain a user name or password, a query
+  string or a fragment, and its normalised form is at most 2048 characters. Snapshots stored by 0.1
+  read as an empty list, so they still replay and resubmitting them is not a conflict. The core
+  stores no files and never fetches a reference; files, photos and documentary control are planned
+  for 0.3. See `docs/architecture.md`.
+- **Setting `PORTORIUM_DOCUMENT_REFERENCE_SCHEMES`.** The URI schemes a document reference may
+  use, comma-separated and lowercase, `https,urn` by default. `POST /v1/decisions` refuses another
+  scheme with 422 `invalid_request` and the path of the reference. It is checked only when a
+  declaration version is decided for the first time, so a resubmission still returns the stored
+  decision after the setting is narrowed.
 
 ### Changed
 
@@ -98,6 +113,14 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   can read rule versions, policies, the audit log or verification, and reconstruct the draw. See
   `SECURITY.md`.
 - The quickstart's officer reads the officer view, and the auditor shows the random draw.
+- The signal request sent to plugins includes `declaration.documents`. This is an additive change
+  within plugin contract version 1; plugins must ignore request fields they do not read.
+  `docs/plugins.md` adds a checklist for plugins that fetch a reference.
+- A NUL character in a party name, a line description or a unit is refused with 422. PostgreSQL
+  cannot store one, so such a declaration used to fail with a 500 and none was ever stored.
+- `POST /v1/decisions` refuses, with 422, a declaration whose snapshot would not read back
+  unchanged, so no stored decision can become unverifiable. A stored decision whose snapshot no
+  longer reads back is reported as 409 `stored_decision_unreadable` and logged, not as a 500.
 
 ## [0.1.0] - Unreleased
 

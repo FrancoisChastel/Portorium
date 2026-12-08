@@ -49,6 +49,60 @@ decision policy, decisions and the audit log. Everything else is a plugin reache
 | `audit` | Hash-chained append-only log |
 | `auth` | Token verification, roles and permissions, platform signing keys |
 
+### The declaration's documents
+
+A declaration can list the documents lodged with it, in `documents`: at most 200 entries, in the
+order they were lodged, and never the same entry twice.
+
+| Field | Rule |
+|---|---|
+| `kind` | `invoice`, `packing_list`, `transport_document`, `certificate_of_origin`, `licence` or `other`. The list is closed and international; a national form is `other` |
+| `number` | As printed on the document, in any script: 1 to 64 characters, at least one of them visible |
+| `date` | Optional, `YYYY-MM-DD`. It is read like the model's other dates (`registered_on`): a datetime at midnight (`2026-06-10T00:00:00Z`) or a Unix timestamp is also accepted, and stored as `YYYY-MM-DD` |
+| `issuer` | Optional, 1 to 256 characters, under the same rule as `number` |
+| `reference` | Optional. An absolute URI that identifies the file where the declaration system keeps it. See below |
+| `sha256` | Optional. The SHA-256 of the file, 64 lowercase hexadecimal characters |
+
+`number` and `issuer` may not contain control characters, zero-width characters (U+200B to U+200D,
+U+2060, U+FEFF), bidirectional embeddings, overrides and isolates (U+202A to U+202E, U+2066 to
+U+2069), or line and paragraph separators (U+2028, U+2029). The left-to-right and right-to-left
+marks (U+200E, U+200F) are allowed, because right-to-left numbers need them.
+
+**References.** A reference is stored for ever with the decision and sent to every signal provider,
+so it must be a stable identifier of the file, never a capability URL such as a pre-signed or
+tokenised link. It is refused when it contains a user name or password, a query string or a
+fragment, even an empty one. Its scheme must be one of `PORTORIUM_DOCUMENT_REFERENCE_SCHEMES`
+(`https,urn` by default). It is stored in normalised form, following the WHATWG URL Standard:
+
+- the scheme and the host are lowercased, while the rest keeps its case;
+- spaces and non-ASCII characters in the path are percent-encoded;
+- `.` and `..` segments are removed;
+- a default port (`:443` for `https`) is dropped;
+- an empty path becomes `/` (`https://files.example` is stored as `https://files.example/`);
+- tabs and newlines are removed, and so are leading and trailing spaces and control characters;
+- an internationalised host is converted to punycode (`xn--...`);
+- numeric host forms are rewritten (`https://0x7f.1/` is stored as `https://127.0.0.1/`).
+
+Two references that normalise to the same string are the same reference. The 2048-character limit
+applies to the normalised form, which is what is stored: percent-encoding can make it several times
+longer than what was sent.
+
+The accepted schemes are checked by `POST /v1/decisions`, not by the model. The model is pure and
+has no settings, and it also reads stored snapshots, which must stay valid whatever a deployment
+accepts later. The check is made only when a declaration version is decided for the first time:
+resubmitting a version already decided returns the stored decision, even if the setting has since
+been narrowed. A reference with another scheme gets 422 `invalid_request` with the path of the
+field.
+
+The core keeps what identifies each document, not the file, and never fetches a reference.
+Connectors fill the list in. It is empty when the declaration system lists none. A snapshot stored
+by 0.1 has no `documents` key: it reads as an empty list, so resubmitting such a declaration is not
+a conflict, but the API returns the snapshot as it was stored, without the key. Documents are part
+of the declaration's content: different documents, or the same documents in another order, under
+the same version are a conflict, like any other change.
+
+Stored files, officers' photos and documentary control are planned for 0.3.
+
 ### The kernel
 
 The expression evaluator, the sampler and the engine are pure functions: no database, no network,
