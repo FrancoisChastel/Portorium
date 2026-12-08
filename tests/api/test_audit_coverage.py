@@ -25,6 +25,7 @@ from tests.factories import (
 )
 from tests.inspections_support import OFFICER, OPENING, OTHER_OFFICER, decide, in_force, opened
 from tests.reports_support import ready, signed
+from tests.suggest_support import SUGGESTER
 from tests.support import (
     ADMIN,
     APPROVER,
@@ -269,10 +270,17 @@ def _drafting(action: str, **body: Any) -> Callable[[TestClient], Call]:
     return build
 
 
+def _suggest(client: TestClient) -> Call:
+    """A suggestion is recorded whatever the plugin answers; here it cannot be reached."""
+    enabled_plugin(client, **SUGGESTER)
+    return _drafting("suggest", text="Two cartons short.", locale="en")(client)
+
+
 DRAFTING: dict[str, Callable[[TestClient], Call]] = {
     "events": _drafting("events", event={"kind": "time_note_added", "note": "Arrived."}),
     "pause": _drafting("pause"),
     "pending": _drafting("pending", reason="valuation_query", expected_on="2026-12-31"),
+    "suggest": _suggest,
 }
 """Routes that write an inspection's own chain instead of the audit log. ``resume`` is one too;
 it follows a pause, so it is covered with it below."""

@@ -36,9 +36,14 @@ from portorium.inspections.state import (
     ReasonCheck,
     Resolution,
     Revises,
+    SuggestedCandidate,
+    Suggestion,
+    SuggestionDrop,
 )
-from portorium.inspections.values import Code, Note
+from portorium.inspections.values import Code, Locale, Note, SuggestionText
 from portorium.outcomes.taxonomy import CorrectablePath
+from portorium.plugins.client import CallStatus
+from portorium.plugins.suggest import FallbackReason, Source
 
 
 class _Payload(BaseModel):
@@ -83,6 +88,8 @@ class SeededDraft(BaseModel):
     findings: list[Finding]
     proposals: list[Proposal]
     dropped: list[Dropped]
+    suggestions: list[Suggestion] = Field(default_factory=list)
+    """Absent from a report signed before text to finding existed."""
     reason_checks: list[ReasonCheck]
     checklist: list[ChecklistTick]
     details: Details
@@ -196,6 +203,27 @@ class ProposalReopened(_Payload):
     proposal_id: ItemId
 
 
+class SuggestionRecorded(_Payload):
+    """One exchange with the text-to-finding plugin, recorded by the core whatever its outcome:
+    the officer's text, the plugin and model that answered, and the candidates the findings list
+    accepted, with what it did not."""
+
+    kind: Literal["suggestion_recorded"] = "suggestion_recorded"
+    suggestion_id: ItemId
+    text: SuggestionText
+    locale: Locale
+    plugin_id: str
+    plugin_version: str
+    source: Source | None = None
+    model_version: str | None = None
+    fallback_reason: FallbackReason | None = None
+    status: CallStatus
+    duration_ms: int = Field(ge=0)
+    error: str | None = None
+    candidates: list[SuggestedCandidate]
+    dropped: list[SuggestionDrop]
+
+
 class FindingsAdded(_Payload):
     kind: Literal["findings_added"] = "findings_added"
     findings: list[Finding] = Field(min_length=1)
@@ -261,6 +289,7 @@ Payload = Annotated[
     | ProposalConfirmed
     | ProposalRejected
     | ProposalReopened
+    | SuggestionRecorded
     | FindingsAdded
     | FindingUpdated
     | FindingRemoved

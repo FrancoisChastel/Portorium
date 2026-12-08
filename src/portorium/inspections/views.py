@@ -33,6 +33,7 @@ from portorium.inspections.state import (
     ReasonCheck,
     Revises,
     Status,
+    Suggestion,
     TimeNote,
 )
 
@@ -45,6 +46,8 @@ class DraftOut(BaseModel):
     proposals: list[Proposal]
     """Automatic findings, as proposed by signal providers and decided by the officer."""
     dropped: list[Dropped]
+    suggestions: list[Suggestion]
+    """Every exchange with the text-to-finding plugin, with the candidates it offered."""
     reason_checks: list[ReasonCheck]
     checklist: list[ChecklistTick]
     details: Details

@@ -6,7 +6,8 @@ Signing folds the inspection's events, applies its ``signed`` event and freezes 
   opened on and the controlling decision, the declaration, the version inspected and the office,
   the control type instructed and how it was opened;
 - the folded draft: corrections, findings with their provenance and the officer's decision on
-  them, automatic proposals and what was dropped from them, reason checks, checklist ticks,
+  them, automatic proposals and what was dropped from them, the exchanges with the
+  text-to-finding plugin, reason checks, checklist ticks,
   details (control performed, scope, scan, declarant, seals, samples, documents checked,
   observations, intelligence signal) and the declared outcome;
 - the declaration's documents that were checked, copied from its snapshot;
@@ -35,6 +36,7 @@ DRAFT_FIELDS = (
     "findings",
     "proposals",
     "dropped",
+    "suggestions",
     "reason_checks",
     "checklist",
     "details",

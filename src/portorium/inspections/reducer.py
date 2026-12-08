@@ -127,6 +127,7 @@ _DRAFTING: dict[str, _Drafting] = {
     "proposal_confirmed": drafting.proposal_confirmed,
     "proposal_rejected": drafting.proposal_rejected,
     "proposal_reopened": drafting.proposal_reopened,
+    "suggestion_recorded": drafting.suggestion_recorded,
     "findings_added": drafting.findings_added,
     "finding_updated": drafting.finding_updated,
     "finding_removed": drafting.finding_removed,

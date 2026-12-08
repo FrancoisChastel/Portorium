@@ -274,7 +274,15 @@ def locked(
 ) -> Loaded:
     """The inspection, locked, provided the caller may write to it and has seen its last event."""
     loaded = load(session, inspection_id, principal.office, lock=True)
-    row = loaded.row
+    ensure_writable(loaded.row, principal, expected_sequence, taking_over=taking_over)
+    return loaded
+
+
+def ensure_writable(
+    row: Inspection, principal: Principal, expected_sequence: int, *, taking_over: bool = False
+) -> None:
+    """The caller may write to the inspection: it is not signed, they own it (unless they take
+    it over), and they have seen its last event."""
     if row.status == "signed":
         raise InspectionNotOpen("The inspection is signed and can no longer change.")
     if not taking_over and row.owner != principal.subject:
@@ -284,7 +292,6 @@ def locked(
             "The inspection has changed since you last read it. Reload it and try again.",
             details={"current_sequence": row.last_sequence},
         )
-    return loaded
 
 
 def _appended(session: Session, loaded: Loaded, payload: Payload, actor: str) -> Loaded:

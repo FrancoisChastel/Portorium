@@ -11,8 +11,17 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from portorium.inspections.values import Code, Note, Observations, Reference
+from portorium.inspections.values import (
+    Code,
+    Locale,
+    Note,
+    Observations,
+    Reference,
+    SuggestionText,
+)
 from portorium.outcomes.taxonomy import CorrectablePath, Severity, TypeCode
+from portorium.plugins.client import CallStatus
+from portorium.plugins.suggest import FallbackReason, Source
 from portorium.rules.models import Code as ControlCode
 
 Status = Literal["open", "paused", "pending_external", "signed"]
@@ -51,7 +60,15 @@ OUTCOME_REASONS: dict[str, frozenset[str]] = {
 }
 """The reasons each declared result may give."""
 ItemId = Annotated[str, Field(max_length=16)]
-"""An identifier the server gives within one inspection: ``C1``, ``F3``, ``P2``."""
+"""An identifier the server gives within one inspection: ``C1``, ``F3``, ``P2``, ``S1``."""
+SuggestionDropReason = Literal[
+    "unknown_type",
+    "undeclared_field",
+    "invalid_value",
+    "no_such_line",
+    "not_line_level",
+    "invalid_candidate",
+]
 
 
 class _Frozen(BaseModel):
@@ -101,10 +118,12 @@ class AutomaticSource(_Frozen):
 
 
 class TextToFindingSource(_Frozen):
-    """A finding drafted from the officer's own sentence by the text-to-finding plugin (P9)."""
+    """A finding drafted from the officer's own sentence by the text-to-finding plugin (P9):
+    candidate ``candidate`` (from 0) of suggestion ``suggestion_id``."""
 
     source: Literal["text_to_finding"] = "text_to_finding"
-    suggestion_id: str
+    suggestion_id: ItemId
+    candidate: int = Field(ge=0)
 
 
 class OfficerSource(_Frozen):
@@ -159,6 +178,48 @@ class Dropped(_Frozen):
     field: str | None = None
     """``None`` when the whole proposal was dropped."""
     reason: DropReason
+
+
+class SuggestedCandidate(_Frozen):
+    """A finding type the text-to-finding plugin proposed, as the findings list accepted it."""
+
+    type: TypeCode
+    confidence: float = Field(ge=0.0, le=1.0)
+    matched_terms: list[str] = Field(default_factory=list)
+    prefill: dict[str, str] = Field(default_factory=dict)
+    """Canonical values by field name, as finding fields hold them."""
+    line_no: int | None = None
+
+
+class SuggestionDrop(_Frozen):
+    """Something a suggestion's answer held that the findings list did not accept."""
+
+    index: int
+    """Position of the candidate in the plugin's answer."""
+    type: str | None = None
+    """``None`` when the candidate did not even say which type it was."""
+    field: str | None = None
+    """``None`` when the whole candidate was dropped."""
+    reason: SuggestionDropReason
+
+
+class Suggestion(_Frozen):
+    """One exchange with the text-to-finding plugin: what the officer wrote, who answered, how,
+    and what the findings list kept of the answer. A failed call is recorded too."""
+
+    id: ItemId
+    text: SuggestionText
+    locale: Locale
+    plugin_id: str
+    plugin_version: str
+    source: Source | None = None
+    model_version: str | None = None
+    fallback_reason: FallbackReason | None = None
+    status: CallStatus
+    duration_ms: int = Field(ge=0)
+    error: str | None = None
+    candidates: list[SuggestedCandidate] = Field(default_factory=list)
+    dropped: list[SuggestionDrop] = Field(default_factory=list)
 
 
 class ReasonCheck(_Frozen):
@@ -285,6 +346,8 @@ class InspectionState(_Frozen):
     findings: list[Finding] = Field(default_factory=list)
     proposals: list[Proposal] = Field(default_factory=list)
     dropped: list[Dropped] = Field(default_factory=list)
+    suggestions: list[Suggestion] = Field(default_factory=list)
+    """Every exchange with the text-to-finding plugin, ``S1`` first; never removed."""
     reason_checks: list[ReasonCheck] = Field(default_factory=list)
     checklist: list[ChecklistTick] = Field(default_factory=list)
     details: Details = Field(default_factory=Details)
@@ -307,6 +370,9 @@ class InspectionState(_Frozen):
 
     def proposal(self, proposal_id: str) -> Proposal | None:
         return next((item for item in self.proposals if item.id == proposal_id), None)
+
+    def suggestion(self, suggestion_id: str) -> Suggestion | None:
+        return next((item for item in self.suggestions if item.id == suggestion_id), None)
 
     def added_lines(self) -> set[int]:
         return {

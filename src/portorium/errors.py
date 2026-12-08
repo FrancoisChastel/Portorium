@@ -145,6 +145,18 @@ class NothingWaiting(NotFound):
     code = "nothing_waiting"
 
 
+class TextToFindingUnavailable(Conflict):
+    """No enabled plugin serves text to finding, so no suggestion can be asked for."""
+
+    code = "text_to_finding_unavailable"
+
+
+class TextToFindingAmbiguous(Conflict):
+    """More than one enabled plugin serves text to finding; none is called until one is left."""
+
+    code = "text_to_finding_ambiguous"
+
+
 class InspectionBlocked(Conflict):
     """The draft still has problems that stand in the way of signing; ``details`` lists them."""
 
