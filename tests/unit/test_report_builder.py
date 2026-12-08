@@ -14,7 +14,7 @@ from portorium.reports.builder import (
     build_report,
     report_digest,
 )
-from portorium.reports.model import Report
+from portorium.reports.model import AiContribution, Report
 from portorium.reports.render import RENDERER_VERSION
 from tests.factories import settings, settings_payload, taxonomy, taxonomy_payload, undeclared_goods
 from tests.report_inputs import everything
@@ -58,7 +58,11 @@ def test_the_header_says_what_was_inspected_by_whom_when_and_under_which_version
         "policy": 1,
         "renderer": RENDERER_VERSION,
     }
-    assert (report.revision, report.supersedes, report.report_builder_version) == (1, None, 1)
+    assert (report.revision, report.supersedes, report.report_builder_version) == (
+        1,
+        None,
+        REPORT_BUILDER_VERSION,
+    )
 
 
 def test_findings_keep_their_type_severity_provenance_and_decision(report: Report) -> None:
@@ -138,6 +142,8 @@ def test_ai_contributions_are_listed_per_plugin_with_what_the_officer_decided(
     report: Report,
 ) -> None:
     value, scorer = report.ai_contributions
+    assert isinstance(value, AiContribution)
+    assert isinstance(scorer, AiContribution)
 
     assert (value.plugin_id, value.plugin_version, value.model_version) == (
         "value-outlier",

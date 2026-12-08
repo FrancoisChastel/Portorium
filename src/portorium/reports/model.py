@@ -9,7 +9,7 @@ in canonical JSON (``portorium.canonical``). See ``docs/reports.md``.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -67,7 +67,8 @@ class ReportFinding(_Out):
     severity: str
     infraction: bool
     material: bool
-    provenance: dict[str, str | None]
+    provenance: dict[str, str | int | None]
+    """Where the finding came from; a text-to-finding candidate's position is a number."""
     decision: str
 
 
@@ -160,6 +161,28 @@ class AiContribution(_Out):
     """What the taxonomy in force did not accept."""
 
 
+class TextToFindingContribution(_Out):
+    """What one text-to-finding plugin proposed during the inspection, and what was used
+    (report builder 2). Counts only: the officer's sentences stay in the frozen inputs."""
+
+    plugin_id: str
+    capability: Literal["text_to_findings"]
+    plugin_versions: list[str]
+    """Each manifest version that was asked, in the order first asked."""
+    model_versions: list[str]
+    """Each model or heuristic version that answered, in the order first seen."""
+    suggestions: int
+    """Exchanges recorded, failed calls included."""
+    failed: int
+    """Exchanges whose call did not succeed: timeout, error or invalid response."""
+    candidates_offered: int
+    """Candidates the findings list accepted, over every suggestion."""
+    candidates_used: int
+    """Candidates that are findings of the report."""
+    fallback_reasons: dict[str, int]
+    """How often the plugin's heuristic answered instead of its model, by reason."""
+
+
 class TimeNoteLine(_Out):
     note: str
     at: str
@@ -186,7 +209,8 @@ class Report(_Out):
     documents_checked: list[DocumentChecked]
     observations: str | None
     intelligence: IntelligenceSignal | None
-    ai_contributions: list[AiContribution]
+    ai_contributions: list[AiContribution | TextToFindingContribution]
+    """Per signal provider, then (from report builder 2) per text-to-finding plugin."""
     time_notes: list[TimeNoteLine]
     chain: ChainHead
     """The head of the inspection's chain, so the signature binds every event."""

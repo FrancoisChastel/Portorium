@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from portorium.auth.keys import SIGNING_ALGORITHM
 from portorium.auth.principal import Principal
-from portorium.reports import reading
+from portorium.reports.builder import read_frozen
 from portorium.reports.model import Report
 from portorium.reports.orm import InspectionReport
 from portorium.reports.render import RenderedReport
@@ -131,7 +131,7 @@ def report_out(
 
 def intelligence_item(row: InspectionReport) -> IntelligenceItem:
     """The signal of a report that has one; ``ValueError`` when its frozen inputs do not."""
-    signal = reading.FrozenInputs.model_validate(row.frozen_inputs).draft.details.intelligence
+    signal = read_frozen(row.frozen_inputs).draft.details.intelligence
     if signal is None:
         raise ValueError("The report carries no intelligence signal.")
     return IntelligenceItem(

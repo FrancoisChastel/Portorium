@@ -1,0 +1,566 @@
+{
+ "renderer_version": 1,
+ "report_builder_version": 2,
+ "report_keys": {
+  "keys": [
+   {
+    "alg": "RS256",
+    "e": "AQAB",
+    "kid": "Oyqt9zfUowi860sGFgcRTi7oemeNqh_ZfZX0mEpDHeQ",
+    "kty": "RSA",
+    "n": "lKLrc3wQiXI0ORL_uCzX1km1EQPn6nkQr_GS1W1XVHAnCqYxMTUWdTSll9nRZiAN4Pn4dlQD3Kuv5CY40MvRAf-TVL4qCpnILTKV0L6tA4vxUzTG4HtHTa0ou7f-fbFPlLL8ECmAs3QHitKlcK6Sxs7dnePlGN9tG4pdS8gu_qppAgH4zQddIPi-fd49s4snPE9PCQAyKMuC7J2mAa7eqrXLm40peDUfbRk4AxvVQFGmcpoO3pzXqzj4fQtXjCbNo9ClJ36xCgjlXwmWDiUaU8euPHRgnaydhsAI7iDniBiL_sUY-yuJGSTMbou0n3BjqrRcY93hmxU_Na-5qsADXQ",
+    "retired_at": null,
+    "use": "sig"
+   }
+  ]
+ },
+ "settings": {
+  "control_types": {
+   "documentary": {
+    "checklist": [
+     {
+      "id": "invoice",
+      "label": {
+       "en": "Check the invoice",
+       "fr": "V\u00e9rifiez la facture"
+      }
+     }
+    ],
+    "physical_scopes": [],
+    "sections": [
+     "documents"
+    ]
+   },
+   "none": {
+    "checklist": [],
+    "physical_scopes": [],
+    "sections": []
+   },
+   "physical": {
+    "checklist": [
+     {
+      "id": "packages",
+      "label": {
+       "en": "Count the packages",
+       "fr": "Comptez les colis"
+      }
+     },
+     {
+      "id": "seals",
+      "label": {
+       "en": "Check the seals",
+       "fr": "V\u00e9rifiez les scell\u00e9s"
+      }
+     }
+    ],
+    "physical_scopes": [
+     {
+      "id": "full",
+      "label": {
+       "en": "Full unloading",
+       "fr": "D\u00e9potage total"
+      }
+     },
+     {
+      "id": "partial",
+      "label": {
+       "en": "Partial unloading",
+       "fr": "D\u00e9potage partiel"
+      }
+     }
+    ],
+    "sections": [
+     "documents",
+     "physical_examination",
+     "seals"
+    ]
+   },
+   "scanner": {
+    "checklist": [
+     {
+      "id": "image",
+      "label": {
+       "en": "Compare the image",
+       "fr": "Comparez l'image"
+      }
+     }
+    ],
+    "physical_scopes": [],
+    "sections": [
+     "documents",
+     "scanner_result"
+    ]
+   }
+  },
+  "intelligence_categories": [
+   {
+    "id": "smuggling_route",
+    "label": {
+     "en": "Smuggling route",
+     "fr": "Fili\u00e8re de contrebande"
+    }
+   },
+   {
+    "id": "document_fraud",
+    "label": {
+     "en": "Document fraud",
+     "fr": "Fraude documentaire"
+    }
+   },
+   {
+    "id": "other",
+    "label": {
+     "en": "Other",
+     "fr": "Autre"
+    }
+   }
+  ],
+  "labels": {
+   "channels": {
+    "green": {
+     "instruction": {
+      "en": "Release",
+      "fr": "Mainlev\u00e9e"
+     },
+     "name": {
+      "en": "Green",
+      "fr": "Vert"
+     }
+    },
+    "orange": {
+     "instruction": {
+      "en": "Check",
+      "fr": "Contr\u00f4lez"
+     },
+     "name": {
+      "en": "Orange",
+      "fr": "Orange"
+     }
+    },
+    "red": {
+     "instruction": {
+      "en": "Examine",
+      "fr": "Visitez"
+     },
+     "name": {
+      "en": "Red",
+      "fr": "Rouge"
+     }
+    }
+   },
+   "control_types": {
+    "documentary": {
+     "instruction": {
+      "en": "Check the documents",
+      "fr": "Contr\u00f4lez les documents"
+     },
+     "name": {
+      "en": "Documentary control",
+      "fr": "Contr\u00f4le documentaire"
+     }
+    },
+    "none": {
+     "instruction": {
+      "en": "Release",
+      "fr": "Mainlev\u00e9e"
+     },
+     "name": {
+      "en": "No control",
+      "fr": "Aucun contr\u00f4le"
+     }
+    },
+    "physical": {
+     "instruction": {
+      "en": "Examine the goods",
+      "fr": "Visitez les marchandises"
+     },
+     "name": {
+      "en": "Physical examination",
+      "fr": "Visite physique"
+     }
+    },
+    "scanner": {
+     "instruction": {
+      "en": "Scan the goods",
+      "fr": "Scannez les marchandises"
+     },
+     "name": {
+      "en": "Scanner inspection",
+      "fr": "Contr\u00f4le au scanner"
+     }
+    }
+   }
+  },
+  "languages": {
+   "default": "en",
+   "enabled": [
+    "en",
+    "fr"
+   ]
+  },
+  "report_language": "en"
+ },
+ "taxonomy": {
+  "categories": [
+   {
+    "code": "VAL",
+    "description": {
+     "en": "Findings of kind VAL.",
+     "fr": "Constatations de type VAL."
+    },
+    "label": {
+     "en": "Category VAL",
+     "fr": "Cat\u00e9gorie VAL"
+    }
+   },
+   {
+    "code": "QTY",
+    "description": {
+     "en": "Findings of kind QTY.",
+     "fr": "Constatations de type QTY."
+    },
+    "label": {
+     "en": "Category QTY",
+     "fr": "Cat\u00e9gorie QTY"
+    }
+   },
+   {
+    "code": "BEH",
+    "description": {
+     "en": "Findings of kind BEH.",
+     "fr": "Constatations de type BEH."
+    },
+    "label": {
+     "en": "Category BEH",
+     "fr": "Cat\u00e9gorie BEH"
+    }
+   }
+  ],
+  "languages": [
+   "en",
+   "fr"
+  ],
+  "types": [
+   {
+    "category": "VAL",
+    "code": "VAL.001",
+    "conflicts": [
+     "VAL.002"
+    ],
+    "correctable_from": [
+     {
+      "direction": "increase",
+      "field": "line.customs_value",
+      "prefill": {
+       "declared_value": "$declared",
+       "found_value": "$found",
+       "line_no": "$line_no"
+      }
+     }
+    ],
+    "description": {
+     "en": "The declared value is below the value found.",
+     "fr": "La valeur d\u00e9clar\u00e9e est inf\u00e9rieure \u00e0 la valeur constat\u00e9e."
+    },
+    "fields": [
+     {
+      "hint": null,
+      "label": {
+       "en": "Line",
+       "fr": "Article"
+      },
+      "name": "line_no",
+      "options": [],
+      "required": true,
+      "type": "line"
+     },
+     {
+      "hint": null,
+      "label": {
+       "en": "Declared value",
+       "fr": "Valeur d\u00e9clar\u00e9e"
+      },
+      "name": "declared_value",
+      "options": [],
+      "required": true,
+      "type": "amount"
+     },
+     {
+      "hint": {
+       "en": "The value you established.",
+       "fr": "La valeur que vous avez \u00e9tablie."
+      },
+      "label": {
+       "en": "Value found",
+       "fr": "Valeur constat\u00e9e"
+      },
+      "name": "found_value",
+      "options": [],
+      "required": true,
+      "type": "amount"
+     },
+     {
+      "hint": null,
+      "label": {
+       "en": "Comment",
+       "fr": "Commentaire"
+      },
+      "name": "comment",
+      "options": [],
+      "required": false,
+      "type": "text"
+     }
+    ],
+    "infraction": true,
+    "keywords": {
+     "en": [
+      "undervaluation",
+      "low price"
+     ],
+     "fr": [
+      "sous-\u00e9valuation"
+     ]
+    },
+    "label": {
+     "en": "Undervaluation",
+     "fr": "Sous-\u00e9valuation"
+    },
+    "severity": "high",
+    "summary": {
+     "en": "Line {line_no}: {declared_value} declared, {found_value} found",
+     "fr": "Article {line_no} : {declared_value} d\u00e9clar\u00e9s, {found_value} constat\u00e9s"
+    },
+    "wco_ref": {
+     "text": "WTO Valuation Agreement, Article 1",
+     "verified": false
+    }
+   },
+   {
+    "category": "VAL",
+    "code": "VAL.002",
+    "conflicts": [
+     "VAL.001"
+    ],
+    "correctable_from": [
+     {
+      "direction": "decrease",
+      "field": "line.customs_value",
+      "prefill": {
+       "declared_value": "$declared",
+       "line_no": "$line_no"
+      }
+     }
+    ],
+    "description": {
+     "en": "The declared value is below the value found.",
+     "fr": "La valeur d\u00e9clar\u00e9e est inf\u00e9rieure \u00e0 la valeur constat\u00e9e."
+    },
+    "fields": [
+     {
+      "hint": null,
+      "label": {
+       "en": "Line",
+       "fr": "Article"
+      },
+      "name": "line_no",
+      "options": [],
+      "required": true,
+      "type": "line"
+     },
+     {
+      "hint": null,
+      "label": {
+       "en": "Declared value",
+       "fr": "Valeur d\u00e9clar\u00e9e"
+      },
+      "name": "declared_value",
+      "options": [],
+      "required": true,
+      "type": "amount"
+     },
+     {
+      "hint": {
+       "en": "The value you established.",
+       "fr": "La valeur que vous avez \u00e9tablie."
+      },
+      "label": {
+       "en": "Value found",
+       "fr": "Valeur constat\u00e9e"
+      },
+      "name": "found_value",
+      "options": [],
+      "required": true,
+      "type": "amount"
+     },
+     {
+      "hint": null,
+      "label": {
+       "en": "Comment",
+       "fr": "Commentaire"
+      },
+      "name": "comment",
+      "options": [],
+      "required": false,
+      "type": "text"
+     }
+    ],
+    "infraction": true,
+    "keywords": {
+     "en": [
+      "undervaluation",
+      "low price"
+     ],
+     "fr": [
+      "sous-\u00e9valuation"
+     ]
+    },
+    "label": {
+     "en": "Overvaluation",
+     "fr": "Sur\u00e9valuation"
+    },
+    "severity": "high",
+    "summary": {
+     "en": "Line {line_no}: {declared_value} declared, {found_value} found",
+     "fr": "Article {line_no} : {declared_value} d\u00e9clar\u00e9s, {found_value} constat\u00e9s"
+    },
+    "wco_ref": {
+     "text": "WTO Valuation Agreement, Article 1",
+     "verified": false
+    }
+   },
+   {
+    "category": "QTY",
+    "code": "QTY.003",
+    "conflicts": [],
+    "correctable_from": [
+     {
+      "direction": "any",
+      "field": "line.added",
+      "prefill": {
+       "line_no": "$line_no"
+      }
+     }
+    ],
+    "description": {
+     "en": "Goods found but not declared.",
+     "fr": "Marchandises trouv\u00e9es non d\u00e9clar\u00e9es."
+    },
+    "fields": [
+     {
+      "hint": null,
+      "label": {
+       "en": "Line",
+       "fr": "Article"
+      },
+      "name": "line_no",
+      "options": [],
+      "required": false,
+      "type": "line"
+     },
+     {
+      "hint": null,
+      "label": {
+       "en": "Quantity",
+       "fr": "Quantit\u00e9"
+      },
+      "name": "quantity",
+      "options": [],
+      "required": true,
+      "type": "number"
+     },
+     {
+      "hint": null,
+      "label": {
+       "en": "Unit",
+       "fr": "Unit\u00e9"
+      },
+      "name": "unit",
+      "options": [
+       {
+        "label": {
+         "en": "pieces",
+         "fr": "pi\u00e8ces"
+        },
+        "value": "pcs"
+       },
+       {
+        "label": {
+         "en": "kg",
+         "fr": "kg"
+        },
+        "value": "kg"
+       }
+      ],
+      "required": true,
+      "type": "enum"
+     },
+     {
+      "hint": null,
+      "label": {
+       "en": "Comment",
+       "fr": "Commentaire"
+      },
+      "name": "comment",
+      "options": [],
+      "required": false,
+      "type": "text"
+     }
+    ],
+    "infraction": true,
+    "keywords": {
+     "en": [
+      "concealment"
+     ],
+     "fr": [
+      "dissimulation"
+     ]
+    },
+    "label": {
+     "en": "Undeclared goods",
+     "fr": "Marchandises non d\u00e9clar\u00e9es"
+    },
+    "severity": "high",
+    "summary": {
+     "en": "{quantity} {unit} undeclared",
+     "fr": "{quantity} {unit} non d\u00e9clar\u00e9s"
+    },
+    "wco_ref": null
+   },
+   {
+    "category": "BEH",
+    "code": "BEH.001",
+    "conflicts": [],
+    "correctable_from": [],
+    "description": {
+     "en": "The declarant hindered the control.",
+     "fr": "Le d\u00e9clarant a g\u00ean\u00e9 le contr\u00f4le."
+    },
+    "fields": [
+     {
+      "hint": null,
+      "label": {
+       "en": "Comment",
+       "fr": "Commentaire"
+      },
+      "name": "comment",
+      "options": [],
+      "required": false,
+      "type": "text"
+     }
+    ],
+    "infraction": false,
+    "keywords": {},
+    "label": {
+     "en": "Uncooperative declarant",
+     "fr": "D\u00e9clarant peu coop\u00e9ratif"
+    },
+    "severity": "medium",
+    "summary": {
+     "en": "Declarant uncooperative: {comment}",
+     "fr": "D\u00e9clarant peu coop\u00e9ratif : {comment}"
+    },
+    "wco_ref": null
+   }
+  ]
+ }
+}

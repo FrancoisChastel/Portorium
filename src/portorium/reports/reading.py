@@ -1,8 +1,10 @@
-"""What report builder version 1 reads of the frozen inputs.
+"""What the report builders read of the frozen inputs: version 1, and what version 2 adds.
 
-Only the keys it uses: other keys are ignored and types are not coerced, as the decision index
+Only the keys they use: other keys are ignored and types are not coerced, as the decision index
 reads a stored decision. So the inspection's own models can grow without changing a report that
 was signed; a change to what a report shows is a new builder version (``builder.BUILDERS``).
+Version 2 also reads the exchanges with the text-to-finding plugin, and a finding's provenance
+may hold a number (the position of the candidate it used).
 
 Pure: it validates values and holds no state.
 """
@@ -39,15 +41,18 @@ class Correction(_Read):
     resolution: Resolution | None
 
 
-class Finding(_Read):
+class _FindingBase(_Read):
     id: str
     type: str
     line_no: int | None
     fields: dict[str, str]
     left_for_risk_office: list[str]
     severity: str
-    provenance: dict[str, str | None]
     decision: str
+
+
+class Finding(_FindingBase):
+    provenance: dict[str, str | None]
 
 
 class Proposal(_Read):
@@ -114,15 +119,18 @@ class Outcome(_Read):
     note: str
 
 
-class Draft(_Read):
+class _DraftBase(_Read):
     corrections: list[Correction]
-    findings: list[Finding]
     proposals: list[Proposal]
     dropped: list[Dropped]
     reason_checks: list[ReasonCheck]
     checklist: list[Tick]
     details: Details
     outcome: Outcome | None
+
+
+class Draft(_DraftBase):
+    findings: list[Finding]
 
 
 class Document(_Read):
@@ -168,7 +176,7 @@ class Supersedes(_Read):
     reason: str | None
 
 
-class FrozenInputs(_Read):
+class _FrozenBase(_Read):
     inspection_id: str
     revision: int
     supersedes: Supersedes | None
@@ -178,9 +186,35 @@ class FrozenInputs(_Read):
     declaration_version: int
     office: str
     control_type: str
-    draft: Draft
     documents_checked: list[Document]
     times: Times
     versions: Versions
     head: Head
     signer: str
+
+
+class FrozenInputs(_FrozenBase):
+    draft: Draft
+
+
+class FindingV2(_FindingBase):
+    provenance: dict[str, str | int | None]
+
+
+class Suggestion(_Read):
+    id: str
+    plugin_id: str
+    plugin_version: str
+    model_version: str | None
+    status: str
+    fallback_reason: str | None
+    candidates: list[Candidate]
+
+
+class DraftV2(_DraftBase):
+    findings: list[FindingV2]
+    suggestions: list[Suggestion]
+
+
+class FrozenInputsV2(_FrozenBase):
+    draft: DraftV2

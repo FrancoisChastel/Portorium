@@ -9,14 +9,21 @@ source of finding, an administrative correction, documents, a signal, AI contrib
 officer text outside ASCII; a declared inconclusive result; an inspection not performed; a
 revision) and writes, under ``tests/golden/reports/``, each report's frozen inputs, its report
 JSON, its hash, its signature and its renderings (official, and a French courtesy translation),
-with the taxonomy and settings as stored and the published report keys they need. An existing
-file is never overwritten. ``tests/unit/test_golden_reports.py`` checks them on every run.
+with the taxonomy and settings as stored and the published report keys they need. Reports of
+builder 1 and renderer 1 are at the root of that folder, as they were first captured; each later
+pair of versions has a folder of its own (``capture_dir``). An existing file is never
+overwritten. ``tests/unit/test_golden_reports.py`` checks every set on every run.
+
+From builder 2, the irregularity also has a finding drafted from a text-to-finding suggestion,
+and a suggestion whose call failed.
 """
 
 from __future__ import annotations
 
+import itertools
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +48,13 @@ from tests.factories import (
     taxonomy_payload,
     text,
 )
-from tests.inspections_support import OTHER_OFFICER, active_settings, active_taxonomy, opened
+from tests.inspections_support import (
+    OFFICER,
+    OTHER_OFFICER,
+    active_settings,
+    active_taxonomy,
+    opened,
+)
 from tests.reports_support import ready, revise, signed, write
 from tests.support import (
     AUDITOR,
@@ -55,6 +68,32 @@ from tests.support import (
 
 REPORTS_DIR = Path(__file__).parent / "reports"
 DOCUMENTS = "documents.json"
+SUGGESTER = {
+    "id": "text-to-finding",
+    "kind": "assistant",
+    "signals": [],
+    "base_url": "http://text-to-finding.test",
+    "capabilities": ["text_to_findings"],
+    "version": "0.1.0",
+}
+SUGGESTED = {
+    "contract_version": "1",
+    "source": "heuristic",
+    "model_version": "heuristic-2",
+    "fallback_reason": "busy",
+    "candidates": [
+        {
+            "type": "QTY.003",
+            "confidence": 0.86,
+            "matched_terms": ["cartons cach\u00e9s"],
+            "prefill": {"quantity": 12, "unit": "pcs"},
+            "line_no": 2,
+        },
+        {"type": "VAL.002", "confidence": 0.31, "matched_terms": [], "prefill": {}},
+        {"type": "XYZ.999", "confidence": 0.3},
+    ],
+}
+SUGGESTION_TEXT = "Douze cartons cach\u00e9s derri\u00e8re la ligne 2."
 PROPOSALS = [
     {
         "type": "VAL.001",
@@ -102,6 +141,8 @@ def _in_force(client: TestClient) -> None:
     )
     active_settings(client)
     enabled_plugin(client)
+    if REPORT_BUILDER_VERSION >= 2:
+        enabled_plugin(client, **SUGGESTER)
 
 
 def _decide(client: TestClient, declaration_id: str) -> dict[str, Any]:
@@ -129,10 +170,24 @@ def _sent(
     return signed(client, draft)
 
 
+def _suggested(client: TestClient, draft: dict[str, Any]) -> dict[str, Any]:
+    """Two suggestions, the first answered and its first candidate used, the second failed."""
+    for _ in range(2):
+        body = {"expected_sequence": draft["sequence"], "text": SUGGESTION_TEXT, "locale": "fr"}
+        response = client.post(f"/v1/inspections/{draft['id']}/suggest", json=body, headers=OFFICER)
+        assert response.status_code == 200, response.text
+        draft = draft | {"sequence": data(response)["sequence"]}
+    used = {"type": "QTY.003", "suggestion": {"suggestion_id": "S1", "candidate": 0}}
+    return write(client, draft, {"kind": "findings_added", "findings": [used]})
+
+
 def _irregularity(client: TestClient) -> dict[str, Any]:
+    draft = ready(client, _inspection(client, "D-GOLD-2"))
+    if REPORT_BUILDER_VERSION >= 2:
+        draft = _suggested(client, draft)
     return _sent(
         client,
-        ready(client, _inspection(client, "D-GOLD-2")),
+        draft,
         [
             {"kind": "proposal_confirmed", "proposal_id": "P1", "fields": {"comment": "Agreed."}},
             {"kind": "proposal_rejected", "proposal_id": "P2", "reason": "Forty pieces declared."},
@@ -246,9 +301,29 @@ def _answer(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json=answer)
 
 
+def _suggester() -> Callable[[httpx.Request], httpx.Response]:
+    """The text-to-finding plugin: it answers the first request, then fails."""
+    calls = itertools.count()
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if next(calls):
+            return httpx.Response(503)
+        return httpx.Response(200, json=SUGGESTED)
+
+    return answer
+
+
+def capture_dir(builder: int = REPORT_BUILDER_VERSION, renderer: int = RENDERER_VERSION) -> Path:
+    """Where the reports of these builder and renderer versions are kept."""
+    if (builder, renderer) == (1, 1):
+        return REPORTS_DIR
+    return REPORTS_DIR / f"builder-{builder}-renderer-{renderer}"
+
+
 def capture() -> dict[str, dict[str, Any]]:
     hosts = FakePluginHosts()
     hosts.handlers["ml-scorer.test"] = _answer
+    hosts.handlers["text-to-finding.test"] = _suggester()
     app = build_app(make_settings(), httpx.Client(transport=httpx.MockTransport(hosts)))
     with TestClient(app) as client:
         _in_force(client)
@@ -267,14 +342,15 @@ def capture() -> dict[str, dict[str, Any]]:
 
 def main() -> int:
     files = capture()
-    existing = [name for name in files if (REPORTS_DIR / name).exists()]
+    target = capture_dir()
+    existing = [name for name in files if (target / name).exists()]
     if existing:
         sys.stderr.write(f"{', '.join(existing)} already exist; fixtures are never overwritten.\n")
         return 1
-    REPORTS_DIR.mkdir(exist_ok=True)
+    target.mkdir(exist_ok=True)
     for name, content in files.items():
         written = json.dumps(content, indent=1, sort_keys=True, ensure_ascii=True) + "\n"
-        (REPORTS_DIR / name).write_text(written, encoding="utf-8")
+        (target / name).write_text(written, encoding="utf-8")
     return 0
 
 

@@ -1,0 +1,330 @@
+{
+ "frozen_inputs": {
+  "control_type": "documentary",
+  "controlling_decision_id": "1b8ccb66-7cad-4c28-a0e1-584d5081392d",
+  "decision_id": "1b8ccb66-7cad-4c28-a0e1-584d5081392d",
+  "declaration_id": "D-GOLD-1",
+  "declaration_version": 1,
+  "documents_checked": [],
+  "draft": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "ticked": false
+    }
+   ],
+   "corrections": [],
+   "corrections_made": 0,
+   "details": {
+    "control_performed": "documentary",
+    "declarant_acknowledged": null,
+    "declarant_present": null,
+    "documents_checked": [],
+    "intelligence": null,
+    "observations": null,
+    "samples": [],
+    "scan": null,
+    "scope": null,
+    "seals_applied": [],
+    "seals_broken": []
+   },
+   "dropped": [],
+   "findings": [
+    {
+     "decision": "added",
+     "fields": {
+      "quantity": "3",
+      "unit": "pcs"
+     },
+     "id": "F1",
+     "left_for_risk_office": [],
+     "line_no": 2,
+     "locked": [],
+     "provenance": {
+      "source": "officer"
+     },
+     "severity": "high",
+     "type": "QTY.003"
+    }
+   ],
+   "findings_made": 1,
+   "outcome": null,
+   "proposals": [],
+   "reason_checks": [
+    {
+     "answer": "confirmed",
+     "reason": "rule:R-9BE03C0872@1"
+    }
+   ],
+   "suggestions": []
+  },
+  "head": {
+   "last_hash": "4ab8739698ffa2bad5b907ca53e50f0ef64c8e464e904fc4298bf54ad4ce7223",
+   "last_sequence": 3
+  },
+  "inspection_id": "f829537e-8e64-4c75-aef9-e9942ab72993",
+  "office": "NBO",
+  "opening": {
+   "note": null,
+   "officer_initiated": false,
+   "reason": "supervisor_instruction",
+   "via": "direct"
+  },
+  "revision": 2,
+  "signer": "officer-gus",
+  "supersedes": {
+   "reason": "The laboratory found undeclared goods.",
+   "report_id": "1082631a-3de4-424a-a0d6-e9860b070480",
+   "report_sha256": "0703a7c5516ec98d3a2e85bc54b5a72006b20397b59c96e0520833abb1b9e26f"
+  },
+  "times": {
+   "active_seconds": 0,
+   "notes": [],
+   "opened_at": "2026-12-08T17:08:16.916333+00:00",
+   "signed_at": "2026-12-08T17:08:16.923595+00:00"
+  },
+  "versions": {
+   "policy": 1,
+   "renderer": 1,
+   "report_builder": 2,
+   "settings": 1,
+   "settings_sha256": "d7ebd0fe1ba98cddfb6935d52fdd9acc2953f75f536067b597fe4d1cbd8ff028",
+   "taxonomy": 1,
+   "taxonomy_sha256": "61064fb7aa222f6753ce003d459a41f23088452c58217b2ac9feaa32015d8336"
+  }
+ },
+ "renderings": {
+  "en": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "label": "Check the invoice",
+     "ticked": false
+    }
+   ],
+   "control_instructed": {
+    "code": "documentary",
+    "text": "Documentary control"
+   },
+   "control_performed": {
+    "code": "documentary",
+    "text": "Documentary control"
+   },
+   "findings": [
+    {
+     "category": {
+      "code": "QTY",
+      "text": "Category QTY"
+     },
+     "fields": [
+      {
+       "label": "Line",
+       "left_for_risk_office": false,
+       "name": "line_no",
+       "text": "2",
+       "value": "2"
+      },
+      {
+       "label": "Quantity",
+       "left_for_risk_office": false,
+       "name": "quantity",
+       "text": "3",
+       "value": "3"
+      },
+      {
+       "label": "Unit",
+       "left_for_risk_office": false,
+       "name": "unit",
+       "text": "pieces",
+       "value": "pcs"
+      },
+      {
+       "label": "Comment",
+       "left_for_risk_office": false,
+       "name": "comment",
+       "text": null,
+       "value": null
+      }
+     ],
+     "id": "F1",
+     "sentence": "3 pieces undeclared",
+     "type": {
+      "code": "QTY.003",
+      "text": "Undeclared goods"
+     }
+    }
+   ],
+   "intelligence": null,
+   "language": "en",
+   "official": true,
+   "renderer_version": 1,
+   "scope": null
+  },
+  "fr": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "label": "V\u00e9rifiez la facture",
+     "ticked": false
+    }
+   ],
+   "control_instructed": {
+    "code": "documentary",
+    "text": "Contr\u00f4le documentaire"
+   },
+   "control_performed": {
+    "code": "documentary",
+    "text": "Contr\u00f4le documentaire"
+   },
+   "findings": [
+    {
+     "category": {
+      "code": "QTY",
+      "text": "Cat\u00e9gorie QTY"
+     },
+     "fields": [
+      {
+       "label": "Article",
+       "left_for_risk_office": false,
+       "name": "line_no",
+       "text": "2",
+       "value": "2"
+      },
+      {
+       "label": "Quantit\u00e9",
+       "left_for_risk_office": false,
+       "name": "quantity",
+       "text": "3",
+       "value": "3"
+      },
+      {
+       "label": "Unit\u00e9",
+       "left_for_risk_office": false,
+       "name": "unit",
+       "text": "pi\u00e8ces",
+       "value": "pcs"
+      },
+      {
+       "label": "Commentaire",
+       "left_for_risk_office": false,
+       "name": "comment",
+       "text": null,
+       "value": null
+      }
+     ],
+     "id": "F1",
+     "sentence": "3 pi\u00e8ces non d\u00e9clar\u00e9s",
+     "type": {
+      "code": "QTY.003",
+      "text": "Marchandises non d\u00e9clar\u00e9es"
+     }
+    }
+   ],
+   "intelligence": null,
+   "language": "fr",
+   "official": false,
+   "renderer_version": 1,
+   "scope": null
+  }
+ },
+ "report": {
+  "ai_contributions": [],
+  "chain": {
+   "last_hash": "4ab8739698ffa2bad5b907ca53e50f0ef64c8e464e904fc4298bf54ad4ce7223",
+   "last_sequence": 3
+  },
+  "checklist": [
+   {
+    "item": "invoice",
+    "ticked": false
+   }
+  ],
+  "corrections": [],
+  "details": {
+   "declarant_acknowledged": null,
+   "declarant_present": null,
+   "samples": [],
+   "scan": null,
+   "scope": null,
+   "seals_applied": [],
+   "seals_broken": []
+  },
+  "documents_checked": [],
+  "findings": [
+   {
+    "category": "QTY",
+    "decision": "added",
+    "fields": {
+     "quantity": "3",
+     "unit": "pcs"
+    },
+    "id": "F1",
+    "infraction": true,
+    "left_for_risk_office": [],
+    "line_no": 2,
+    "material": true,
+    "provenance": {
+     "source": "officer"
+    },
+    "severity": "high",
+    "type": "QTY.003"
+   }
+  ],
+  "frozen_inputs_sha256": "3b7a2776d01d4b3d441a181546e4856fe5ae36e57a72faac243990312ea30b9f",
+  "header": {
+   "active_seconds": 0,
+   "control_instructed": "documentary",
+   "control_performed": "documentary",
+   "controlling_decision_id": "1b8ccb66-7cad-4c28-a0e1-584d5081392d",
+   "decision_id": "1b8ccb66-7cad-4c28-a0e1-584d5081392d",
+   "declaration_id": "D-GOLD-1",
+   "declaration_version": 1,
+   "office": "NBO",
+   "officer": "officer-gus",
+   "official_language": "en",
+   "opened_at": "2026-12-08T17:08:16.916333+00:00",
+   "signed_at": "2026-12-08T17:08:16.923595+00:00",
+   "versions": {
+    "policy": 1,
+    "renderer": 1,
+    "settings": 1,
+    "settings_sha256": "d7ebd0fe1ba98cddfb6935d52fdd9acc2953f75f536067b597fe4d1cbd8ff028",
+    "taxonomy": 1,
+    "taxonomy_sha256": "61064fb7aa222f6753ce003d459a41f23088452c58217b2ac9feaa32015d8336"
+   }
+  },
+  "inspection_id": "f829537e-8e64-4c75-aef9-e9942ab72993",
+  "intelligence": null,
+  "observations": null,
+  "reason_checks": {
+   "rule:R-9BE03C0872@1": "confirmed"
+  },
+  "report_builder_version": 2,
+  "result": {
+   "code": "irregularity",
+   "declared": false,
+   "infractions": [
+    "F1"
+   ],
+   "material": [
+    "F1"
+   ],
+   "note": null,
+   "reason": null
+  },
+  "revision": 2,
+  "supersedes": {
+   "reason": "The laboratory found undeclared goods.",
+   "report_id": "1082631a-3de4-424a-a0d6-e9860b070480",
+   "report_sha256": "0703a7c5516ec98d3a2e85bc54b5a72006b20397b59c96e0520833abb1b9e26f"
+  },
+  "time_notes": []
+ },
+ "report_id": "050df75c-cc34-43be-bc69-9b63595f7657",
+ "report_sha256": "55a33c8841275b4c9c84a98ac5d774a128a287f8979ee97ba757e8fd1807882c",
+ "scenario": "revision",
+ "signature": {
+  "jws": "eyJhbGciOiJSUzI1NiIsImtpZCI6Ik95cXQ5emZVb3dpODYwc0dGZ2NSVGk3b2VtZU5xaF9aZlpYMG1FcERIZVEiLCJ0eXAiOiJ2bmQucG9ydG9yaXVtLnJlcG9ydCtqd3MifQ.eyJpc3MiOiJodHRwOi8vY29yZS50ZXN0IiwicmVwb3J0X2lkIjoiMDUwZGY3NWMtY2MzNC00M2JlLWJjNjktOWI2MzU5NWY3NjU3IiwicmVwb3J0X3NoYTI1NiI6IjU1YTMzYzg4NDEyNzViNGM5Yzg0YTk4YWM1ZDc3NGExMjhhMjg3Zjg5NzllZTk3YmE3NTdlOGZkMTgwNzg4MmMifQ.EL9uNTL9h0OQl_cnoOIvIx7lfm72ZzImZb-WTFUd_pPDptZtSPnZq81i_o7B9JQ5UhraYXwAlEOHzxVDdyzITkTXfraxpJzhqYwrAy-3SBHhlh1EuynAUV7Obm1LdfvX0s2oa4mZegRw4y46f60ZoqtWrYhv8P-es2Kx92e-CvSuXlRZQiKAJCUkVzYz4ZGm-oq57YnqDgcWenklluMT2v5Tjh7EtsCCgl_ZYsvRUp8Io_cQAoIhWPJYNz3IoNFiLkJTl0yDBCdPdynj4rzTiw3nAXTPqi_BlTvZg5kpmF4ge6Nu25vv6UJJaDzJ-uhf9QgJvd941QGJRxv5HoNjLQ",
+  "key_id": "Oyqt9zfUowi860sGFgcRTi7oemeNqh_ZfZX0mEpDHeQ"
+ }
+}
