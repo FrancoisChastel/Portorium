@@ -172,6 +172,57 @@ def test_settings_migration_can_be_rolled_back_and_applied_again_on_postgresql(
     assert _differences(engine) == []
 
 
+_GUARDS = text(
+    "SELECT (SELECT count(*) FROM pg_trigger"
+    "        WHERE tgrelid = CAST(:table AS regclass) AND NOT tgisinternal),"
+    " (SELECT count(*) FROM pg_constraint"
+    "        WHERE conrelid = CAST(:table AS regclass) AND contype = 'c'),"
+    " (SELECT count(*) FROM pg_constraint"
+    "        WHERE conrelid = CAST(:table AS regclass) AND contype = 'c' AND NOT convalidated)"
+)
+"""A table's triggers, CHECK constraints, and CHECK constraints not validated."""
+
+
+@postgres_only
+def test_review_guards_migration_can_be_rolled_back_and_applied_again_on_postgresql(
+    engine: Engine,
+) -> None:
+    """0007 adds guards to policy and rule versions; rolling it back leaves both tables as 0001
+    made them, and 0003's shared function in place for taxonomy and settings versions."""
+    from alembic import command
+
+    from tests.support import TEST_DATABASE_URL
+
+    assert TEST_DATABASE_URL is not None
+    functions = text(
+        "SELECT count(*) FROM pg_proc WHERE proname IN ('portorium_policy_version_lifecycle',"
+        " 'portorium_rule_version_lifecycle', 'portorium_rule_version_created_as_draft')"
+    )
+    shared = text(
+        "SELECT count(*) FROM pg_proc WHERE proname = 'portorium_version_created_as_draft'"
+    )
+
+    def state() -> tuple[int, int, tuple[int, ...], tuple[int, ...]]:
+        with engine.connect() as connection:
+            return (
+                connection.execute(functions).scalar_one(),
+                connection.execute(shared).scalar_one(),
+                tuple(connection.execute(_GUARDS, {"table": "policy_versions"}).one()),
+                tuple(connection.execute(_GUARDS, {"table": "rule_versions"}).one()),
+            )
+
+    try:
+        command.downgrade(alembic_config(TEST_DATABASE_URL), "0006")
+        rolled_back = state()
+    finally:
+        upgrade_to_head(TEST_DATABASE_URL)
+
+    assert rolled_back == (0, 1, (3, 0, 0), (3, 1, 0))
+    # Two triggers on each table; three checks on policies, four beside 0001's expiry on rules.
+    assert state() == (3, 1, (5, 3, 0), (5, 5, 0))
+    assert _differences(engine) == []
+
+
 @postgres_only
 @pytest.mark.parametrize(
     "statement",
