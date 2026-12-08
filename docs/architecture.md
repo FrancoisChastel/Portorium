@@ -45,6 +45,7 @@ decision policy, decisions and the audit log. Everything else is a plugin reache
 | `decisions` | Policy document, sampler and the pure engine; policy versions; stored decisions and replay |
 | `index` | The decision index: narrow append-only rows per decision, the control-group unit, the amendment flag and the repair command |
 | `outcomes` | The finding taxonomy and its versions; see [outcomes.md](outcomes.md) |
+| `inspections` | Inspection drafts: hash-chained events, their pure fold and checks, ownership, lists and "start next"; see [inspections.md](inspections.md) |
 | `configuration` | Deployment settings: languages, labels, inspection sections and checklists, and their versions; see [settings.md](settings.md) |
 | `plugins` | Contract, registry, signal client, delegated tokens |
 | `audit` | Hash-chained append-only log |
@@ -288,6 +289,41 @@ analyst see where it happens. It detects; it changes nothing.
 - `portorium index backfill` indexes any decision stored without index rows, oldest first, and can
   be run again safely. Use it if an older instance wrote decisions during or after the upgrade.
 
+## Inspections
+
+An officer records what an inspection found in a **draft**, opened on a decision and owned by that
+officer until it is signed (the signed report comes next in 0.2). The draft is the fold of an
+append-only, hash-chained log of events that belongs to the inspection: a pure reducer turns the
+events into the draft, and pure functions rank the finding types a correction proposes, check
+findings against the taxonomy in force at opening, and list the problems and the blockers to
+signing. Reading an inspection verifies its chain and folds it again.
+
+```mermaid
+sequenceDiagram
+    participant O as Officer
+    participant A as API
+    participant K as Kernel (pure)
+    participant D as Database
+    O->>A: POST /v1/inspections/{id}/events (expected_sequence, event)
+    A->>D: lock the inspection, read its events
+    A->>K: verify the chain, fold the events
+    A->>K: complete and check the event, apply it
+    A->>D: append the event, move the head (one transaction)
+    A-->>O: the inspection, its problems and its new sequence
+```
+
+- **Only opening and taking over are audited** (and, later, signing). Drafting appends to the
+  inspection's own chain, so autosaves never wait for the audit log's lock.
+- **Optimistic concurrency.** Each write names the sequence the client last saw; a stale write gets
+  `409 inspection_changed`.
+- **The owner writes.** Another officer takes over with a reason. An office claim in the token
+  limits an officer to the declarations of that office. Delegated tokens only read.
+- **The officer decides.** Findings come from corrections, from proposals a signal provider made
+  with its answer, and from the officer; each records where it came from and what the officer
+  decided. Reasons are checked one by one and never pre-answered.
+- **No draw.** An inspection embeds the officer view of its decision, whoever reads it, and the
+  waiting list carries no reasons; "start next" serves the oldest decision first.
+
 ## Governance of change
 
 Rules, policies, finding taxonomies and deployment settings follow the same pattern: a draft is
@@ -323,6 +359,10 @@ references unknown, so the referencing rules stop firing, without a warning from
   algorithms pinned.
 - **Authorisation.** Enforced in the API on every route, from a static role-to-permission table
   (below). Separation of duties is checked on identity, not on role. Refused requests are logged.
+- **Offices.** A token may name the office its user works at (`PORTORIUM_OIDC_OFFICE_CLAIM`). An
+  officer whose token names one opens, takes over and writes only inspections of declarations
+  lodged there; a token without it has no office restriction, and one whose claim cannot be read
+  is refused.
 - **Plugins.** The core signs short-lived tokens bound to one plugin. Tokens delegated to an
   assistant on a user's behalf are read-only. No secret is shared with a plugin. A plugin's address
   is checked against the allowlist when it is registered and again before every call.
@@ -333,9 +373,13 @@ references unknown, so the referencing rules stop firing, without a warning from
   the audit log, to decisions, to the decision index, to published rule
   content, and to policy, taxonomy and settings documents. Neither stops a role that owns the tables: it can remove the triggers and rewrite the
   unkeyed chain consistently.
+- **Inspections.** Each inspection's events form their own hash chain, which reading verifies. On
+  PostgreSQL, triggers keep the events append-only and chained, let an inspection change only by
+  appending an event, and freeze a signed inspection.
 - **Limits.** No rate limiting and no circuit breaker around plugins; a slow plugin delays each
-  decision up to its timeout; every write takes one lock on the audit head, which serialises
-  writes; the interactive documentation is open in development mode.
+  decision up to its timeout; every audited write takes one lock on the audit head, which
+  serialises them (drafting an inspection is not audited and does not take it); the interactive
+  documentation is open in development mode.
 - **Errors.** Responses carry a stable code and message, never exception text.
 
 See `SECURITY.md` for reporting and the operator hardening checklist.
@@ -360,7 +404,8 @@ precedence over `decisions:inspect`, so a token delegated by an officer gets the
 | `policies:read` | | | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `policies:write` | | | | | ✓ | | |
 | `policies:approve` | | | | | ✓ | | |
-| `outcomes:read` (reads the finding taxonomy) | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `outcomes:read` (reads the finding taxonomy and inspections) | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓, without owners and actors |
+| `outcomes:record` (opens, takes over and writes inspections) | | ✓ | | | | | |
 | `taxonomy:write` | | | | | ✓ | | |
 | `taxonomy:approve` | | | | | ✓ | | |
 | `settings:read` (reads the deployment settings) | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -438,12 +483,29 @@ erDiagram
         string signal
         float score
     }
+    INSPECTION {
+        string id PK
+        string decision_id
+        string status
+        string owner
+        int last_sequence
+        string last_hash
+    }
+    INSPECTION_EVENT {
+        string inspection_id PK
+        int sequence PK
+        string kind
+        json payload
+        string hash
+    }
     POLICY_VERSION ||--o{ DECISION : "decided under"
     RULE_VERSION }o--o{ DECISION : "evaluated in"
     DECISION ||--|| DECISION_FACT : "indexed as"
     RULE_SET ||--o{ DECISION_FACT : "evaluated"
     DECISION_FACT ||--o{ DECISION_RULE_HIT : "hit by"
     DECISION_FACT ||--o{ DECISION_SIGNAL_SCORE : "scored by"
+    DECISION ||--o{ INSPECTION : "inspected by"
+    INSPECTION ||--|{ INSPECTION_EVENT : "folded from"
 ```
 
 ## Deployment
@@ -456,7 +518,8 @@ erDiagram
 
 ## What is deliberately not here yet
 
-Inspection outcomes and the learning loop, a web console, connectors, and asynchronous signals.
+Signed inspection reports and the learning loop, a web console, connectors, and asynchronous
+signals.
 `ROADMAP.md` lists them in order. `docs/migration/feature-review.md` explains what was carried over
 from the prototype this project grew out of, and what was left behind.
 

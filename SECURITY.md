@@ -78,6 +78,10 @@ these does not hold is a valid vulnerability.
 - A subject (`sub`) longer than 256 characters is refused.
 - Every request refused with 401 or 403 is logged at warning level with its request id, method,
   path and, when the caller was authenticated, the subject. The token is never logged.
+- A token may carry an office claim (`PORTORIUM_OIDC_OFFICE_CLAIM`, `office` by default). A token
+  without it has no office restriction. A token whose claim is present but is not a plain office
+  code (a list, a number, a code with spaces) is refused, so a claim that cannot be read never lifts
+  the restriction. A token delegated by a user carries the user's office.
 - `PORTORIUM_AUTH_MODE=dev` accepts HS256 tokens signed with a shared secret. It exists for
   evaluation and tests, and the service refuses to start with it when `PORTORIUM_ENV=production`.
 
@@ -111,6 +115,14 @@ these does not hold is a valid vulnerability.
   (`rule_author`, `rule_approver`, `risk_admin`, `auditor`) can reconstruct the baseline from the
   rule versions, the policy and the audit log. The control is account separation (see the
   checklist).
+- Inspections are written only by officers: `outcomes:record` belongs to the `verifier` role
+  alone, and no delegated token carries it. Only the officer who owns an inspection writes to it;
+  another officer takes it over with a written reason, which is audited. When an officer's token
+  names an office, they open, take over and write only inspections of declarations lodged there.
+  Reads need `outcomes:read`; a delegated token reads inspections with the owner and the writer of
+  every event withheld.
+- An inspection embeds the officer view of its decision, never the full view, whoever reads it,
+  and the waiting list carries no reasons, so inspections do not label random checks either.
 - A delegated token never reaches more than its user: its permissions are the user's own,
   intersected with what delegation allows. A token from a `verifier`-only account cannot read
   rules, policies, the audit log or verification; one from an account that combines `verifier`
@@ -186,7 +198,16 @@ these does not hold is a valid vulnerability.
     to superseded;
   - rewriting the review of a taxonomy or settings version;
   - inserting a taxonomy or settings version other than as a draft without a review, so none can
-    be written directly as active.
+    be written directly as active;
+  - any `UPDATE`, `DELETE` or `TRUNCATE` on an inspection's events, and an event that does not
+    follow the last one or does not name its hash;
+  - creating an inspection other than open and empty, changing what it was opened on, changing it
+    without appending an event (its head moves only forward, to the last event stored), any change
+    to a signed inspection or event added to one, and deleting or truncating inspections.
+
+  An inspection's events form a hash chain of their own, which every read verifies; an inspection
+  whose chain breaks is refused (`409 inspection_unreadable`) and logged. Drafting an inspection is
+  not written to the audit log: only opening and taking over are.
 
   CHECK constraints on taxonomy and settings versions hold even with the triggers switched off: a
   known status, a reviewer and a review time out of draft, and a reviewer other than the author for
@@ -247,8 +268,12 @@ These are properties of version 0.1, stated so that nobody relies on more than t
   analysts, but the core does not stop either. Refuse amendments after a channel is assigned in
   the declaration system. Keeping selection across versions in the engine itself would need an
   ADR.
-- **Writes are serialised.** Every state change appends to the audit log, which takes a lock on one
-  row. Throughput of writes, including decisions, is bounded by it.
+- **Writes are serialised.** Every audited state change appends to the audit log, which takes a
+  lock on one row. Throughput of audited writes, including decisions, is bounded by it. Drafting an
+  inspection is recorded in the inspection's own chain and takes only that inspection's lock.
+- **Office scoping covers writing and the lists, not reading one inspection.** An officer whose
+  token names an office can still read an inspection of another office by its identifier, as
+  other roles can.
 - **The interactive documentation is open in development mode.** `/docs`, `/redoc` and
   `/openapi.json` need no token when `PORTORIUM_ENV=development`.
 - **A delegated token cannot be revoked on its own.** It stays valid until it expires or its plugin
@@ -267,15 +292,19 @@ Before a deployment handles real declarations:
       sign-in, a non-PostgreSQL database and a missing signing key.
 - [ ] **PostgreSQL, with two roles.** Apply migrations with `portorium db upgrade` as a role that
       owns the tables; this also installs the triggers that protect the audit log, decisions, the
-      decision index, rule versions, policy versions, taxonomy versions and settings versions. Run the service as a different role that does not own them and has only
-      the grants it needs. A role that owns the tables can remove the triggers. Restrict who else
+      decision index, rule versions, policy versions, taxonomy versions, settings versions,
+      inspections and their events. Run the service as a different role that does not own them and
+      has only the grants it needs. Opening an inspection locks its decision's row
+      (`SELECT ... FOR UPDATE`), which PostgreSQL allows only with `UPDATE` on a column of
+      `decisions`: grant `UPDATE (id) ON decisions`; the triggers still refuse every update. A role that owns the tables can remove the triggers. Restrict who else
       can connect to the database, and back it up.
 - [ ] **Anchor the audit log outside the database.** On a schedule, store the latest audit entry's
       sequence number and hash somewhere the database administrators cannot write. Compare on the
       next run.
 - [ ] **A real identity provider.** Set `PORTORIUM_AUTH_MODE=oidc` with `PORTORIUM_OIDC_ISSUER`,
       `PORTORIUM_OIDC_AUDIENCE` and `PORTORIUM_OIDC_JWKS_URL`. Point `PORTORIUM_OIDC_ROLES_CLAIM` at
-      the claim that carries roles. Do not set `PORTORIUM_DEV_AUTH_SECRET`.
+      the claim that carries roles, and `PORTORIUM_OIDC_OFFICE_CLAIM` at the one that carries an
+      officer's office, if your provider has one. Do not set `PORTORIUM_DEV_AUTH_SECRET`.
 - [ ] **Roles.** Give each person the fewest roles they need. Make sure rule authors and rule
       approvers are different people in practice, and that at least two people can approve a policy.
       Give officer accounts only the `verifier` role, and never combine it with `rule_author`,

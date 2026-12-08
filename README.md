@@ -152,6 +152,7 @@ A complete signal provider fits in one file:
 | Policies | `POST /v1/policies`, `POST /v1/policies/{version}/approve`, `GET /v1/policies/active` |
 | Finding taxonomies | `POST /v1/taxonomies`, `POST /v1/taxonomies/{version}/approve`, `reject`, `GET /v1/taxonomies`, `GET /v1/taxonomies/active`, `GET /v1/taxonomies/{version}` |
 | Deployment settings | `POST /v1/settings`, `POST /v1/settings/{version}/approve`, `reject`, `GET /v1/settings`, `GET /v1/settings/active` (with warnings against the active policy), `GET /v1/settings/{version}` |
+| Inspections | `POST /v1/decisions/{id}/inspection`, `POST /v1/inspections/next`, `GET /v1/inspections` (waiting list and lists by status), `GET /v1/inspections/{id}`, `GET` and `POST /v1/inspections/{id}/events`, `.../take-over`, `.../pause`, `.../resume`, `.../pending` |
 | Plugins | `POST /v1/plugins`, `.../enable`, `.../disable`, `.../health`, `.../token` |
 | Audit | `GET /v1/audit`, `GET /v1/audit/verify` |
 
