@@ -4,6 +4,7 @@ and how declarations decided before documents existed are treated."""
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -15,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from portorium.decisions.orm import Decision
+from portorium.declarations.models import MAX_REFERENCE_LENGTH
 from tests.conftest import FakePluginHosts, build_app
 from tests.factories import declaration_payload, document
 from tests.golden.snapshot import GOLDEN_DIR, load_tables, read_snapshot
@@ -26,6 +28,7 @@ from tests.support import (
     enabled_plugin,
     error,
     make_settings,
+    tampering,
 )
 
 INVOICE = document()
@@ -107,6 +110,58 @@ def test_changed_documents_under_the_same_version_are_a_conflict(client: TestCli
 
     assert response.status_code == 409
     assert error(response)["code"] == "declaration_conflict"
+
+
+def test_reference_at_the_length_limit_is_resubmitted_and_verified(client: TestClient) -> None:
+    active_policy(client)
+    room = MAX_REFERENCE_LENGTH - len("https://files.example/")
+    spaced = "https://files.example/" + "a b" * (room // 5) + "x" * (room % 5)
+    first = _decide(client, documents=[INVOICE | {"reference": spaced}])
+
+    again = _decide(client, documents=[INVOICE | {"reference": spaced}])
+    verified = client.post(f"/v1/decisions/{data(first)['id']}/verify", headers=AUDITOR)
+
+    stored = data(first)["declaration"]["documents"][0]["reference"]
+    assert len(stored) == MAX_REFERENCE_LENGTH
+    assert (first.status_code, again.status_code) == (201, 200)
+    assert data(verified) == {"status": "reproduced", "differences": []}
+
+
+def test_reference_that_grows_past_the_limit_once_encoded_is_refused(
+    client: TestClient, db: Session
+) -> None:
+    active_policy(client)
+    grows = "https://files.example/" + "a b" * 450
+
+    response = _decide(client, documents=[INVOICE | {"reference": grows}])
+
+    assert response.status_code == 422
+    assert [item["path"] for item in error(response)["details"]] == ["body.documents.0.reference"]
+    assert _decisions_stored(db) == 0
+
+
+def test_stored_snapshot_that_no_longer_reads_back_is_reported_not_a_server_error(
+    client: TestClient, db: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    active_policy(client)
+    decision = data(_decide(client))
+    row = db.get(Decision, decision["id"])
+    assert row is not None
+    unreadable = document(reference="https://files.example/" + "a%20" * 700)
+    with tampering(db):
+        row.declaration = row.declaration | {"documents": [unreadable]}
+    caplog.set_level(logging.ERROR, logger="portorium.decisions.service")
+
+    response = _decide(client)
+
+    assert response.status_code == 409
+    body = error(response)
+    assert (body["code"], body["details"]) == (
+        "stored_decision_unreadable",
+        {"decision_id": decision["id"]},
+    )
+    (record,) = [r for r in caplog.records if r.getMessage() == "stored_decision_unreadable"]
+    assert (record.levelno, getattr(record, "decision_id", None)) == (logging.ERROR, decision["id"])
 
 
 # --- reference schemes ---------------------------------------------------------------

@@ -6,14 +6,23 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from portorium.declarations.models import Declaration, DocumentKind
+from portorium.declarations.models import MAX_REFERENCE_LENGTH, Declaration, DocumentKind
 from tests.factories import declaration, declaration_payload, document
 
 SHA256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+PREFIX = "https://files.example/"
 
 
 def _with_document(**overrides: Any) -> Declaration:
     return declaration(documents=[document(**overrides)])
+
+
+def _reference(unit: str, encoded: int, length: int) -> str:
+    """A reference whose stored, percent-encoded form is exactly ``length`` characters long:
+    as many ``unit`` (``encoded`` characters once encoded) as fit, then ASCII padding."""
+    room = length - len(PREFIX)
+    count = room // encoded
+    return PREFIX + unit * count + "x" * (room - count * encoded)
 
 
 def test_declaration_stored_before_documents_existed_validates_with_an_empty_list() -> None:
@@ -162,6 +171,36 @@ def test_references_written_differently_but_equal_are_the_same_declaration() -> 
     respelled = _with_document(reference="HTTPS://Files.Example/D-1/invoice.pdf")
 
     assert respelled == plain
+
+
+@pytest.mark.parametrize(
+    ("unit", "encoded"),
+    [
+        ("x", 1),
+        (" ", 3),
+        ("\N{LATIN SMALL LETTER E WITH ACUTE}", 6),
+        ("\N{CJK UNIFIED IDEOGRAPH-6F22}", 9),
+        ("\N{PAGE FACING UP}", 12),
+    ],
+    ids=["ascii", "space", "accent", "cjk", "emoji"],
+)
+def test_reference_length_is_measured_on_the_stored_form(unit: str, encoded: int) -> None:
+    at_limit = _reference(unit, encoded, MAX_REFERENCE_LENGTH)
+    over_limit = at_limit + "x"
+
+    stored = str(_with_document(reference=at_limit).documents[0].reference)
+
+    assert len(stored) == MAX_REFERENCE_LENGTH
+    with pytest.raises(ValidationError):
+        _with_document(reference=over_limit)
+
+
+def test_short_reference_that_grows_past_the_limit_once_encoded_is_refused() -> None:
+    reference = PREFIX + "a b" * 450
+
+    assert len(reference) < MAX_REFERENCE_LENGTH
+    with pytest.raises(ValidationError):
+        _with_document(reference=reference)
 
 
 def test_a_declaration_lists_at_most_200_documents() -> None:

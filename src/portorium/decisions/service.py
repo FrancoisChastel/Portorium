@@ -7,6 +7,7 @@ recompute it later.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -15,7 +16,7 @@ from importlib.metadata import version as package_version
 from typing import Any
 
 import httpx
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -27,7 +28,13 @@ from portorium.decisions.engine import DecisionResult, decide
 from portorium.decisions.orm import Decision
 from portorium.decisions.policy_service import active_policy, document_of
 from portorium.declarations.models import Declaration
-from portorium.errors import DeclarationConflict, NoActivePolicy, NotFound
+from portorium.errors import (
+    DeclarationConflict,
+    InvalidRequest,
+    NoActivePolicy,
+    NotFound,
+    StoredDecisionUnreadable,
+)
 from portorium.plugins.client import PluginCall, fetch_signals
 from portorium.plugins.service import signal_providers
 from portorium.rules.models import EffectiveRule
@@ -35,6 +42,8 @@ from portorium.rules.service import effective_rules
 from portorium.settings import Settings
 
 ENGINE_VERSION = package_version("portorium")
+
+logger = logging.getLogger(__name__)
 
 
 class DecisionSummary(BaseModel):
@@ -110,13 +119,38 @@ def list_for_declaration(session: Session, declaration_id: str, limit: int) -> l
     return list(session.execute(statement).scalars())
 
 
+def _stored_declaration(existing: Decision) -> Declaration:
+    """The snapshot of a stored decision, read back through the model.
+
+    Every snapshot the core stores reads back (``stored_snapshot``), so a
+    failure here means the row or the model changed since: it is logged for
+    an operator and reported, never left to become a bare server error.
+    """
+    try:
+        return Declaration.model_validate(existing.declaration)
+    except ValidationError:
+        logger.error(
+            "stored_decision_unreadable",
+            extra={
+                "decision_id": existing.id,
+                "declaration_id": existing.declaration_id,
+                "declaration_version": existing.declaration_version,
+            },
+        )
+        raise StoredDecisionUnreadable(
+            "The decision stored for this declaration version cannot be read back. "
+            "An operator has to examine it.",
+            details={"decision_id": existing.id},
+        ) from None
+
+
 def _replayed(existing: Decision, declaration: Declaration) -> Decision:
     """The stored decision, provided it was taken on the same content.
 
     Both sides go through the model, so ``"10000"`` and ``10000.0`` are the
     same declaration and a changed value is not.
     """
-    if Declaration.model_validate(existing.declaration) != declaration:
+    if _stored_declaration(existing) != declaration:
         raise DeclarationConflict(
             "A decision already exists for this declaration version with different content. "
             "An amendment must carry a higher version."
@@ -124,8 +158,36 @@ def _replayed(existing: Decision, declaration: Declaration) -> Decision:
     return existing
 
 
+def stored_snapshot(declaration: Declaration) -> dict[str, Any]:
+    """The declaration as a decision stores it, provided it reads back unchanged.
+
+    A snapshot is never changed after it is stored, and resubmission and
+    verification read it back through the model. One that would not read back
+    as the same declaration would leave its decision unverifiable for ever, so
+    it is refused before anything is stored.
+    """
+    snapshot = declaration.model_dump(mode="json")
+    try:
+        reads_back = Declaration.model_validate(snapshot) == declaration
+    except ValidationError:
+        reads_back = False
+    if not reads_back:
+        logger.warning(
+            "unstable_declaration_snapshot",
+            extra={
+                "declaration_id": declaration.declaration_id,
+                "declaration_version": declaration.version,
+            },
+        )
+        raise InvalidRequest(
+            "The declaration does not read back unchanged once normalised, so it cannot be stored."
+        )
+    return snapshot
+
+
 def _new_decision(
     declaration: Declaration,
+    snapshot: dict[str, Any],
     policy_version: int,
     rules: list[EffectiveRule],
     calls: list[PluginCall],
@@ -137,7 +199,7 @@ def _new_decision(
         id=str(uuid.uuid4()),
         declaration_id=declaration.declaration_id,
         declaration_version=declaration.version,
-        declaration=declaration.model_dump(mode="json"),
+        declaration=snapshot,
         policy_version=policy_version,
         channel=result.outcome.channel,
         control_type=result.outcome.control_type,
@@ -190,6 +252,7 @@ def create_decision(
     existing = find_decision(session, declaration.declaration_id, declaration.version)
     if existing is not None:
         return _replayed(existing, declaration), False
+    snapshot = stored_snapshot(declaration)
     decided_at = utcnow()
     policy_version, document = policy.version, document_of(policy)
     rules = effective_rules(session, declaration, decided_at)
@@ -210,5 +273,7 @@ def create_decision(
         settings.sampling_seed_bytes,
         settings.sampling_seed_id,
     )
-    decision = _new_decision(declaration, policy_version, rules, calls, result, actor, decided_at)
+    decision = _new_decision(
+        declaration, snapshot, policy_version, rules, calls, result, actor, decided_at
+    )
     return _store(session, decision, declaration)

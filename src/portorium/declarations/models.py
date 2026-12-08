@@ -23,7 +23,6 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
-    UrlConstraints,
     model_validator,
 )
 
@@ -51,21 +50,27 @@ DocumentNumber = Annotated[
 Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 
 
-def _without_credentials(reference: AnyUrl) -> AnyUrl:
-    """A reference is copied into every snapshot and every plugin request; a secret must not be."""
+def _stable_reference(reference: AnyUrl) -> AnyUrl:
+    """A reference is stored for ever and sent to every signal provider, so it must identify the
+    file and nothing more: no credentials, and a stored form short enough to be read back.
+
+    The length is that of the normalised form, which is what is stored: percent-encoding can make
+    it several times longer than the input.
+    """
     if reference.username or reference.password:
         raise ValueError("a reference must not contain a user name or password")
+    if len(str(reference)) > MAX_REFERENCE_LENGTH:
+        raise ValueError(
+            f"a reference must be at most {MAX_REFERENCE_LENGTH} characters once normalised"
+        )
     return reference
 
 
-DocumentReference = Annotated[
-    AnyUrl,
-    UrlConstraints(max_length=MAX_REFERENCE_LENGTH),
-    AfterValidator(_without_credentials),
-]
-"""Any absolute URI without credentials. Which schemes a deployment accepts is checked where a
-declaration enters the core (``PORTORIUM_DOCUMENT_REFERENCE_SCHEMES``), not here: the model has
-no settings, and a stored snapshot must stay valid whatever the deployment accepts later."""
+DocumentReference = Annotated[AnyUrl, AfterValidator(_stable_reference)]
+"""Any absolute URI that passes ``_stable_reference``. Which schemes a deployment accepts is
+checked where a declaration enters the core (``PORTORIUM_DOCUMENT_REFERENCE_SCHEMES``), not here:
+the model has no settings, and a stored snapshot must stay valid whatever the deployment accepts
+later."""
 
 
 class Flow(StrEnum):
