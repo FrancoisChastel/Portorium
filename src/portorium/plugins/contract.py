@@ -28,6 +28,8 @@ SIGNALS_PATH = "/v1/signals"
 PluginId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{1,62}$")]
 SignalLocalName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,62}$")]
 Score = Annotated[float, Field(ge=0.0, le=1.0)]
+SEMANTIC_VERSION = r"^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$"
+"""ASCII digits only: ``\\d`` would also match other scripts' digits."""
 
 
 class PluginKind(StrEnum):
@@ -43,7 +45,7 @@ class _Strict(BaseModel):
 class PluginManifest(_Strict):
     id: PluginId
     name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
-    version: Annotated[str, StringConstraints(pattern=r"^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$")]
+    version: Annotated[str, StringConstraints(pattern=SEMANTIC_VERSION)]
     kind: PluginKind
     base_url: AnyHttpUrl
     contract_version: Literal["1"] = CONTRACT_VERSION
