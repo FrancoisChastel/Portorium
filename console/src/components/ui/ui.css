@@ -1,0 +1,242 @@
+/* Page structure and the states every screen shares: loading, empty, problem, notices. */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  margin-bottom: var(--space-5);
+}
+
+.page-heading {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.page-heading:focus {
+  outline: none;
+}
+
+.page-sub {
+  margin-top: var(--space-2);
+  max-width: 72ch;
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+}
+
+.page--narrow {
+  max-width: 720px;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.crumbs {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-mute);
+}
+
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crumbs li + li::before {
+  content: '›';
+  margin-right: var(--space-2);
+  color: var(--color-mute);
+}
+
+.crumbs [aria-current='page'] {
+  color: var(--color-ink-2);
+  font-weight: 500;
+}
+
+.section-title {
+  font-size: var(--text-lg);
+  letter-spacing: -0.01em;
+}
+
+/* Facts in a ruled strip, as on a form */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin: 0 0 var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  border-top: 2px solid var(--color-ink);
+}
+
+.facts > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border-left: 1px solid var(--color-rule);
+  min-width: 0;
+}
+
+.facts > div:first-child {
+  border-left: 0;
+}
+
+.facts dt {
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-mute);
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.facts dd.facts__number {
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.facts dd code {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* Notices */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--color-ink);
+  background: var(--color-surface);
+  font-size: var(--text-md);
+}
+
+.notice .icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.notice--info {
+  border-left-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.notice--ok {
+  border-left-color: var(--color-ok);
+  background: var(--color-ok-soft);
+}
+
+.notice--todo {
+  border-left-color: var(--color-todo-edge);
+  background: var(--color-todo-soft);
+}
+
+.notice--bad {
+  border-left-color: var(--color-bad-edge);
+  background: var(--color-bad-soft);
+}
+
+.notice a {
+  font-weight: 600;
+}
+
+/* States */
+.state {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-8) var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+}
+
+.state--loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-ink-2);
+  border-style: dashed;
+}
+
+.state__spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-rule);
+  border-top-color: var(--color-ink);
+  border-radius: 50%;
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.state__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.state__body {
+  max-width: 64ch;
+  color: var(--color-ink-2);
+}
+
+.state__reference {
+  font-size: var(--text-sm);
+  color: var(--color-mute);
+}
+
+.state--problem {
+  border-left: 4px solid var(--color-bad-edge);
+}
+
+.state--problem .state__title .icon {
+  color: var(--color-bad-ink);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.tag--added {
+  color: var(--color-ok-ink);
+  background: var(--color-ok-soft);
+}
+
+.tag--changed {
+  color: var(--color-accent-ink);
+  background: var(--color-accent-soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}

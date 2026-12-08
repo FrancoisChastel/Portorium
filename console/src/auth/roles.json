@@ -1,0 +1,61 @@
+{
+  "auditor": [
+    "audit:read",
+    "decisions:inspect",
+    "decisions:read",
+    "decisions:verify",
+    "outcomes:read",
+    "plugins:read",
+    "policies:read",
+    "rules:read"
+  ],
+  "integrator": [
+    "decisions:create",
+    "decisions:read"
+  ],
+  "risk_admin": [
+    "audit:read",
+    "decisions:inspect",
+    "decisions:read",
+    "decisions:verify",
+    "outcomes:read",
+    "plugins:manage",
+    "plugins:read",
+    "plugins:use",
+    "policies:approve",
+    "policies:read",
+    "policies:write",
+    "rules:pause",
+    "rules:read",
+    "taxonomy:approve",
+    "taxonomy:write"
+  ],
+  "rule_approver": [
+    "decisions:inspect",
+    "decisions:read",
+    "outcomes:read",
+    "plugins:read",
+    "plugins:use",
+    "policies:read",
+    "rules:approve",
+    "rules:pause",
+    "rules:read"
+  ],
+  "rule_author": [
+    "decisions:inspect",
+    "decisions:read",
+    "outcomes:read",
+    "plugins:read",
+    "plugins:use",
+    "policies:read",
+    "rules:read",
+    "rules:write"
+  ],
+  "verifier": [
+    "decisions:inspect",
+    "decisions:read",
+    "outcomes:read",
+    "plugins:read",
+    "plugins:use"
+  ]
+}
