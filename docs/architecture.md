@@ -43,6 +43,7 @@ decision policy, decisions and the audit log. Everything else is a plugin reache
 | `declarations` | The canonical declaration model. Connectors translate into it |
 | `rules` | Expression language, feature catalogue, evaluator; rule versions and their lifecycle |
 | `decisions` | Policy document, sampler and the pure engine; policy versions; stored decisions and replay |
+| `outcomes` | The finding taxonomy and its versions; see [outcomes.md](outcomes.md) |
 | `plugins` | Contract, registry, signal client, delegated tokens |
 | `audit` | Hash-chained append-only log |
 | `auth` | Token verification, roles and permissions, platform signing keys |
@@ -129,8 +130,8 @@ control group selected it.
 
 ## Governance of change
 
-Rules and policies follow the same pattern: a draft is written by one person and takes effect only
-when a different person approves it.
+Rules, policies and finding taxonomies follow the same pattern: a draft is written by one person and
+takes effect only when a different person approves it.
 
 ```mermaid
 stateDiagram-v2
@@ -160,8 +161,8 @@ references unknown, so the referencing rules stop firing, without a warning from
 - **Authentication.** Users and service accounts sign in with the administration's identity provider
   (OIDC). The core verifies each token's signature, issuer, audience and expiry, with the accepted
   algorithms pinned.
-- **Authorisation.** Enforced in the API on every route, from a static role-to-permission table.
-  Separation of duties is checked on identity, not on role. Refused requests are logged.
+- **Authorisation.** Enforced in the API on every route, from a static role-to-permission table
+  (below). Separation of duties is checked on identity, not on role. Refused requests are logged.
 - **Plugins.** The core signs short-lived tokens bound to one plugin. Tokens delegated to an
   assistant on a user's behalf are read-only. No secret is shared with a plugin. A plugin's address
   is checked against the allowlist when it is registered and again before every call.
@@ -169,14 +170,41 @@ references unknown, so the referencing rules stop firing, without a warning from
   cannot be predicted or avoided by resubmitting.
 - **Audit.** Each entry includes the hash of the previous one. Altering or removing an entry breaks
   the chain, which `GET /v1/audit/verify` detects. On PostgreSQL, triggers also refuse changes to
-  the audit log, to decisions, to published rule content and to policy documents. Neither stops a
-  role that owns the tables: it can remove the triggers and rewrite the unkeyed chain consistently.
+  the audit log, to decisions, to published rule content, to policy documents and to taxonomy
+  documents that have left draft. Neither stops a role that owns the tables: it can remove the
+  triggers and rewrite the unkeyed chain consistently.
 - **Limits.** No rate limiting and no circuit breaker around plugins; a slow plugin delays each
   decision up to its timeout; every write takes one lock on the audit head, which serialises
   writes; the interactive documentation is open in development mode.
 - **Errors.** Responses carry a stable code and message, never exception text.
 
 See `SECURITY.md` for reporting and the operator hardening checklist.
+
+### Roles and permissions
+
+The table is `src/portorium/auth/permissions.py`. A delegated token carries at most the permissions
+in the last column, and never more than its user's roles grant.
+
+| Permission | integrator | verifier | rule_author | rule_approver | risk_admin | auditor | delegated |
+|---|---|---|---|---|---|---|---|
+| `decisions:create` | ✓ | | | | | | |
+| `decisions:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `decisions:inspect` | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `decisions:verify` | | | | | ✓ | ✓ | |
+| `rules:read` | | | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `rules:write` | | | ✓ | | | | |
+| `rules:approve` | | | | ✓ | | | |
+| `rules:pause` | | | | ✓ | ✓ | | |
+| `policies:read` | | | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `policies:write` | | | | | ✓ | | |
+| `policies:approve` | | | | | ✓ | | |
+| `outcomes:read` (reads the finding taxonomy) | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `taxonomy:write` | | | | | ✓ | | |
+| `taxonomy:approve` | | | | | ✓ | | |
+| `plugins:read` | | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `plugins:manage` | | | | | ✓ | | |
+| `plugins:use` | | ✓ | ✓ | ✓ | ✓ | | |
+| `audit:read` | | | | | ✓ | ✓ | |
 
 ## Data model
 
@@ -213,6 +241,11 @@ erDiagram
         string id PK
         json manifest
         bool enabled
+    }
+    TAXONOMY_VERSION {
+        int version PK
+        json document
+        string status
     }
     POLICY_VERSION ||--o{ DECISION : "decided under"
     RULE_VERSION }o--o{ DECISION : "evaluated in"

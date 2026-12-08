@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 1.0, a minor version
 may contain breaking changes; they are listed under **Changed** or **Removed**.
 
+## [Unreleased]
+
+### Added
+
+- **Finding taxonomy.** A versioned document that defines the findings an inspection can record:
+  categories, and finding types with their fields, infraction flag, default severity, conflicts,
+  report summary template, search keywords, correction mappings and an optional reference marked as
+  verified or not. Every label and template exists in each language the document declares, and the
+  document is validated as a whole. See `docs/outcomes.md`.
+- **Taxonomy lifecycle and API.** `POST /v1/taxonomies`, `GET /v1/taxonomies`,
+  `GET /v1/taxonomies/active`, `GET /v1/taxonomies/{version}`, `POST .../approve` and
+  `POST .../reject`. A draft is approved by someone other than its author, and approval supersedes
+  the active version. Each write is audited with the SHA-256 of the document.
+- **Database migration 0002.** The `taxonomy_versions` table. On PostgreSQL, triggers refuse to
+  delete taxonomy versions and to change a document once it has left draft.
+- **Permissions.** `outcomes:read` (reads the taxonomy) for `verifier`, `rule_author`,
+  `rule_approver`, `risk_admin` and `auditor`; `taxonomy:write` and `taxonomy:approve` for
+  `risk_admin`. The `integrator` role gets neither.
+- **Example taxonomy.** `examples/taxonomy/findings-v1.json`: 10 categories and 69 finding types in
+  English and French, with correction mappings and references that are marked to verify.
+
+### Changed
+
+- Tokens delegated to an assistant can also read the finding taxonomy (`outcomes:read`), within
+  what the user's own roles allow.
+
 ## [0.1.0] - Unreleased
 
 The first version: the decision core as an API service. There is no user interface yet.
