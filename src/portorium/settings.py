@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
@@ -43,6 +44,8 @@ class Settings(BaseSettings):
     plugin_allowed_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
     plugin_token_ttl_seconds: int = Field(default=900, ge=1, le=86_400)
     max_request_bytes: int = Field(default=1_000_000, ge=1)
+    console_dir: Path | None = None
+    """The built web console, served under ``/console/``. Unset: no console is served."""
 
     @field_validator("plugin_allowed_hosts", mode="before")
     @classmethod
@@ -59,6 +62,13 @@ class Settings(BaseSettings):
     @classmethod
     def _lowercase_hosts(cls, value: list[str]) -> list[str]:
         return [host.lower() for host in value]
+
+    @field_validator("console_dir")
+    @classmethod
+    def _console_is_built(cls, value: Path | None) -> Path | None:
+        if value is not None and not (value / "index.html").is_file():
+            raise ValueError("must be a directory holding the built console, with its index.html")
+        return value
 
     @field_validator("public_url")
     @classmethod
