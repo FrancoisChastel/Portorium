@@ -545,6 +545,60 @@ table.words td:last-child { color: var(--ink); }
 .ui .dline .mono { font-size: 12.5px; color: var(--m); }
 .ui .scan { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin-top: 10px; padding: 10px 12px; background: var(--s2); font-size: 13.5px; }
 
+
+/* revision 4: declaration within reach, case strip, performance self-view */
+.ui .casestrip { display: flex; align-items: center; gap: 14px; padding: 8px 32px; background: #FFF6E5; border-bottom: 1px solid #E8C25A; font-size: 13.5px; }
+.ui .casestrip b { font-weight: 600; }
+.ui .casestrip .sp { flex: 1; }
+.ui .declmini { background: var(--s); border: 1px solid var(--r); align-self: start; position: sticky; top: 0; }
+.ui .declmini .dh { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--i); }
+.ui .declmini .dh b { font-size: 14.5px; }
+.ui .declmini .dh span { font-size: 12px; color: var(--a); white-space: nowrap; }
+.ui .declmini .ds { padding: 10px 14px; border-bottom: 1px solid var(--r); font-size: 13px; }
+.ui .declmini .ds .label { display: block; margin-bottom: 3px; font-size: 10px; }
+.ui .declmini .row4 { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; padding: 4px 0; align-items: baseline; }
+.ui .declmini .row4 .n { font-family: var(--mono); color: var(--m); font-size: 12px; }
+.ui .declmini .row4 .v { font-family: var(--mono); font-size: 12px; text-align: right; white-space: nowrap; }
+.ui .declmini .row4 .v s { color: var(--m); margin-right: 4px; }
+.ui .declmini .fix { background: #EEF3FF; padding: 0 3px; }
+.ui .declmini .hlx { background: var(--hl); padding: 0 3px; }
+.ui .revw3 { display: grid; grid-template-columns: 290px 1fr 360px; gap: 18px; margin-top: 18px; align-items: start; }
+.ui .revw3 .pt { grid-template-columns: 22px 1fr; }
+.ui .revw3 .pt .seg { grid-column: 2; justify-self: start; }
+.ui .revw3 .frow { grid-template-columns: 1fr 180px; }
+.ui .revw3 .pv .btn.pri { font-size: 15px; }
+.ui .bld3 { display: grid; grid-template-columns: 330px 1fr 270px; min-height: 560px; }
+.ui .bld3 .declmini { border-width: 0 1px 0 0; position: static; }
+.ui .monthcard .mrow { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid var(--r); font-size: 13.5px; }
+.ui .monthcard .mrow:first-of-type { border-top: 0; }
+.ui .st-ok { color: var(--ok); font-weight: 600; } .ui .st-att { color: #B45309; font-weight: 600; } .ui .st-ctx { color: var(--m); font-weight: 600; }
+
+/* screen 7 */
+.ui .pf-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
+.ui .frame-note { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; margin-top: 18px; padding: 14px 18px; background: var(--s); border: 1px solid var(--r); border-left: 4px solid var(--i); font-size: 14px; }
+.ui .frame-note b { font-size: 15px; }
+.ui .frame-note .muted { font-size: 13px; }
+.ui .pfgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 18px; }
+.ui .pfpair { background: var(--s); border: 1px solid var(--r); }
+.ui .pfpair h5 { margin: 0; padding: 14px 16px 4px; font-size: 16px; }
+.ui .pfpair .why { padding: 0 16px 10px; font-size: 12.5px; color: var(--m); border-bottom: 1px solid var(--i); }
+.ui .ind { padding: 12px 16px; border-bottom: 1px solid var(--r); display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+.ui .ind:last-child { border-bottom: 0; }
+.ui .ind .nm { font-size: 14px; font-weight: 600; }
+.ui .ind .val { font-family: var(--mono); font-size: 22px; font-weight: 500; line-height: 1.1; text-align: right; }
+.ui .ind .ref { font-size: 12.5px; color: var(--i2); }
+.ui .ind .chipx { justify-self: end; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.ui .chipx.ok { background: #E6F2EA; color: #15653A; } .ui .chipx.att { background: #FDF3E3; color: #8A4B08; } .ui .chipx.ctx { background: var(--s2); color: var(--i2); }
+.ui .ind .ex { grid-column: 1 / -1; font-size: 12.5px; color: var(--m); }
+.ui .ind .act { grid-column: 1 / -1; font-size: 12.5px; color: #8A4B08; background: #FFF6E5; padding: 6px 8px; }
+.ui .spark { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: 3px; height: 22px; }
+.ui .spark i { flex: 1; background: #D9D7D0; display: block; }
+.ui .spark i:last-child { background: var(--i); }
+.ui .ind.na .val { font-size: 14px; color: var(--m); font-family: var(--sans); }
+.ui .about { margin-top: 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.ui .about div { font-size: 13px; color: var(--i2); border-top: 2px solid var(--i); padding-top: 8px; }
+.ui .about b { display: block; color: var(--i); font-size: 13.5px; }
+
 /* S6 rule */
 .ui .rule-grid { display: grid; grid-template-columns: 1fr 440px; gap: 24px; margin-top: 20px; align-items: start; }
 .ui .sentence { padding: 20px 22px; }
@@ -611,9 +665,9 @@ table.words td:last-child { color: var(--ink); }
   <div>
     <div class="kicker">Portorium 0.2 · console · UX concept</div>
     <h1>The declaration at the centre,<br>in words everyone understands</h1>
-    <p class="lede">How the console should work before any of it is built: who uses it, the principles every screen follows, how it is organised, and six key screens redrawn in the direction you chose. Revision 3 rebuilds the inspection on the prototype's findings approach, with no chat. Nothing here is final until you have reviewed it.</p>
+    <p class="lede">How the console should work before any of it is built: who uses it, the principles every screen follows, how it is organised, and six key screens redrawn in the direction you chose. Revision 3 rebuilt the inspection on the prototype's findings approach, with no chat; revision 4 keeps the declaration on screen throughout and adds the officer's own view of their performance. Nothing here is final until you have reviewed it.</p>
   </div>
-  <div class="stamp"><b>For review · revision 3</b><br>8 December 2026<br>Direction A · verdicts C · colours A</div>
+  <div class="stamp"><b>For review · revision 4</b><br>8 December 2026<br>Direction A · verdicts C · colours A</div>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -668,7 +722,7 @@ table.words td:last-child { color: var(--ink); }
 
 <!-- 03 -->
 <section class="part" id="principles">
-  <div class="part-head"><div class="part-no">03</div><div><h2>Eleven principles every screen follows</h2>
+  <div class="part-head"><div class="part-no">03</div><div><h2>Twelve principles every screen follows</h2>
     <p>Drawn from established practice (Nielsen's usability heuristics, the ISO 24495 plain-language standard, WCAG 2.2) and applied to what Portorium is for.</p></div></div>
   <ol class="principles">
     <li><div><b>The declaration is the home of everything</b><p>Every decision, reason, inspection result and correction is shown on the declaration it belongs to. Every list leads to declarations: a rule shows the declarations it flagged, a statistic links to its examples.</p></div></li>
@@ -681,7 +735,9 @@ table.words td:last-child { color: var(--ink); }
     <li><div><b>Numbers as honest sentences</b><p>The verdict first, then the range in words, then the count it rests on. Below the minimum, say so instead of showing a number.</p></div><span class="eg"><i>Finds problems 2.6 times more often than random checks — probably between 1.9 and 3.4 times.</i></span></li>
     <li><div><b>Technical detail on request</b><p>Before random selection, draw values, services called, replay: all one click away under "How this decision was made", open by default only for auditors.</p></div></li>
     <li><div><b>Protect what we measure</b><p>Random checks are how every statistic is measured. An officer should inspect a randomly selected declaration exactly like any other, so the officer's screen does not say a declaration was picked at random. <a href="#q1">Your decision, Q1.</a></p></div></li>
+    <li><div><b>The declaration never leaves the screen</b><p>Through the whole inspection, the declaration stays visible: the finding form opens beside it, validate and close docks it, and a case strip leads back to it from anywhere.</p></div></li>
     <li><div><b>AI proposes, the officer decides</b><p>Suggestions from services and from the assistant are marked as such and need the officer's tap to count. The report records who proposed each finding and who accepted it.</p></div></li>
+    <li><div><b>Figures about people belong to them first</b><p>An officer sees their own figures, in balanced pairs, against targets or their office's usual level; no ranking, no colleague's name, nothing that depends on why a declaration was selected.</p></div></li>
   </ol>
   <p class="indent" style="margin-top:20px;color:var(--ink-2);font-size:15px">Also applied everywhere: find anything by its number (recognition rather than recall); nothing is lost (results can be corrected and every correction is kept); 16 px text, 44 px touch targets and visible focus (WCAG 2.2 AA); every word comes from a message catalogue so the console can be translated.</p>
 </section>
@@ -735,7 +791,7 @@ table.words td:last-child { color: var(--ink); }
 
 <!-- 06 -->
 <section class="part" id="screens">
-  <div class="part-head"><div class="part-no">06</div><div><h2>Six key screens</h2>
+  <div class="part-head"><div class="part-no">06</div><div><h2>Seven key screens</h2>
     <p>The same declaration runs through all of them. Real layouts at real size; scroll sideways on a small screen.</p></div></div>
 
   <!-- S1 -->
@@ -768,6 +824,11 @@ table.words td:last-child { color: var(--ink); }
             <div class="card"><h5>Find a declaration</h5><div class="find"><input value="" placeholder="Declaration number" aria-label="Declaration number"><button class="btn pri" style="width:44px;padding:0;justify-content:center" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button></div></div>
             <div class="card"><h5>You recorded recently</h5>
               <ul class="recent"><li><span class="mono">D-2026-000168</span><span class="pill bad">Problem found</span></li><li><span class="mono">D-2026-000166</span><span class="pill ok">All matched</span></li><li><span class="mono">D-2026-000160</span><span class="pill ok">All matched</span></li></ul></div>
+            <div class="card monthcard"><h5>Your month</h5>
+              <div class="mrow"><span>Results the same day</span><span class="st-ok">78% ✓</span></div>
+              <div class="mrow"><span>Reports complete</span><span class="st-ok">94% ✓</span></div>
+              <div class="mrow"><span>Waiting more than 3 days</span><span class="st-att">3 · see</span></div>
+              <a class="btn ghost sm" style="padding:0;margin-top:6px">How your work is going ›</a></div>
           </div>
         </div>
       </div>
@@ -941,10 +1002,21 @@ table.words td:last-child { color: var(--ink); }
       <div><b>One sentence, not a chat</b>AI assist proposes the closest finding with its confidence, the words it matched and alternatives. Nothing is saved until the officer saves the form.</div></div>
 
     <div style="height:28px"></div>
-    <div class="pair">
-      <div class="frame" style="width:max-content;max-width:100%"><div class="ui tab-land">
-        <div class="ibar"><span class="back"><svg class="i"><use href="#i-chev"/></svg>Findings</span><div class="t"><b>Add finding</b><span>D-2026-000184 · Harbourline Trading Ltd</span></div><span class="timer"><span class="lang"><span class="on">EN</span><span>FR</span></span></span></div>
-        <div class="bld">
+    <div>
+      <div class="frame"><div class="ui">
+        <div class="ibar"><span class="back"><svg class="i"><use href="#i-chev"/></svg>Findings</span><div class="t"><b>Add finding · side panel</b><span>D-2026-000184 · the declaration stays on the left</span></div><span class="timer"><span class="lang"><span class="on">EN</span><span>FR</span></span></span></div>
+        <div class="bld3">
+          <aside class="declmini" aria-label="Declaration">
+            <div class="dh"><b>Declaration D-2026-000184 · v2</b><span>Hide · D</span></div>
+            <div class="ds"><span class="label">Importer</span>Harbourline Trading Ltd <span class="mk sm">1</span><br><span class="muted">Registered 14 Aug 2026</span></div>
+            <div class="ds"><span class="label">Values</span><div class="row4"><span></span><span>Customs value</span><span class="v">18,420.00 USD</span></div><div class="row4"><span></span><span>Value per kg</span><span class="v hlx">1.45</span></div></div>
+            <div class="ds"><span class="label">Goods · as found</span>
+              <div class="row4"><span class="n">1</span><span>Men's leather shoes · 6403.99</span><span class="v"><s>12,600</s><span class="fix">31,500</span></span></div>
+              <div class="row4"><span class="n">2</span><span>Sports shoes · 6402.19</span><span class="v hlx">4,100</span></div>
+              <div class="row4"><span class="n">3</span><span>Leather handbags · 4202.21</span><span class="v">1,720</span></div></div>
+            <div class="ds"><span class="label">Documents · 4</span>Invoice INV-HB-2611 · Packing list PL-2611 · Bill of lading MSCU7712045 · Certificate of origin CO-55190</div>
+            <div class="ds" style="border-bottom:0"><span class="label">Parties</span>Declarant Swift Brokers · Exporter Guangzhou Stride Footwear Co., Ltd</div>
+          </aside>
           <div class="bld-main">
             <div class="bc">Category <svg class="i" style="width:14px"><use href="#i-chev"/></svg> Valuation <svg class="i" style="width:14px"><use href="#i-chev"/></svg> <b>Under-valuation (price) · VAL.001</b></div>
             <div class="label" style="margin-bottom:10px">Required</div>
@@ -965,8 +1037,8 @@ table.words td:last-child { color: var(--ink); }
           </aside>
         </div>
       </div></div>
-      <div class="notes" style="grid-template-columns:1fr;margin-top:0">
-        <div><b>The finding form, from the prototype</b>Category, then type, then fields. It opens directly at the fields when it comes from a correction, AI assist, an automatic finding or an "often found with" chip.</div>
+      <div class="notes">
+        <div><b>The finding form, from the prototype, beside the declaration</b>Category, then type, then fields, in a side panel: the declaration stays visible, unlike the prototype's full-screen dialog. It opens directly at the fields when it comes from a correction, AI assist, an automatic finding or an "often found with" chip.</div>
         <div><b>Pre-filled, never invented</b>Values taken from the declaration or the correction are locked with their source and can be unlocked. The estimate and its basis are always the officer's, with one-tap choices.</div>
         <div><b>Nothing blocks the inspection</b>A required detail the officer cannot know can be left for the risk office to complete; the report says so.</div>
       </div>
@@ -976,7 +1048,7 @@ table.words td:last-child { color: var(--ink); }
   <!-- S4 -->
   <figure class="screen">
     <figcaption class="screen-cap"><span class="kicker">Screen 4</span><h3>Validate and close</h3>
-      <p>The last step, as in the prototype, completed. A summary, nothing left to review, the reasons for the inspection, the findings with their sources (including rejected suggestions and why), the corrections, how the inspection was performed, the documents checked, the observations drafted from the findings in one click, an optional intelligence signal, then Sign. The report builds itself on the right.</p></figcaption>
+      <p>The last step, as in the prototype, completed, and the declaration stays docked on the left (press D to hide or show it), unlike the prototype's modal, which covered it. A summary, nothing left to review, the reasons for the inspection, the findings with their sources (including rejected suggestions and why), the corrections, how the inspection was performed, the documents checked, the observations drafted from the findings in one click, an optional intelligence signal, then Sign. The report builds itself on the right.</p></figcaption>
     <div class="frame"><div class="ui">
       <div class="bar"><div class="brand"><i></i>Portorium</div>
         <nav class="nav"><a>Home</a><a class="on">Declarations</a><a>Rules</a><a>Insights</a></nav>
@@ -995,7 +1067,18 @@ table.words td:last-child { color: var(--ink); }
           <div><span class="label">Rejected</span><b>1</b></div>
           <div><span class="label">Time</span><b>24 min</b></div>
         </div>
-        <div class="revw">
+        <div class="revw3">
+          <aside class="declmini" aria-label="Declaration">
+            <div class="dh"><b>Declaration D-2026-000184 · v2</b><span>Hide · D</span></div>
+            <div class="ds"><span class="label">Importer</span>Harbourline Trading Ltd <span class="mk sm">1</span><br><span class="muted">Registered 14 Aug 2026</span></div>
+            <div class="ds"><span class="label">Values</span><div class="row4"><span></span><span>Customs value</span><span class="v">18,420.00 USD</span></div><div class="row4"><span></span><span>Value per kg</span><span class="v hlx">1.45</span></div></div>
+            <div class="ds"><span class="label">Goods · as found</span>
+              <div class="row4"><span class="n">1</span><span>Men's leather shoes · 6403.99</span><span class="v"><s>12,600</s><span class="fix">31,500</span></span></div>
+              <div class="row4"><span class="n">2</span><span>Sports shoes · 6402.19</span><span class="v hlx">4,100</span></div>
+              <div class="row4"><span class="n">3</span><span>Leather handbags · 4202.21</span><span class="v">1,720</span></div></div>
+            <div class="ds"><span class="label">Documents · 4</span>Invoice INV-HB-2611 · Packing list PL-2611 · Bill of lading MSCU7712045 · Certificate of origin CO-55190</div>
+            <div class="ds" style="border-bottom:0"><span class="label">Parties</span>Declarant Swift Brokers · Exporter Guangzhou Stride Footwear Co., Ltd</div>
+          </aside>
           <div class="card">
             <div class="rsec">
               <h6>The points to check <span class="count">2 of 2 answered</span></h6>
@@ -1178,6 +1261,68 @@ table.words td:last-child { color: var(--ink); }
       <div><b>The verdict comes from the range</b>"Yes" only when the whole range is above "same as random". "Can't tell yet" when it straddles it; "Not enough inspections yet" below 30.</div>
       <div><b>Numbers lead to cases</b>Every statistic sits next to the declarations behind it, so an analyst can check a number against real cases.</div></div>
   </figure>
+
+  <!-- S7 -->
+  <figure class="screen">
+    <figcaption class="screen-cap"><span class="kicker">Screen 7</span><h3>How your work is going: the officer's own view</h3>
+      <p>Each officer sees their own figures, live, in the spirit of a performance contract they may not have read. Indicators come in balanced pairs, as in the Cameroon customs contracts, so no figure can be pushed without its counterpart showing it. Targets appear when the administration has set them; otherwise the office's usual level is the reference. No colleague's name, no rank, nothing that depends on why a declaration was selected.</p></figcaption>
+    <div class="frame"><div class="ui">
+      <div class="bar"><div class="brand"><i></i>Portorium</div>
+        <nav class="nav"><a>Home</a><a>Declarations</a><a class="on">How my work is going</a></nav>
+        <div class="search"><svg class="i"><use href="#i-search"/></svg>Search a declaration number</div>
+        <span class="lang"><span class="on">EN</span><span>FR</span></span>
+        <div class="me"><span class="av">MO</span><span>M. Okafor<small>Officer · OFF-01</small></span></div></div>
+      <div class="casestrip"><svg class="i" style="width:16px"><use href="#i-clock"/></svg><span>Inspection open: <b>D-2026-000184</b> · Harbourline Trading Ltd · 24 min · 1 to review</span><span class="sp"></span><span class="btn ghost sm" style="height:auto">Back to the inspection ›</span></div>
+      <div class="main">
+        <div class="pf-head">
+          <div><h4>How your work is going</h4><p class="sub">Your own figures, seen only by you · November 2026 · 61 inspections signed</p></div>
+          <div class="seg"><span class="on">This month</span><span>Last 3 months</span><span>This year</span></div>
+        </div>
+        <div class="frame-note"><svg class="i" style="width:22px;height:22px"><use href="#i-doc"/></svg>
+          <div><b>Your performance framework 2026</b><br><span class="muted">Set by your administration, approved on 3 January 2026. Six indicators have a target; the others are shown for context, next to your office's usual level.</span></div>
+          <span class="btn ghost sm">How each figure is calculated ›</span></div>
+        <div class="pfgrid">
+          <section class="pfpair"><h5>Speed and care</h5><p class="why">Quick results matter, but not at the expense of complete reports.</p>
+            <div class="ind"><span class="nm">Results recorded the same day</span><span class="val">78%</span><span class="ref">Target 70% or more</span><span class="chipx ok">On track</span>
+              <div class="spark"><i style="height:55%"></i><i style="height:62%"></i><i style="height:58%"></i><i style="height:70%"></i><i style="height:74%"></i><i style="height:78%"></i></div></div>
+            <div class="ind"><span class="nm">Waiting more than 3 days</span><span class="val">3</span><span class="ref">Target: 2 at most</span><span class="chipx att">Needs attention</span>
+              <span class="act">D-2026-000141 has been waiting 5 days. Open it ›</span></div>
+            <div class="ind"><span class="nm">Reports complete at signing</span><span class="val">94%</span><span class="ref">Target 90% or more</span><span class="chipx ok">On track</span>
+              <span class="ex">Every reason answered, no detail left for the risk office without cause.</span></div>
+            <div class="ind"><span class="nm">Reports corrected after signing</span><span class="val">2 of 61</span><span class="ref">Office usual: 4%</span><span class="chipx ctx">For context</span>
+              <span class="ex">A few corrections are healthy; they show reports are reviewed.</span></div>
+          </section>
+          <section class="pfpair"><h5>Findings and substance</h5><p class="why">What you find counts with how well it is founded.</p>
+            <div class="ind"><span class="nm">Inspections with a problem found</span><span class="val">31%</span><span class="ref">Office usual: 27%</span><span class="chipx ctx">For context</span>
+              <span class="ex">Never a target: it depends on what you were given to inspect.</span></div>
+            <div class="ind"><span class="nm">Findings with their basis recorded</span><span class="val">96%</span><span class="ref">Target 95% or more</span><span class="chipx ok">On track</span>
+              <div class="spark"><i style="height:80%"></i><i style="height:84%"></i><i style="height:88%"></i><i style="height:90%"></i><i style="height:93%"></i><i style="height:96%"></i></div></div>
+            <div class="ind"><span class="nm">Small value findings</span><span class="val">3 of 19</span><span class="ref">Target: 25% at most</span><span class="chipx ok">On track</span>
+              <span class="ex">Value differences under 1% of the declared value. Many of them can mean disputes over small amounts.</span></div>
+            <div class="ind"><span class="nm">Value found above declared</span><span class="val">+142,300</span><span class="ref">USD, this month</span><span class="chipx ctx">For context</span></div>
+          </section>
+          <section class="pfpair"><h5>Contribution and independence</h5><p class="why">You improve the rules and the AI by judging them, not by agreeing with them.</p>
+            <div class="ind"><span class="nm">Reasons answered</span><span class="val">97%</span><span class="ref">Target 90% or more</span><span class="chipx ok">On track</span>
+              <span class="ex">"Confirmed" and "not confirmed" count the same.</span></div>
+            <div class="ind"><span class="nm">AI suggestions you rejected, with a reason</span><span class="val">12 of 53</span><span class="ref">Office usual: 19%</span><span class="chipx ctx">For context</span>
+              <span class="ex">Agreeing with the AI is never the goal.</span></div>
+            <div class="ind"><span class="nm">Intelligence signals sent</span><span class="val">3</span><span class="ref">This month</span><span class="chipx ctx">For context</span></div>
+            <div class="ind na"><span class="nm">Findings upheld after review or appeal</span><span class="val">Not yet available</span>
+              <span class="ex">The real measure of quality. It will appear when appeal and post-clearance audit results come back into Portorium.</span></div>
+          </section>
+        </div>
+        <div class="about">
+          <div><b>Only you see this page</b>No ranking and no colleague's name. Your office's usual level is the median of its officers over the last 12 months, shown only when the office has at least 5 officers.</div>
+          <div><b>Figures you can check</b>Each figure opens the inspections behind it. A figure appears only once it rests on at least 15 inspections.</div>
+          <div><b>What is never counted</b>Why a declaration was selected for inspection, and time while an inspection was paused. Time comes from Portorium, not typed in.</div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes"><div><b>Pairs, not a score</b>Each column pairs figures that pull against each other: speed with completeness, findings with their basis and size, contribution with independence. There is no overall score.</div>
+      <div><b>Targets are data</b>The framework is set by the administration as approved, versioned data. Without it, the office's usual level is the reference, as Cameroon used its offices' own medians.</div>
+      <div><b>Actionable, not judging</b>"Needs attention" always says what to do next and links to it. Context figures carry no colour that means good or bad.</div></div>
+  </figure>
+
 </section>
 
 <!-- 07 -->
@@ -1227,17 +1372,25 @@ table.words td:last-child { color: var(--ink); }
       <tr><td>Devices</td><td>Tablet or desktop, same screens.</td></tr>
       <tr><td>Waiting list for officers</td><td>Yes, in 0.2.</td></tr>
       <tr><td>Languages</td><td>Translatable throughout; English and French first; language chosen in the app settings and per user.</td></tr>
+      <tr><td>Findings list (N1)</td><td>The prototype's list, references marked "to verify" until a customs expert reviews them.</td></tr>
+      <tr><td>Duties and fines (N2)</td><td>0.2 reports value differences only; duties and fines come later from the declaration system.</td></tr>
+      <tr><td>Rejecting an automatic finding (N3)</td><td>Always with a reason.</td></tr>
+      <tr><td>The declaration during an inspection</td><td>Always on screen: beside the finding form, docked in validate and close, one key (D) away, with a case strip leading back to it.</td></tr>
+      <tr><td>Officer's own performance</td><td>A self-view in balanced pairs, framed by the administration's performance framework (screen 7).</td></tr>
     </tbody>
   </table></div>
   <div class="qs indent" style="margin-top:24px">
-    <div class="q"><h3><span>N1</span>Where the findings list comes from</h3>
-      <p>It was written for the prototype in one go, together with a specification that describes it as "aligned with the WCO Risk Management Compendium". Its references mix WCO instruments (Risk Compendium, SAFE Framework, Valuation Compendium, HS and Revised Kyoto Conventions), WTO agreements and other conventions (CITES, Basel, sanctions lists), and a few generic placeholders such as "relevant national legislation". The chapter numbers it cites have not been checked against WCO publications, and nothing says that customs officers validated it.</p>
-      <ol><li><b>Ship it as the example list, in English and French, with each reference marked "to verify", and have a customs expert review it before calling it WCO-aligned</b><span class="rec">Recommended</span>.</li><li>Use it as is.</li></ol></div>
-    <div class="q"><h3><span>N2</span>Duties and fines in the report?</h3>
-      <p>The prototype showed duties and fines, but computed them from fixed percentages. Real amounts need the tariff and the penalty rules, which the core does not hold.</p>
-      <ol><li><b>0.2 reports value differences only; duties and fines come later from the declaration system through its connector</b><span class="rec">Recommended</span>.</li><li>Let the officer enter duty and fine amounts by hand in 0.2.</li></ol></div>
-    <div class="q"><h3><span>N3</span>Must rejecting an automatic finding give a reason?</h3>
-      <ol><li><b>Yes, as in the prototype</b><span class="rec">Recommended</span>: it is what tells analysts whether a service is worth keeping.</li><li>Optional.</li></ol></div>
+    <div class="q"><h3><span>P1</span>Do supervisors see anything in 0.2?</h3>
+      <ol><li><b>No individual figures; office-level aggregates only, with a minimum group size</b><span class="rec">Recommended</span>. Individual views wait for each administration's legal basis.</li><li>Supervisors see their officers' figures.</li></ol></div>
+    <div class="q"><h3><span>P2</span>Who sets the performance framework?</h3>
+      <ol><li><b>Versioned data in the settings, written by one administrator and approved by a second, like the policy</b><span class="rec">Recommended</span>. Without targets, the office's median over the previous 12 months is the reference.</li><li>A file per deployment.</li></ol></div>
+    <div class="q"><h3><span>P3</span>Show "problems found" to the officer?</h3>
+      <ol><li><b>Yes, for context only, next to the office's usual level, never a target and never coloured good or bad</b><span class="rec">Recommended</span>.</li><li>Leave it out of the officer's view.</li></ol></div>
+    <div class="q"><h3><span>P4</span>Guidance or blind checks?</h3>
+      <p>Showing reasons guides officers, but a declaration with no reason at all is very likely a random check, so an observant officer can infer it.</p>
+      <ol><li><b>Keep reasons; give every control type a standard checklist; let analysts watch whether random checks get shallower inspections</b><span class="rec">Recommended</span>.</li><li>Hide all reasons from officers (blind inspections).</li></ol></div>
+    <div class="q"><h3><span>P5</span>Which time counts?</h3>
+      <ol><li><b>Active inspection time recorded by Portorium; paused and idle time excluded; the officer can add a note but not overwrite it</b><span class="rec">Recommended</span>.</li><li>Time typed in by the officer, as in the prototype.</li></ol></div>
   </div>
   <p class="indent" style="margin-top:28px;color:var(--ink-2)">Next: the plan is updated to match (findings list in two languages with its correction mappings, inspections and reports, text-to-finding and automatic findings from plugins, declaration documents, settings with control types and languages), then the findings list (P1) and the console foundation (C0) start.</p>
 </section>
