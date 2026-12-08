@@ -92,11 +92,19 @@ these does not hold is a valid vulnerability.
   and then approve what is in fact their own work.
 - A published rule version, an approved policy or an approved taxonomy never changes. A change is a
   new version that goes through approval again.
-- A decision has two views. `decisions:read` shows the outcome: channel, control type, policy
+- A decision has three views. `decisions:read` shows the outcome: channel, control type, policy
   version. `decisions:inspect` also shows how it was reached: the declaration snapshot, the
   baseline, the rule hits, the signals, the plugin calls and the random draw. The `integrator` role
   (a connector that can submit any declaration it likes) has only the first, so it cannot use the
   service to probe the rules or the random control group.
+- Officers (`verifier`) have `decisions:instruct` instead of `decisions:inspect`. It shows the
+  outcome, the rule hits with their triggers, the signals that met a threshold and the services
+  that failed, and nothing that tells a random check apart: no baseline, basis, draw, seed, or
+  recommendation of a reason (ADR 0013). It takes precedence on every route that returns a
+  decision, whatever other roles the caller holds, and a token delegated by an officer gets it
+  too. A controlled declaration shown with no reason can still be inferred to be a random check.
+  The audit log and verification are not decision views: an officer who is also an `auditor` or a
+  `risk_admin` can read a decision's baseline there.
 
 ### Plugins
 
@@ -220,6 +228,8 @@ Before a deployment handles real declarations:
       the claim that carries roles. Do not set `PORTORIUM_DEV_AUTH_SECRET`.
 - [ ] **Roles.** Give each person the fewest roles they need. Make sure rule authors and rule
       approvers are different people in practice, and that at least two people can approve a policy.
+      Do not give an officer (`verifier`) the `auditor` or `risk_admin` role: the audit log shows
+      which of their declarations the random control group raised.
 - [ ] **Your own signing key.** Generate an RSA key (`openssl genrsa 2048`) and provide it as
       `PORTORIUM_SIGNING_KEY_PEM` from a secret store. Never reuse a key from an example.
 - [ ] **Your own sampling seed.** Generate it (`openssl rand -hex 32`), provide it as
