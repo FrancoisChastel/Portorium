@@ -12,6 +12,7 @@ from portorium.db import Base
 from portorium.decisions import orm as decisions_orm
 from portorium.decisions import policy_orm
 from portorium.index import orm as index_orm
+from portorium.inspections import orm as inspections_orm
 from portorium.outcomes import taxonomy_orm
 from portorium.plugins import orm as plugins_orm
 from portorium.rules import orm as rules_orm
@@ -22,6 +23,7 @@ __all__ = [
     "configuration_orm",
     "decisions_orm",
     "index_orm",
+    "inspections_orm",
     "plugins_orm",
     "policy_orm",
     "rules_orm",
