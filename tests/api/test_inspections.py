@@ -377,3 +377,16 @@ def test_an_inspection_is_audited_only_when_opened_and_taken_over(
 
     assert _audited(db) == [("inspection.opened", "officer-flo")]
     assert data(client.get("/v1/audit/verify", headers=ADMIN))["valid"] is True
+
+
+@pytest.mark.parametrize("value", ["1E+3000000", "1E+999999999", "-0"])
+def test_numbers_out_of_bounds_are_refused_from_findings_and_corrections(
+    client: TestClient, inspection: dict[str, Any], value: str
+) -> None:
+    finding = {"type": "VAL.001", "line_no": 1, "fields": {"declared_value": value}}
+
+    added = send(client, inspection, {"kind": "findings_added", "findings": [finding]})
+    corrected = send(client, inspection, CORRECTION | {"found": value})
+
+    assert (added.status_code, corrected.status_code) == (422, 422)
+    assert len(added.content) + len(corrected.content) < 5_000

@@ -137,3 +137,28 @@ def test_the_decision_with_proposals_still_verifies(
     assert data(verified) == {"status": "reproduced", "differences": []}
     officer = client.get(f"/v1/decisions/{proposed['decision_id']}", headers=OFFICER)
     assert "proposed_findings" not in officer.text
+
+
+@pytest.mark.parametrize("value", ["1E+999999999", "1E+3000000", "-1E+20"])
+def test_a_pre_filled_number_out_of_bounds_is_dropped_and_the_inspection_opens(
+    client: TestClient, plugin_hosts: FakePluginHosts, value: str
+) -> None:
+    in_force(client)
+    enabled_plugin(client)
+    proposal = {"type": "VAL.001", "line_no": 1, "prefill": {"found_value": value}}
+    answer = {
+        "model_version": "xgb-7",
+        "signals": [{"name": "p_fraud", "score": 0.1}],
+        "proposed_findings": [proposal],
+    }
+    plugin_hosts.handlers["ml-scorer.test"] = lambda request: httpx.Response(200, json=answer)
+
+    response = client.post(f"/v1/decisions/{decide(client)['id']}/inspection", headers=OFFICER)
+
+    assert response.status_code == 201, response.text
+    assert len(response.content) < 20_000
+    draft = data(response)["draft"]
+    assert draft["proposals"][0]["prefill"] == {}
+    assert [(d["field"], d["reason"]) for d in draft["dropped"]] == [
+        ("found_value", "invalid_value")
+    ]

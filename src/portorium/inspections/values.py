@@ -54,21 +54,35 @@ _TEXTS = {
 _PARAGRAPH = TypeAdapter(Note)
 
 
-def _decimal(value: FieldInput, *, at_least_zero: bool) -> str:
+def canonical_decimal(value: FieldInput | Decimal, *, at_least_zero: bool) -> str:
+    """``value`` as a decimal string in one form: no exponent, no trailing zero, ``0`` for zero.
+
+    Bounded before anything is computed from it, so that an exponent such as ``1E+999999999``
+    costs nothing and is refused: at most ``MAX_DIGITS`` digits, of which at most
+    ``MAX_DECIMALS`` after the point. An amount is not negative, not even ``-0``.
+    """
     if isinstance(value, bool):
         raise ValueError("must be a number")
     try:
-        number = Decimal(str(value).strip())
+        number = value if isinstance(value, Decimal) else Decimal(str(value).strip())
     except InvalidOperation:
         raise ValueError("must be a number") from None
     if not number.is_finite():
         raise ValueError("must be a finite number")
-    digits, exponent = number.as_tuple().digits, number.as_tuple().exponent
-    if len(digits) > MAX_DIGITS or (isinstance(exponent, int) and exponent < -MAX_DECIMALS):
-        raise ValueError(f"must have at most {MAX_DIGITS} digits and {MAX_DECIMALS} decimals")
-    if at_least_zero and number < 0:
+    if at_least_zero and number.is_signed():
         raise ValueError("must not be negative")
-    return format(number, "f")
+    if number.is_zero():
+        return "0"
+    bounds = f"must have at most {MAX_DIGITS} digits and {MAX_DECIMALS} decimals"
+    if not -MAX_DECIMALS <= number.adjusted() < MAX_DIGITS:
+        raise ValueError(bounds)
+    normal = number.normalize()
+    exponent = normal.as_tuple().exponent
+    if len(normal.as_tuple().digits) > MAX_DIGITS or (
+        isinstance(exponent, int) and exponent < -MAX_DECIMALS
+    ):
+        raise ValueError(bounds)
+    return format(normal, "f")
 
 
 def _date(value: FieldInput) -> str:
@@ -101,7 +115,7 @@ def field_value(field: FindingField, value: FieldInput) -> str:
     if field.type in _TEXTS:
         return _text(field.type, value)
     if field.type in ("number", "amount"):
-        return _decimal(value, at_least_zero=field.type == "amount")
+        return canonical_decimal(value, at_least_zero=field.type == "amount")
     if field.type == "date":
         return _date(value)
     if field.type == "enum":

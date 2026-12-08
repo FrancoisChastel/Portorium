@@ -8,7 +8,12 @@ from pathlib import Path
 import pytest
 
 from portorium.errors import InvalidRequest
-from portorium.inspections.corrections import Change, candidates_for_correction, declared_value
+from portorium.inspections.corrections import (
+    Change,
+    candidates_for_correction,
+    declared_value,
+    found_value,
+)
 from portorium.outcomes.taxonomy import TaxonomyDocument
 from tests.factories import (
     category,
@@ -119,6 +124,17 @@ def test_a_value_that_does_not_fit_its_field_is_left_for_the_officer() -> None:
     assert candidate.prefill == {"observed_description": "Shoes"}
 
 
+def test_values_of_a_correction_are_stored_in_canonical_form() -> None:
+    snapshot = declaration(line_items=[line(1, customs_value="10000.5000")])
+
+    (candidate,) = candidates_for_correction(
+        snapshot, Change("line.customs_value", 1, "15000.00"), taxonomy()
+    )
+
+    assert candidate.prefill == {"declared_value": "10000.5", "found_value": "15000"}
+    assert found_value(Change("line.customs_value", 1, "1.5E+4")) == "15000"
+
+
 def test_the_declared_value_is_read_from_the_declaration() -> None:
     assert declared_value(SNAPSHOT, Change("line.customs_value", 2, "1")) == "2000"
     assert declared_value(SNAPSHOT, Change("line.quantity", 2, "1")) is None
@@ -133,6 +149,9 @@ REFUSED: list[tuple[Change, str]] = [
     (Change("line.customs_value", 1, "10000.00"), "nothing to correct"),
     (Change("line.origin_country", 1, "VN"), "nothing to correct"),
     (Change("line.customs_value", 1, "-5"), "does not fit"),
+    (Change("line.customs_value", 1, "-0"), "does not fit"),
+    (Change("line.customs_value", 1, "1E+3000000"), "does not fit"),
+    (Change("declaration.cif_value", None, "1E+999999999"), "does not fit"),
     (Change("line.customs_value", 1, "ten"), "does not fit"),
     (Change("line.hs_code", 1, "64-03"), "does not fit"),
     (Change("line.origin_country", 1, "vn"), "does not fit"),

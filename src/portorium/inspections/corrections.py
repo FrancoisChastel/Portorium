@@ -18,7 +18,6 @@ from typing import Any, Literal
 from pydantic import TypeAdapter, ValidationError
 
 from portorium.declarations.models import (
-    Amount,
     CountryCode,
     Declaration,
     Description,
@@ -31,7 +30,7 @@ from portorium.declarations.models import (
 from portorium.declarations.models import ShortText as PartyName
 from portorium.errors import InvalidRequest
 from portorium.inspections.state import Candidate
-from portorium.inspections.values import field_value
+from portorium.inspections.values import canonical_decimal, field_value
 from portorium.outcomes.taxonomy import (
     NUMERIC_PATHS,
     WHOLE_LINE_PATHS,
@@ -46,7 +45,6 @@ _EXACT, _ANY = 0, 1
 """A mapping on the direction of the change ranks before one on any change."""
 
 _FOUND: dict[str, TypeAdapter[Any]] = {
-    **{path: TypeAdapter(Amount) for path in NUMERIC_PATHS},
     "line.hs_code": TypeAdapter(HsCode),
     "line.origin_country": TypeAdapter(CountryCode),
     "declaration.origin_country": TypeAdapter(CountryCode),
@@ -77,7 +75,7 @@ def _plain(value: object) -> str | None:
     if value is None:
         return None
     if isinstance(value, Decimal):
-        return format(value, "f")
+        return canonical_decimal(value, at_least_zero=False)
     if isinstance(value, Party):
         return value.name
     return str(value)
@@ -114,8 +112,10 @@ def found_value(change: Change) -> str | None:
     if change.found is None:
         raise _invalid(f"A correction of {change.path} needs the value found.")
     try:
+        if change.path in NUMERIC_PATHS:
+            return canonical_decimal(change.found, at_least_zero=True)
         return _plain(_FOUND[change.path].validate_python(change.found))
-    except ValidationError:
+    except (ValidationError, ValueError):
         raise _invalid(f"The value found does not fit {change.path}.") from None
 
 
