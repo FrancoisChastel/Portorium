@@ -6,6 +6,7 @@ from typing import Any
 
 from portorium.decisions.policy import PolicyDocument
 from portorium.declarations.models import Declaration
+from portorium.outcomes.taxonomy import TaxonomyDocument
 from portorium.rules.expression import parse_expression
 from portorium.rules.models import EffectiveRule
 
@@ -99,3 +100,132 @@ def policy_payload(**overrides: Any) -> dict[str, Any]:
 
 def policy(**overrides: Any) -> PolicyDocument:
     return PolicyDocument.model_validate(policy_payload(**overrides))
+
+
+def text(en: str, fr: str) -> dict[str, str]:
+    """A localized text in the two languages of the test taxonomy."""
+    return {"en": en, "fr": fr}
+
+
+def finding_field(name: str = "comment", **overrides: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "name": name,
+        "type": "text",
+        "required": False,
+        "label": text("Comment", "Commentaire"),
+    }
+    return base | overrides
+
+
+def correction(field: str, direction: str = "any", **prefill: str) -> dict[str, Any]:
+    return {"field": field, "direction": direction, "prefill": prefill}
+
+
+def finding_type(code: str = "VAL.001", **overrides: Any) -> dict[str, Any]:
+    """An undervaluation on a line, proposed when an officer raises the line's value."""
+    base: dict[str, Any] = {
+        "code": code,
+        "category": code.split(".")[0],
+        "label": text("Undervaluation", "Sous-évaluation"),
+        "description": text(
+            "The declared value is below the value found.",
+            "La valeur déclarée est inférieure à la valeur constatée.",
+        ),
+        "infraction": True,
+        "severity": "high",
+        "fields": [
+            finding_field("line_no", type="line", required=True, label=text("Line", "Article")),
+            finding_field(
+                "declared_value",
+                type="amount",
+                required=True,
+                label=text("Declared value", "Valeur déclarée"),
+            ),
+            finding_field(
+                "found_value",
+                type="amount",
+                required=True,
+                label=text("Value found", "Valeur constatée"),
+                hint=text("The value you established.", "La valeur que vous avez établie."),
+            ),
+            finding_field(),
+        ],
+        "conflicts": [],
+        "summary": text(
+            "Line {line_no}: {declared_value} declared, {found_value} found",
+            "Article {line_no} : {declared_value} déclarés, {found_value} constatés",
+        ),
+        "keywords": {"en": ["undervaluation", "low price"], "fr": ["sous-évaluation"]},
+        "correctable_from": [
+            correction(
+                "line.customs_value",
+                "increase",
+                line_no="$line_no",
+                declared_value="$declared",
+                found_value="$found",
+            )
+        ],
+        "wco_ref": {"text": "WTO Valuation Agreement, Article 1", "verified": False},
+    }
+    return base | overrides
+
+
+def undeclared_goods(code: str = "QTY.003", **overrides: Any) -> dict[str, Any]:
+    """Goods found but not declared, proposed when an officer adds a line."""
+    unit = finding_field(
+        "unit",
+        type="enum",
+        required=True,
+        label=text("Unit", "Unité"),
+        options=[
+            {"value": "pcs", "label": text("pieces", "pièces")},
+            {"value": "kg", "label": text("kg", "kg")},
+        ],
+    )
+    base = finding_type(
+        code,
+        label=text("Undeclared goods", "Marchandises non déclarées"),
+        description=text("Goods found but not declared.", "Marchandises trouvées non déclarées."),
+        fields=[
+            finding_field(
+                "quantity", type="number", required=True, label=text("Quantity", "Quantité")
+            ),
+            unit,
+            finding_field(),
+        ],
+        summary=text("{quantity} {unit} undeclared", "{quantity} {unit} non déclarés"),
+        keywords={"en": ["concealment"], "fr": ["dissimulation"]},
+        correctable_from=[correction("line.added")],
+        wco_ref=None,
+    )
+    return base | overrides
+
+
+def category(code: str = "VAL", **overrides: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "code": code,
+        "label": text(f"Category {code}", f"Catégorie {code}"),
+        "description": text(f"Findings of kind {code}.", f"Constatations de type {code}."),
+    }
+    return base | overrides
+
+
+def taxonomy_payload(**overrides: Any) -> dict[str, Any]:
+    """Two categories and three types: an undervaluation and an overvaluation that
+    conflict with each other, and undeclared goods."""
+    overvaluation = finding_type(
+        "VAL.002",
+        label=text("Overvaluation", "Surévaluation"),
+        conflicts=["VAL.001"],
+        correctable_from=[correction("line.customs_value", "decrease", declared_value="$declared")],
+    )
+    base: dict[str, Any] = {
+        "languages": ["en", "fr"],
+        "categories": [category("VAL"), category("QTY")],
+        "types": [finding_type(conflicts=["VAL.002"]), overvaluation, undeclared_goods()],
+    }
+    return base | overrides
+
+
+def taxonomy(**overrides: Any) -> TaxonomyDocument:
+    return TaxonomyDocument.model_validate(taxonomy_payload(**overrides))
