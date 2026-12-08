@@ -33,6 +33,38 @@ class TaxonomyVersionOut(BaseModel):
     review_comment: str | None
 
 
+class TaxonomySummaryOut(BaseModel):
+    """A version without its document: what a listing needs, and the hash that names
+    the exact document its audit entries are about."""
+
+    version: int
+    status: str
+    created_by: str
+    created_at: datetime
+    reviewed_by: str | None
+    reviewed_at: datetime | None
+    review_comment: str | None
+    document_sha256: str
+    category_count: int
+    type_count: int
+
+
+def summary_of(taxonomy: TaxonomyVersion) -> TaxonomySummaryOut:
+    document = taxonomy.document
+    return TaxonomySummaryOut(
+        version=taxonomy.version,
+        status=taxonomy.status,
+        created_by=taxonomy.created_by,
+        created_at=taxonomy.created_at,
+        reviewed_by=taxonomy.reviewed_by,
+        reviewed_at=taxonomy.reviewed_at,
+        review_comment=taxonomy.review_comment,
+        document_sha256=digest(document),
+        category_count=len(document["categories"]),
+        type_count=len(document["types"]),
+    )
+
+
 def create_taxonomy(session: Session, document: TaxonomyDocument, actor: str) -> TaxonomyVersion:
     taxonomy = TaxonomyVersion(
         document=document.model_dump(mode="json"),

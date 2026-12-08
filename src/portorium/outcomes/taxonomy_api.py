@@ -12,7 +12,7 @@ from portorium.envelope import Envelope, page_meta
 from portorium.errors import NotFound
 from portorium.outcomes import taxonomy_service as service
 from portorium.outcomes.taxonomy import TaxonomyDocument
-from portorium.outcomes.taxonomy_service import TaxonomyVersionOut
+from portorium.outcomes.taxonomy_service import TaxonomySummaryOut, TaxonomyVersionOut
 from portorium.schemas import MAX_INT32, Comment, OptionalComment, PositiveId
 
 router = APIRouter(prefix="/v1/taxonomies", tags=["taxonomies"])
@@ -40,10 +40,11 @@ def list_taxonomies(
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0, le=MAX_INT32)] = 0,
-) -> Envelope[list[TaxonomyVersionOut]]:
+) -> Envelope[list[TaxonomySummaryOut]]:
+    """Newest first, without documents; read one version for its document."""
     taxonomies, total = service.list_taxonomies(session, limit, offset)
     return Envelope(
-        data=[TaxonomyVersionOut.model_validate(taxonomy) for taxonomy in taxonomies],
+        data=[service.summary_of(taxonomy) for taxonomy in taxonomies],
         meta=page_meta(total, limit, offset),
     )
 

@@ -172,6 +172,31 @@ def test_reading_taxonomies(client: TestClient) -> None:
     ).status_code == 404
 
 
+def test_listing_gives_a_summary_of_each_version_and_not_its_document(
+    client: TestClient,
+) -> None:
+    version = _active(client)
+    document = data(client.get(f"/v1/taxonomies/{version}", headers=VERIFIER))["document"]
+
+    (summary,) = data(client.get("/v1/taxonomies", headers=VERIFIER))
+
+    assert summary == {
+        "version": version,
+        "status": "active",
+        "created_by": "admin-cy",
+        "created_at": summary["created_at"],
+        "reviewed_by": "admin-di",
+        "reviewed_at": summary["reviewed_at"],
+        "review_comment": None,
+        "document_sha256": digest(document),
+        "category_count": 2,
+        "type_count": 3,
+    }
+    assert summary["created_at"] is not None
+    assert summary["reviewed_at"] is not None
+    assert summary["document_sha256"] == _audit(client, version)[0]["details"]["document_sha256"]
+
+
 def test_document_is_returned_as_it_was_validated(client: TestClient) -> None:
     payload = taxonomy_payload()
     payload["types"][0]["label"] = text("  Undervaluation  ", "Sous-évaluation")
