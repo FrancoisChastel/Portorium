@@ -261,8 +261,8 @@ policy (channels `green`, `orange`, `red`; control types `none`, `documentary`, 
 |---|---|---|
 | `none` | none | 0 |
 | `documentary` | documents | 6: invoice against declared values, valuation costs, transport document, tariff classification, origin documents, licences |
-| `scanner` | documents, seals, scanner result | 5: seal numbers, image against the declared goods, density anomalies, undeclared goods, referral when the image is unclear |
-| `physical` | documents, seals, physical examination, samples, declarant presence | 8: seals, package count, marks and numbers, goods against their description, origin marking, prohibited or counterfeit goods, samples, new seals |
+| `scanner` | documents, seals, scanner result | 4: seal numbers, image against the declared goods, density anomalies, undeclared goods |
+| `physical` | documents, seals, physical examination, samples, declarant presence | 8: seals, package count, weight, marks and numbers, goods against their description, origin marking, prohibited or counterfeit goods, new seals |
 
 A physical examination records one of four scopes: full unloading, partial unloading, examination
 at the container door, or selected packages opened. The example's

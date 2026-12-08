@@ -21,11 +21,16 @@ this file, adapt it, and have it approved like any other settings version.
 |---|---|---|
 | `none` | none | none |
 | `documentary` | documents | 6 items: the invoice against the declared values, quantities and descriptions; freight and insurance in the customs value; the transport document; the tariff classification; the origin documents and any preference; licences, permits and certificates |
-| `scanner` | documents, seals, scanner result | 5 items: the seal numbers before scanning; the image against the declared goods; anomalies such as unexpected densities or false walls; goods not in the declaration; referral to physical examination when the image is unclear |
-| `physical` | documents, seals, physical examination, samples, declarant presence | 8 items: the seals; the package count; marks and numbers; the goods against their description, quantity and classification; origin marking; prohibited, restricted or counterfeit goods; samples; new seals |
+| `scanner` | documents, seals, scanner result | 4 items: the seal numbers before scanning; the image against the declared goods; anomalies such as unexpected densities or false walls; goods not in the declaration |
+| `physical` | documents, seals, physical examination, samples, declarant presence | 8 items: the seals; the package count; the weight; marks and numbers; the goods against their description, quantity and classification; origin marking; prohibited, restricted or counterfeit goods; new seals |
 
 A physical examination records its scope: full unloading, partial unloading, examination at the
 container door, or selected packages opened.
+
+Every checklist item applies to every inspection of its control type, so an officer can tick each
+one honestly. Steps taken only sometimes are not checklist items: samples have their own section,
+and referring goods for physical examination after an unclear scan is the officer's decision, not a
+step of every scan.
 
 Every text exists in both languages. The French uses customs vocabulary: circuit vert, mainlevée,
 contrôle documentaire, visite physique, titre de transport, dépotage, scellés.

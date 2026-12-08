@@ -37,7 +37,7 @@ def test_example_speaks_english_and_french_and_reports_in_english(
 def test_example_has_every_text_in_english_and_in_french(example: SettingsDocument) -> None:
     texts = list(_texts(example))
 
-    assert len(texts) == 2 * (3 + 4) + 4 + 6 + 5 + 8
+    assert len(texts) == 2 * (3 + 4) + 4 + 6 + 4 + 8
     assert all(set(text) == {"en", "fr"} for text in texts)
     assert [text["en"] for text in texts if text["fr"] == text["en"]] == []
 
@@ -97,16 +97,51 @@ def test_every_control_type_that_inspects_has_a_standard_checklist(
             "image_matches_goods",
             "density_anomalies",
             "undeclared_goods",
-            "refer_if_doubtful",
         ],
         "physical": [
             "seals_intact",
             "package_count",
+            "weight",
             "marks_and_numbers",
             "goods_match_description",
             "origin_marking",
             "prohibited_goods",
-            "samples",
             "reseal",
         ],
+    }
+
+
+def test_every_checklist_item_applies_to_every_inspection_of_its_type(
+    example: SettingsDocument,
+) -> None:
+    """Steps taken only sometimes, such as samples or a referral, belong to sections or to
+    findings, not to the checklist, so every item can be ticked honestly."""
+    physical = {step.id: step.label for step in example.control_types["physical"].checklist}
+
+    assert physical["weight"] == {
+        "en": "Weigh the goods or check the weight against the declaration.",
+        "fr": "Pesez les marchandises ou vérifiez le poids déclaré.",
+    }
+    labels = [
+        step.label["en"].lower()
+        for settings in example.control_types.values()
+        for step in settings.checklist
+    ]
+    assert [
+        label for label in labels if label.startswith(("if ", "when ")) or " when " in label
+    ] == []
+
+
+def test_example_names_a_spot_check_of_packages_in_customs_french(
+    example: SettingsDocument,
+) -> None:
+    (selected,) = [
+        scope
+        for scope in example.control_types["physical"].physical_scopes
+        if scope.id == "selected_packages"
+    ]
+
+    assert selected.label == {
+        "en": "Selected packages opened",
+        "fr": "Ouverture de colis par sondage",
     }

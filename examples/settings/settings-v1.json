@@ -171,13 +171,6 @@
             "en": "Look for goods that do not appear in the declaration.",
             "fr": "Recherchez les marchandises qui ne figurent pas dans la déclaration."
           }
-        },
-        {
-          "id": "refer_if_doubtful",
-          "label": {
-            "en": "If the image is unclear or shows an anomaly, record it and refer the goods for physical examination.",
-            "fr": "Si l'image est douteuse ou révèle une anomalie, consignez-la et orientez les marchandises vers une visite physique."
-          }
         }
       ]
     },
@@ -215,7 +208,7 @@
           "id": "selected_packages",
           "label": {
             "en": "Selected packages opened",
-            "fr": "Ouverture de colis choisis par sondage"
+            "fr": "Ouverture de colis par sondage"
           }
         }
       ],
@@ -232,6 +225,13 @@
           "label": {
             "en": "Count the packages and compare the count with the number declared.",
             "fr": "Comptez les colis et comparez le résultat au nombre déclaré."
+          }
+        },
+        {
+          "id": "weight",
+          "label": {
+            "en": "Weigh the goods or check the weight against the declaration.",
+            "fr": "Pesez les marchandises ou vérifiez le poids déclaré."
           }
         },
         {
@@ -260,13 +260,6 @@
           "label": {
             "en": "Look for prohibited or restricted goods and for counterfeits.",
             "fr": "Recherchez les marchandises prohibées ou soumises à restriction et les contrefaçons."
-          }
-        },
-        {
-          "id": "samples",
-          "label": {
-            "en": "Take samples when the nature or composition of the goods must be established by analysis.",
-            "fr": "Prélevez des échantillons lorsque la nature ou la composition des marchandises doit être établie par analyse."
           }
         },
         {
