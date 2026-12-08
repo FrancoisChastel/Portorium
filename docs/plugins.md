@@ -217,6 +217,17 @@ Checklist:
 - [ ] Ignore request fields you do not read; new optional fields arrive within a contract version.
 - [ ] Expose a health endpoint that needs no token.
 
+If your plugin fetches a document's `reference`, the core cannot protect that fetch for you: it
+never fetches references itself, and a reference is whatever the connector sent, within the rules
+in [architecture.md](architecture.md#the-declarations-documents). Before you fetch one:
+
+- [ ] Fetch only from hosts on your own allowlist.
+- [ ] Never fetch from loopback, link-local, cloud metadata or private address ranges, unless your
+      configuration explicitly allows a given one. Check the address the host name resolves to, not
+      only the name.
+- [ ] Do not follow a redirect to another host.
+- [ ] When `sha256` is present, verify the file against it, and treat a mismatch as a failure.
+
 ## Versioning
 
 - Additive changes (a new optional field) do not change the contract version. This holds in both
