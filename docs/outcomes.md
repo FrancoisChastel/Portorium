@@ -131,9 +131,9 @@ U+2060, U+FEFF), the soft hyphen (U+00AD), tag characters (U+E0000 to U+E007F) a
 selectors (U+FE00 to U+FE0F, U+E0100 to U+E01EF), alone or with white space. Within visible text
 they are kept. The same applies to keywords and to the text of a reference.
 
-Inspection reports, which come in a later step of 0.2, are generated in the officer's language
-from these texts. Their data form uses codes (type codes, field names, option values), so a report
-can be shown in any language the taxonomy has.
+Signed inspection reports record codes (type codes, field names, option values), not words, and
+are rendered from these texts: in the official report language of the deployment settings, or as
+a courtesy translation in another language they enable ([reports.md](reports.md#rendering)).
 
 ## Fields
 

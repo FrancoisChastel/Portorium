@@ -2,9 +2,9 @@
 
 An inspection records what an officer found when a declaration was controlled. This document
 describes the **draft**: how an inspection is opened, owned, timed and written, where its findings
-come from, and what the server checks. Signing the draft into a report, the report's signature and
-its verification come next in 0.2; the decision to record outcomes this way is
-[ADR 0006](adr/0006-outcomes-as-append-only-revisions.md).
+come from, and what the server checks. Signing the draft into a report, the report's signature, its
+verification and its revisions are in [reports.md](reports.md); the decision to record outcomes
+this way is [ADR 0006](adr/0006-outcomes-as-append-only-revisions.md).
 
 The implementation is in [`src/portorium/inspections/`](../src/portorium/inspections/). The kernel
 is pure: `events.py` (the typed events), `reducer.py` and `drafting.py` (the fold), `commands.py`,
@@ -25,6 +25,8 @@ hash chain) and `values.py`. `service.py`, `starting.py`, `lists.py`, `api.py`, 
 - [Findings](#findings)
 - [Reason checks, checklist and details](#reason-checks-checklist-and-details)
 - [Problems and blockers](#problems-and-blockers)
+- [The result](#the-result)
+- [Signing and revisions](#signing-and-revisions)
 - [Waiting list and "start next"](#waiting-list-and-start-next)
 - [API](#api)
 - [Storage and integrity](#storage-and-integrity)
@@ -34,11 +36,12 @@ hash chain) and `values.py`. `service.py`, `starting.py`, `lists.py`, `api.py`, 
 ```mermaid
 stateDiagram-v2
     [*] --> open: opened (audited)
+    [*] --> open: opened as a revision of a signed report (audited)
     open --> paused: pause
     paused --> open: resume
     open --> pending_external: pending
     pending_external --> open: resume
-    open --> signed: sign (with the report)
+    open --> signed: sign, with the report (audited)
 ```
 
 An inspection is of a declaration (see [below](#what-an-inspection-is-of)). A declaration has **at
@@ -53,7 +56,8 @@ from the other.
 - `pending_external`: the inspection waits for something outside it, with a reason
   (`laboratory_analysis`, `origin_verification`, `valuation_query` or `other`, which needs a
   note) and an expected date. Resuming returns it to `open`.
-- `signed`: set when the draft is signed into a report. A signed inspection never changes.
+- `signed`: set when the draft is signed into a report ([reports.md](reports.md)). A signed
+  inspection never changes; a correction is a new draft, the next revision.
 
 Taking over keeps the status: an officer can take over a paused or pending inspection.
 
@@ -101,6 +105,7 @@ candidates, the finding a confirmation creates.
 | Kind | Written by | Payload |
 |---|---|---|
 | `opened` | `POST /v1/decisions/{id}/inspection` or `POST /v1/inspections/next` | `decision_id`, `controlling_decision_id`, `declaration_id`, `declaration_version`, `office`, `control_type` (the controlling decision's), `taxonomy_version`, `settings_version`, `policy_version`, `opening` (`via`, `reason`, `note`, `officer_initiated`), `reasons` (the keys of the reasons to check), `checklist` (item ids), `proposals`, `dropped` |
+| `opened_as_revision` | `POST /v1/reports/{id}/revise` | What the report it corrects was of (as `opened`, with its `opening`), `revision` (2 or more), `revises` (`report_id`, `report_sha256`, `reason`) and `draft`, the report's frozen draft |
 | `taken_over` | `…/take-over` | `reason`. The writer becomes the owner |
 | `paused`, `resumed` | `…/pause`, `…/resume` | nothing |
 | `pending_entered` | `…/pending` | `reason`, `note`, `expected_on` |
@@ -118,13 +123,17 @@ candidates, the finding a confirmation creates.
 | `reason_checked` | `…/events` | `reason`, `answer` (`confirmed`, `not_confirmed`, `not_checked` or `null`) |
 | `checklist_ticked` | `…/events` | `item`, `ticked` |
 | `details_updated` | `…/events` | `changes`: only the details given |
+| `outcome_declared` | `…/events` | `outcome`: `{"result", "reason", "note"}`, or `null` to let the findings give the result |
+| `signed` | `…/sign` | `report_id`, `revision`. The last event |
 
 The global audit log records only what changes who is responsible for an inspection: its opening
 (`inspection.opened`, with what it was opened on, `via`, the `reason` and `note` of a direct
-opening, and `event_sha256`, the hash of the first event) and a take-over
-(`inspection.taken_over`, with the previous owner, the reason and the hash of the event), and, with
-the report, its signing. Reading an inspection checks that its first event and every take-over are
-the events those entries name. Writing the draft never touches the audit log, so autosaves never
+opening, and `event_sha256`, the hash of the first event), the opening of a revision
+(`inspection.revision_opened`, with the report it corrects, its hash and the reason), a take-over
+(`inspection.taken_over`, with the previous owner, the reason and the hash of the event), and its
+signing (`inspection.signed`, with the report's and the frozen inputs' hashes and the chain's
+head). Reading an inspection checks that its first event, every take-over and its `signed` event
+are the events those entries name. Writing the draft never touches the audit log, so autosaves never
 wait for its lock, which serialises every audited write.
 
 **Optimistic concurrency.** Every write carries the `expected_sequence` the client last saw. If the
@@ -293,11 +302,36 @@ the officer works, so these are reported, not refused.
 | `reason_unanswered` | yes | A reason check is unanswered |
 | `control_performed_missing` | yes | The control performed is not given |
 | `scope_invalid` | yes | The scope is not one of the control performed (after the control was changed) |
+| `not_performed_with_findings` | yes | The officer declared the inspection not performed, and it has findings |
 | `checklist_unticked` | no | A checklist item is not ticked |
 | `newer_version_decided` | no | A version of the declaration was decided after the inspection opened |
 
 Each problem has a `code`, `blocking`, a `message`, `about` (the findings, corrections, proposals,
 reasons or checklist items concerned) and `field`.
+
+## The result
+
+The result is derived from the accepted findings when signing (`irregularity` if any is of an
+infraction type, otherwise `compliant`), unless the officer declares it with `outcome_declared`:
+`inconclusive` (`insufficient_evidence`, `analysis_inconclusive` or `other`) or `not_performed`
+(`goods_unavailable`, `declaration_cancelled`, `unsafe_conditions` or `other`), always with a note.
+`{"kind": "outcome_declared", "outcome": null}` withdraws the choice. See
+[reports.md](reports.md#the-result), which also defines material findings.
+
+## Signing and revisions
+
+`POST /v1/inspections/{id}/sign` with `{"expected_sequence"}` signs the draft into a report: only
+its owner, only an open inspection, only when no problem blocks it (`409 inspection_blocked` lists
+them). It appends the last event, `signed`, writes the report, moves the inspection to `signed`
+with `closed_at`, and is audited, in one transaction. A signed inspection reads with its
+`report_id` and takes no more events.
+
+A declaration is inspected once: opening another inspection of a declaration whose inspection is
+signed answers `409 report_exists` with the `report_id`. A correction is a revision:
+`POST /v1/reports/{id}/revise` opens a new draft of the declaration's inspection, `revision` n + 1,
+whose first event `opened_as_revision` carries the draft of the report it corrects (`revises`);
+signing it gives the next revision of the report. The partial unique index on unsigned inspections
+allows that draft while earlier revisions are signed. See [reports.md](reports.md).
 
 ## Waiting list and "start next"
 
@@ -345,9 +379,13 @@ remove it, at the price of a write in the decision path; it is not needed yet.
 | `POST /v1/inspections/{id}/pause` | `outcomes:record` | `{"expected_sequence"}` |
 | `POST /v1/inspections/{id}/resume` | `outcomes:record` | `{"expected_sequence"}`, from `paused` or `pending_external` |
 | `POST /v1/inspections/{id}/pending` | `outcomes:record` | `{"expected_sequence", "reason", "note", "expected_on"}` |
+| `POST /v1/inspections/{id}/sign` | `outcomes:record` | `{"expected_sequence"}`: sign into a report (`201`, the report); see [reports.md](reports.md) |
 
 Content goes through one route, `…/events`, with a typed event; the lifecycle has one route per
 action. Every write answers `200` with the inspection as it now is, including its new `sequence`.
+An inspection also carries its `revision` (1 for a first draft), what it `revises` (a revision's
+report, hash and reason) and, once signed, its `report_id`; its draft carries the declared
+`outcome`.
 
 ```http
 POST /v1/inspections/5b2e…/events
@@ -399,13 +437,14 @@ the same responses once identifiers, hashes and times are masked.
 
 Errors use the usual envelope: `403 forbidden`, `not_owner` or `outside_office`; `404 not_found` or
 `nothing_waiting`; `409 inspection_exists` (with the `inspection_id`), `inspection_changed` (with
-the `current_sequence`), `correction_exists` (with the `correction_id`), `inspection_not_open`,
+the `current_sequence`), `correction_exists` (with the `correction_id`), `report_exists` (with the
+`report_id`), `inspection_blocked` (with the blockers), `inspection_not_open`,
 `inspection_unreadable`, `no_active_taxonomy`, `no_active_settings` or `no_active_policy`;
 `422 invalid_request`.
 
 ## Storage and integrity
 
-Migration 0005 adds two tables.
+Migration 0005 adds two tables; migration 0006 adds the reports ([reports.md](reports.md#storage-and-integrity)).
 
 | Table | Holds |
 |---|---|
@@ -418,8 +457,8 @@ hash `000…0`. `verify_chain` is pure: the events must be numbered from 1 witho
 name the hash of the one before and match its own content; `chain_status` also requires the chain
 to end exactly at the inspection's head (`last_sequence`, `last_hash`), so an event stored past the
 head, or a tail removed behind it, is reported where it starts. Reading an inspection also checks
-that its first event and every take-over are the events whose hashes the audit log recorded. An
-inspection that fails any of these, does not fold or disagrees with its row answers
+that its first event, every take-over and its `signed` event are the events whose hashes the audit
+log recorded. An inspection that fails any of these, does not fold or disagrees with its row answers
 `409 inspection_unreadable` and is logged for an operator; the events route still returns the
 chain, with `meta.valid` and `meta.first_invalid_sequence`.
 
@@ -427,8 +466,8 @@ chain, with `meta.valid` and `meta.first_invalid_sequence`.
 keyed: whoever can write the tables with the service's role can append an event in the owner's
 name, chain it and move the head, and the draft reads. What cannot pass unseen is changing or
 removing an event already written, rewriting the chain from its start, or a take-over without its
-audit entry. Signing, with the report, signs the head with the platform key and records it in the
-audit log, which binds the whole draft.
+audit entry. Signing puts the head of the chain in the report, signs the report's hash with the
+platform key and records it in the audit log, which binds the whole draft.
 
 On PostgreSQL, triggers refuse:
 
@@ -439,11 +478,13 @@ On PostgreSQL, triggers refuse:
 - changing an inspection without appending an event: its head only moves forward, and only to the
   last event stored;
 - any change to a signed inspection, and any event added to one;
+- moving an inspection to `signed` other than from `open`, without `closed_at`, or without its
+  report at the same head (migration 0006);
 - an event that does not follow the last one or does not name its hash;
 - updating, deleting or truncating inspections or their events.
 
-CHECK constraints hold even with the triggers switched off: a known status, `closed_at` only on a
-signed inspection, and sequences that are not negative. As for every trigger, a role that owns the
+CHECK constraints hold even with the triggers switched off: a known status, `closed_at` only and
+always on a signed inspection (the second since 0006), and sequences that are not negative. As for every trigger, a role that owns the
 tables can remove them; see `SECURITY.md`.
 
 **Grants.** Run the service as a role that owns nothing. For inspections it needs:
@@ -452,6 +493,7 @@ tables can remove them; see `SECURITY.md`.
 |---|---|
 | `inspections` | `SELECT`, `INSERT`, `UPDATE` |
 | `inspection_events` | `SELECT`, `INSERT` |
+| `inspection_reports` | `SELECT`, `INSERT` |
 | `decisions` | `SELECT`, and `UPDATE (id)` |
 | `audit_log` | `SELECT`, `INSERT` |
 | `audit_head` | `SELECT`, `UPDATE` |
@@ -460,5 +502,7 @@ tables can remove them; see `SECURITY.md`.
 with `USAGE` on the schema. Opening locks a decision row with `SELECT … FOR NO KEY UPDATE`, the
 weakest lock that keeps two openings of a declaration apart. PostgreSQL allows every row lock only
 to a role with `UPDATE` on at least one column of the table, hence `UPDATE (id)` on `decisions`;
-the triggers still refuse every update of a decision. `tests/api/test_inspection_grants.py` opens,
-starts and writes as such a role, and shows the lock refused without that column grant.
+the triggers still refuse every update of a decision. Revising a report locks its signed
+inspection's row the same way, which the `UPDATE` grant on `inspections` allows.
+`tests/api/test_inspection_grants.py` opens, starts, writes, signs, revises and verifies as such a
+role, and shows the lock refused without that column grant.

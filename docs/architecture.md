@@ -46,6 +46,7 @@ decision policy, decisions and the audit log. Everything else is a plugin reache
 | `index` | The decision index: narrow append-only rows per decision, the control-group unit, the amendment flag and the repair command |
 | `outcomes` | The finding taxonomy and its versions; see [outcomes.md](outcomes.md) |
 | `inspections` | Inspection drafts: hash-chained events, their pure fold and checks, ownership, lists and "start next"; see [inspections.md](inspections.md) |
+| `reports` | Signed inspection reports: frozen inputs, the pure builder and renderer, the platform's signature, verification, revisions, and the latest report of each declaration for statistics; see [reports.md](reports.md) |
 | `configuration` | Deployment settings: languages, labels, inspection sections and checklists, and their versions; see [settings.md](settings.md) |
 | `plugins` | Contract, registry, signal client, delegated tokens |
 | `audit` | Hash-chained append-only log |
@@ -268,8 +269,9 @@ as_of)` counts a declaration as a member if **any** of its versions decided by `
 selected, once, at its **first selected version**. That version's segment and rate give its
 weight, since that is the probability it was drawn with. Its outcome is the latest inspection of
 the declaration, at any version, recorded by `as_of`; a member without one is non-response, not
-clean. Inspections arrive with 0.2's P2, which supplies the latest inspected version of each
-declaration through a typed parameter; the query keeps at most one per declaration.
+clean. Signed reports supply it, through a typed parameter (`InspectedVersions`): for each
+declaration, the version its latest report revision signed by `as_of` inspected; the query keeps at
+most one per declaration. A report on a declaration that was never drawn adds no member.
 
 ### Amendments after a control channel
 
@@ -295,7 +297,7 @@ analyst see where it happens. It detects; it changes nothing.
 ## Inspections
 
 An officer records what an inspection found in a **draft**, opened on a decision and owned by that
-officer until it is signed (the signed report comes next in 0.2). The draft is the fold of an
+officer until it is signed into a report ([below](#signed-reports)). The draft is the fold of an
 append-only, hash-chained log of events that belongs to the inspection: a pure reducer turns the
 events into the draft, and pure functions rank the finding types a correction proposes, check
 findings against the taxonomy in force at opening, and list the problems and the blockers to
@@ -315,7 +317,7 @@ sequenceDiagram
     A-->>O: the inspection, its problems and its new sequence
 ```
 
-- **Only opening and taking over are audited** (and, later, signing). Drafting appends to the
+- **Only opening, taking over and signing are audited.** Drafting appends to the
   inspection's own chain, so autosaves never wait for the audit log's lock.
 - **An inspection is of a declaration.** It is opened on the latest decided version and follows
   the strictest outcome among the versions, so an amendment never lowers the control.
@@ -329,6 +331,42 @@ sequenceDiagram
 - **No draw.** An inspection embeds the officer view of its controlling decision, whoever reads
   it, and the waiting list carries no reasons; "start next" serves the oldest declaration first,
   and opening another one needs a reason, which the audit log records.
+
+## Signed reports
+
+Signing freezes an inspection into one report row, in one transaction with the inspection's last
+event (`signed`), its move to `signed` and the audit entry `inspection.signed`. The report is
+built from the frozen inputs by a pure, versioned function, signed with the platform key, and can
+be verified later like a decision.
+
+```mermaid
+sequenceDiagram
+    participant O as Officer
+    participant A as API
+    participant K as Kernel (pure)
+    participant D as Database
+    O->>A: POST /v1/inspections/{id}/sign (expected_sequence)
+    A->>D: lock the inspection, read its events
+    A->>K: fold, check the blockers, apply the signed event
+    A->>K: freeze the inputs, build the report, hash it
+    A->>A: sign the hash (platform key, JWS)
+    A->>D: signed event, report row, inspection signed, audit entry (one transaction)
+    A-->>O: the report, rendered in the official language
+```
+
+- **Frozen inputs.** The folded draft, the documents checked, the times, the versions of the
+  taxonomy, settings, policy and report builder, the chain's head and the signer. The report reads
+  nothing else but the taxonomy and settings versions they name.
+- **Code-based JSON.** The report holds codes and values. `render` gives the words in the
+  official report language, or a courtesy translation flagged `official: false`.
+- **Verification** builds the report again with the builder version it names and checks both
+  hashes, the signature (`key_unavailable` when its key is no longer published), the audit entry
+  and the inspection's chain; differences are named `report.*`.
+- **Revisions.** A correction opens a new draft seeded from the last report, and signing it gives
+  revision n + 1, which supersedes revision n. Both are kept; PostgreSQL triggers refuse any change
+  to a report.
+
+See [reports.md](reports.md).
 
 ## Governance of change
 
@@ -382,6 +420,10 @@ references unknown, so the referencing rules stop firing, without a warning from
 - **Inspections.** Each inspection's events form their own hash chain, which reading verifies. On
   PostgreSQL, triggers keep the events append-only and chained, let an inspection change only by
   appending an event, and freeze a signed inspection.
+- **Reports.** A report's hash is signed with the platform key (a compact JWS anyone can check
+  with the JWKS) and recorded in the audit log with the hash of its frozen inputs and the head of
+  its inspection's chain. On PostgreSQL, triggers refuse any change to a report and any report not
+  written as its inspection is signed. The intelligence list is never shown to officers.
 - **Limits.** No rate limiting and no circuit breaker around plugins; a slow plugin delays each
   decision up to its timeout; every audited write takes one lock on the audit head, which
   serialises them (drafting an inspection is not audited and does not take it); the interactive
@@ -403,15 +445,15 @@ precedence over `decisions:inspect`, so a token delegated by an officer gets the
 | `decisions:inspect` (full view) | | | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `decisions:instruct` (officer view) | | ✓ | | | | | ✓ |
 | `decisions:verify` | | | | | ✓ | ✓ | |
-| `rules:read` | | | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `rules:read` (also the intelligence list, except for officers) | | | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `rules:write` | | | ✓ | | | | |
 | `rules:approve` | | | | ✓ | | | |
 | `rules:pause` | | | | ✓ | ✓ | | |
 | `policies:read` | | | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `policies:write` | | | | | ✓ | | |
 | `policies:approve` | | | | | ✓ | | |
-| `outcomes:read` (reads the finding taxonomy and inspections) | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓, without owners and actors |
-| `outcomes:record` (opens, takes over and writes inspections) | | ✓ | | | | | |
+| `outcomes:read` (reads the finding taxonomy, inspections and reports, and verifies reports) | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓, without owners, actors and signers |
+| `outcomes:record` (opens, takes over, writes and signs inspections, and revises reports) | | ✓ | | | | | |
 | `taxonomy:write` | | | | | ✓ | | |
 | `taxonomy:approve` | | | | | ✓ | | |
 | `settings:read` (reads the deployment settings) | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -504,6 +546,15 @@ erDiagram
         json payload
         string hash
     }
+    INSPECTION_REPORT {
+        string id PK
+        string inspection_id
+        int revision
+        string supersedes
+        json frozen_inputs
+        string report_sha256
+        string signature
+    }
     POLICY_VERSION ||--o{ DECISION : "decided under"
     RULE_VERSION }o--o{ DECISION : "evaluated in"
     DECISION ||--|| DECISION_FACT : "indexed as"
@@ -512,6 +563,8 @@ erDiagram
     DECISION_FACT ||--o{ DECISION_SIGNAL_SCORE : "scored by"
     DECISION ||--o{ INSPECTION : "inspected by"
     INSPECTION ||--|{ INSPECTION_EVENT : "folded from"
+    INSPECTION ||--o| INSPECTION_REPORT : "signed into"
+    INSPECTION_REPORT |o--o| INSPECTION_REPORT : "supersedes"
 ```
 
 ## Deployment
