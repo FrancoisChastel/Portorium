@@ -1,0 +1,282 @@
+{
+  "languages": {
+    "enabled": [
+      "en",
+      "fr"
+    ],
+    "default": "en"
+  },
+  "report_language": "en",
+  "labels": {
+    "channels": {
+      "green": {
+        "name": {
+          "en": "Green channel",
+          "fr": "Circuit vert"
+        },
+        "instruction": {
+          "en": "Release the goods without inspection",
+          "fr": "Accordez la mainlevée sans contrôle"
+        }
+      },
+      "orange": {
+        "name": {
+          "en": "Orange channel",
+          "fr": "Circuit orange"
+        },
+        "instruction": {
+          "en": "Check the documents before release",
+          "fr": "Contrôlez les documents avant la mainlevée"
+        }
+      },
+      "red": {
+        "name": {
+          "en": "Red channel",
+          "fr": "Circuit rouge"
+        },
+        "instruction": {
+          "en": "Examine the goods before release",
+          "fr": "Examinez les marchandises avant la mainlevée"
+        }
+      }
+    },
+    "control_types": {
+      "none": {
+        "name": {
+          "en": "No control",
+          "fr": "Aucun contrôle"
+        },
+        "instruction": {
+          "en": "No inspection is required",
+          "fr": "Aucun contrôle n'est requis"
+        }
+      },
+      "documentary": {
+        "name": {
+          "en": "Documentary control",
+          "fr": "Contrôle documentaire"
+        },
+        "instruction": {
+          "en": "Check the declaration against its supporting documents",
+          "fr": "Contrôlez la déclaration au regard des documents d'accompagnement"
+        }
+      },
+      "scanner": {
+        "name": {
+          "en": "Scanner inspection",
+          "fr": "Contrôle au scanner"
+        },
+        "instruction": {
+          "en": "Scan the goods",
+          "fr": "Scannez les marchandises"
+        }
+      },
+      "physical": {
+        "name": {
+          "en": "Physical examination",
+          "fr": "Visite physique"
+        },
+        "instruction": {
+          "en": "Examine the goods",
+          "fr": "Procédez à la visite des marchandises"
+        }
+      }
+    }
+  },
+  "control_types": {
+    "none": {
+      "sections": [],
+      "checklist": []
+    },
+    "documentary": {
+      "sections": [
+        "documents"
+      ],
+      "checklist": [
+        {
+          "id": "invoice_values",
+          "label": {
+            "en": "Check the commercial invoice against the declared values, quantities and descriptions.",
+            "fr": "Comparez la facture commerciale aux valeurs, quantités et désignations déclarées."
+          }
+        },
+        {
+          "id": "valuation_costs",
+          "label": {
+            "en": "Check that freight, insurance and other costs are correctly included in the customs value.",
+            "fr": "Vérifiez que le fret, l'assurance et les autres frais sont correctement inclus dans la valeur en douane."
+          }
+        },
+        {
+          "id": "transport_document",
+          "label": {
+            "en": "Check the transport document against the declared packages, weights and marks.",
+            "fr": "Rapprochez le titre de transport des colis, poids et marques déclarés."
+          }
+        },
+        {
+          "id": "tariff_classification",
+          "label": {
+            "en": "Check that the tariff classification matches the description of the goods.",
+            "fr": "Vérifiez que le classement tarifaire correspond à la désignation des marchandises."
+          }
+        },
+        {
+          "id": "origin_documents",
+          "label": {
+            "en": "Check the certificate or proof of origin against the declared origin and any preference claimed.",
+            "fr": "Vérifiez le certificat ou la preuve d'origine au regard de l'origine déclarée et de la préférence demandée."
+          }
+        },
+        {
+          "id": "licences",
+          "label": {
+            "en": "Check that the licences, permits and certificates the goods require are present and valid.",
+            "fr": "Vérifiez que les licences, autorisations et certificats exigés pour les marchandises sont présents et valides."
+          }
+        }
+      ]
+    },
+    "scanner": {
+      "sections": [
+        "documents",
+        "seals",
+        "scanner_result"
+      ],
+      "checklist": [
+        {
+          "id": "seal_numbers",
+          "label": {
+            "en": "Check that the seal numbers match the transport document before scanning.",
+            "fr": "Vérifiez que les numéros de scellés correspondent au titre de transport avant le passage au scanner."
+          }
+        },
+        {
+          "id": "image_matches_goods",
+          "label": {
+            "en": "Compare the image with the declared goods: nature, quantity and packing.",
+            "fr": "Comparez l'image aux marchandises déclarées : nature, quantité et conditionnement."
+          }
+        },
+        {
+          "id": "density_anomalies",
+          "label": {
+            "en": "Look for anomalies: unexpected densities, false walls or floors, hidden compartments.",
+            "fr": "Recherchez les anomalies : densités inattendues, doubles parois ou doubles fonds, caches aménagées."
+          }
+        },
+        {
+          "id": "undeclared_goods",
+          "label": {
+            "en": "Look for goods that do not appear in the declaration.",
+            "fr": "Recherchez les marchandises qui ne figurent pas dans la déclaration."
+          }
+        },
+        {
+          "id": "refer_if_doubtful",
+          "label": {
+            "en": "If the image is unclear or shows an anomaly, record it and refer the goods for physical examination.",
+            "fr": "Si l'image est douteuse ou révèle une anomalie, consignez-la et orientez les marchandises vers une visite physique."
+          }
+        }
+      ]
+    },
+    "physical": {
+      "sections": [
+        "documents",
+        "seals",
+        "physical_examination",
+        "samples",
+        "declarant_presence"
+      ],
+      "physical_scopes": [
+        {
+          "id": "full_unloading",
+          "label": {
+            "en": "Full unloading",
+            "fr": "Dépotage total"
+          }
+        },
+        {
+          "id": "partial_unloading",
+          "label": {
+            "en": "Partial unloading",
+            "fr": "Dépotage partiel"
+          }
+        },
+        {
+          "id": "door_examination",
+          "label": {
+            "en": "Examination at the container door",
+            "fr": "Visite à la porte du conteneur"
+          }
+        },
+        {
+          "id": "selected_packages",
+          "label": {
+            "en": "Selected packages opened",
+            "fr": "Ouverture de colis choisis par sondage"
+          }
+        }
+      ],
+      "checklist": [
+        {
+          "id": "seals_intact",
+          "label": {
+            "en": "Check that the seals are intact and match the numbers on the transport document.",
+            "fr": "Vérifiez que les scellés sont intacts et que leurs numéros correspondent au titre de transport."
+          }
+        },
+        {
+          "id": "package_count",
+          "label": {
+            "en": "Count the packages and compare the count with the number declared.",
+            "fr": "Comptez les colis et comparez le résultat au nombre déclaré."
+          }
+        },
+        {
+          "id": "marks_and_numbers",
+          "label": {
+            "en": "Check the marks and numbers on the packages against the declaration and the transport document.",
+            "fr": "Vérifiez les marques et numéros des colis au regard de la déclaration et du titre de transport."
+          }
+        },
+        {
+          "id": "goods_match_description",
+          "label": {
+            "en": "Compare the goods with their declared description, quantity and tariff classification.",
+            "fr": "Comparez les marchandises à leur désignation, leur quantité et leur classement tarifaire déclarés."
+          }
+        },
+        {
+          "id": "origin_marking",
+          "label": {
+            "en": "Check the origin marking and the labels on the goods.",
+            "fr": "Vérifiez le marquage d'origine et l'étiquetage des marchandises."
+          }
+        },
+        {
+          "id": "prohibited_goods",
+          "label": {
+            "en": "Look for prohibited or restricted goods and for counterfeits.",
+            "fr": "Recherchez les marchandises prohibées ou soumises à restriction et les contrefaçons."
+          }
+        },
+        {
+          "id": "samples",
+          "label": {
+            "en": "Take samples when the nature or composition of the goods must be established by analysis.",
+            "fr": "Prélevez des échantillons lorsque la nature ou la composition des marchandises doit être établie par analyse."
+          }
+        },
+        {
+          "id": "reseal",
+          "label": {
+            "en": "Reseal the container after the examination and record the new seal numbers.",
+            "fr": "Apposez de nouveaux scellés après la visite et relevez leurs numéros."
+          }
+        }
+      ]
+    }
+  }
+}
