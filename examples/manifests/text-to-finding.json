@@ -1,0 +1,13 @@
+{
+  "id": "text-to-finding",
+  "name": "Text to finding",
+  "version": "0.1.0",
+  "kind": "assistant",
+  "base_url": "http://text-to-finding:8080",
+  "contract_version": "1",
+  "description": "Proposes up to four finding types, pre-filled, from one sentence an officer writes about an inspection. Works without a model; uses Claude when the operator configures credentials.",
+  "license": "AGPL-3.0-or-later",
+  "capabilities": ["text_to_findings"],
+  "timeout_ms": 12000,
+  "health_path": "/health"
+}

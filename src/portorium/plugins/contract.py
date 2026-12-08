@@ -11,13 +11,16 @@ Three kinds exist:
 * ``assistant`` — a conversational service the user reaches with a token
   delegated by the core (legal research, data analysis);
 * ``connector`` — bridges a declaration system to the core's API.
+
+An ``assistant`` may also declare capabilities: services the core itself calls, with a service
+token. ``text_to_findings`` is the only one (``portorium.plugins.suggest``).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AfterValidator,
@@ -26,12 +29,14 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    SerializerFunctionWrapHandler,
     StrictFloat,
     StrictInt,
     StrictStr,
     StringConstraints,
     TypeAdapter,
     ValidationError,
+    model_serializer,
     model_validator,
 )
 
@@ -60,6 +65,14 @@ class PluginKind(StrEnum):
     CONNECTOR = "connector"
 
 
+class Capability(StrEnum):
+    TEXT_TO_FINDINGS = "text_to_findings"
+    """Proposes findings from an officer's sentence: ``POST {base_url}/v1/findings/suggest``."""
+
+
+MAX_CAPABILITIES = 8
+
+
 class _Strict(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -77,16 +90,30 @@ class PluginManifest(_Strict):
     """Signals a ``signal_provider`` emits. The policy refers to ``<id>.<signal>``."""
     timeout_ms: int = Field(default=2000, ge=100, le=30_000)
     health_path: Annotated[str, StringConstraints(pattern=r"^/[A-Za-z0-9/_.-]*$")] = "/health"
+    capabilities: list[Capability] = Field(default_factory=list, max_length=MAX_CAPABILITIES)
+    """Services of an ``assistant`` that the core calls with a service token."""
 
     @model_validator(mode="after")
-    def _signals_match_kind(self) -> PluginManifest:
+    def _fits_its_kind(self) -> PluginManifest:
         if self.kind is PluginKind.SIGNAL_PROVIDER and not self.signals:
             raise ValueError("a signal_provider must declare at least one signal")
         if self.kind is not PluginKind.SIGNAL_PROVIDER and self.signals:
             raise ValueError("only a signal_provider may declare signals")
         if len(self.signals) != len(set(self.signals)):
             raise ValueError("signals must not contain duplicates")
+        if self.capabilities and self.kind is not PluginKind.ASSISTANT:
+            raise ValueError("only an assistant may declare capabilities")
+        if len(self.capabilities) != len(set(self.capabilities)):
+            raise ValueError("capabilities must not contain duplicates")
         return self
+
+    @model_serializer(mode="wrap")
+    def _without_empty_capabilities(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A manifest without capabilities is stored, and hashed, exactly as before they existed."""
+        stored: dict[str, Any] = handler(self)
+        if stored.get("capabilities") == []:
+            stored.pop("capabilities")
+        return stored
 
 
 class SignalRequest(_Strict):
