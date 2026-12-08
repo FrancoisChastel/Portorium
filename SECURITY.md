@@ -93,8 +93,9 @@ these does not hold is a valid vulnerability.
   rule version cannot approve or resume it. The person who created a policy, a taxonomy or a
   settings version cannot approve it, so a change to the deployment settings (its checklists,
   inspection sections and report language shape signed reports) needs two administrators. Holding
-  both roles does not get around the check. On PostgreSQL, a constraint also refuses a taxonomy or
-  settings version approved by its author, whatever writes it.
+  both roles does not get around the check. On PostgreSQL, a constraint also refuses a policy,
+  taxonomy or settings version approved by its author, and a rule version approved by its author
+  or its submitter, whatever writes it.
 - Only the author of a draft rule version can edit it, so nobody can rewrite someone else's draft
   and then approve what is in fact their own work.
 - A published rule version, an approved policy, an approved taxonomy or approved settings never
@@ -206,11 +207,16 @@ these does not hold is a valid vulnerability.
   - any change to the content of a rule version that has left draft;
   - any change to a policy document, and any change to a taxonomy or settings document, even in
     draft;
-  - a taxonomy or settings status change other than draft to active, draft to rejected and active
-    to superseded;
-  - rewriting the review of a taxonomy or settings version;
-  - inserting a taxonomy or settings version other than as a draft without a review, so none can
-    be written directly as active;
+  - a policy, taxonomy or settings status change other than draft to active, draft to rejected
+    and active to superseded;
+  - a rule status change other than draft to in review, in review to active or rejected, active
+    to paused and back, and active or paused to superseded or retired, so no version returns to
+    draft or is published without review;
+  - rewriting the review of a policy, taxonomy or settings version, or the submission or the
+    review of a rule version: each is written once, by the move that records it;
+  - inserting a policy, taxonomy or settings version other than as a draft without a review, or a
+    rule version other than as a draft without a submission or a review, so none can be written
+    directly as active;
   - any `UPDATE`, `DELETE` or `TRUNCATE` on an inspection's events, and an event that does not
     follow the last one or does not name its hash;
   - creating an inspection other than open and empty, changing what it was opened on, changing it
@@ -255,11 +261,18 @@ these does not hold is a valid vulnerability.
   can sign a report of their own: keep `PORTORIUM_SIGNING_KEY_PEM` out of the database's reach,
   and the retired key set where database administrators cannot write.
 
-  CHECK constraints on taxonomy and settings versions hold even with the triggers switched off: a
-  known status, a reviewer and a review time out of draft, and a reviewer other than the author for
-  an active or superseded version. Policy and rule versions have neither the insert trigger nor
-  these constraints yet: a statement run as the service's role can still insert an active policy
-  or rule version directly.
+  CHECK constraints hold even with the triggers switched off:
+  - on policy, taxonomy and settings versions: a known status; a reviewer and a review time out
+    of draft (and, for a policy, no review in draft); and a reviewer other than the author for an
+    active or superseded version;
+  - on rule versions: a known status; a submitter and a submission time out of draft, and none in
+    draft; a reviewer and a review time once reviewed, and no review in draft or in review; and a
+    reviewer other than the author and the submitter for an active, paused, superseded or retired
+    version.
+
+  A rejected version may name its author, who can withdraw their own work. The guards on policy
+  and rule versions came with migration 0007, which checks the rows a database already holds and
+  stops the upgrade, changing nothing, if any breaks a constraint (see `CHANGELOG.md`).
 
   See the limits below for what these triggers do not protect against.
 

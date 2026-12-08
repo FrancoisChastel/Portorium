@@ -264,6 +264,34 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   revision, and an inspection moving to `signed` other than from open, without `closed_at` or
   without its report. CHECK constraints hold with the triggers switched off. Grant the service's database role
   `SELECT` and `INSERT` on `inspection_reports`.
+- **Database migration 0007: policy and rule versions go through review.** Until now a statement
+  run as the service's role could insert an active policy or rule version, approve one as its own
+  author, move a published version back to draft or rewrite its review. On PostgreSQL, triggers
+  now refuse inserting a policy version other than as a draft without a review, or a rule version
+  other than as a draft without a submission or a review; any status move the services do not
+  make (for a policy, draft to active or rejected and active to superseded; for a rule, draft to
+  in review, in review to active or rejected, active to paused and back, and active or paused to
+  superseded or retired); and writing a submission or a review other than once, in the move that
+  records it. CHECK constraints hold with the triggers switched off: a known status, the
+  submission and the review present exactly when the status says they were recorded, and an
+  approved version reviewed by someone other than its author (and, for a rule, its submitter). An
+  author may still reject their own version. 0001's triggers are unchanged.
+  **Upgrade note: the upgrade checks the policy and rule versions already stored, and can stop.**
+  The constraints are added `NOT VALID`, every stored row is checked, and only then are they
+  validated. A database whose versions were all written through the API passes. If a row breaks
+  a constraint, the upgrade stops with a message naming the table, each row (`version 3`,
+  `R-0AE1C520BD version 1`) and the rule it breaks. It runs in one transaction, so nothing is
+  changed and the database stays at the revision it had: keep running the previous version. Then:
+  - find out how each row was written: its audit entries
+    (`GET /v1/audit?entity_type=policy&entity_id=<version>`, or `entity_type=rule` and the rule's
+    id) show whether it was created, submitted and reviewed through the API, and by whom; a row
+    without them was written outside the services;
+  - decide, with whoever answers for the deployment's controls, whether that version and the
+    decisions taken under it can be trusted;
+  - bringing a row into line is a change a database owner makes by hand: record it outside
+    Portorium, and never fill in a review that did not take place. The migration never rewrites a
+    row;
+  - run `portorium db upgrade` again.
 
 ### Changed
 
