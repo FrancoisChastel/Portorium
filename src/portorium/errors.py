@@ -90,3 +90,50 @@ class PayloadTooLarge(ApiError):
 class InvalidRequest(ApiError):
     status_code = 422
     code = "invalid_request"
+
+
+class NoActiveTaxonomy(Conflict):
+    code = "no_active_taxonomy"
+
+
+class NoActiveSettings(Conflict):
+    code = "no_active_settings"
+
+
+class NotOwner(ApiError):
+    """Only the officer who owns an inspection writes to it; another may take it over."""
+
+    status_code = 403
+    code = "not_owner"
+
+
+class OutsideOffice(ApiError):
+    """The caller's token is scoped to another office than the declaration's."""
+
+    status_code = 403
+    code = "outside_office"
+
+
+class InspectionExists(Conflict):
+    code = "inspection_exists"
+
+
+class InspectionChanged(Conflict):
+    """The inspection has events the client has not seen: it must reload before writing."""
+
+    code = "inspection_changed"
+
+
+class InspectionNotOpen(Conflict):
+    code = "inspection_not_open"
+
+
+class InspectionUnreadable(Conflict):
+    """An inspection's stored events do not verify or do not fold, so it cannot be shown or
+    written. Like an unreadable decision, it is for an operator to examine."""
+
+    code = "inspection_unreadable"
+
+
+class NothingWaiting(NotFound):
+    code = "nothing_waiting"

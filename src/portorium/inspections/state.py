@@ -1,0 +1,250 @@
+"""The content of an inspection draft: what the fold of its events gives.
+
+Every model is frozen. The reducer never changes a state; it returns a new one.
+See ``docs/inspections.md``.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from portorium.inspections.values import Code, Note, Observations, Reference
+from portorium.outcomes.taxonomy import CorrectablePath, Severity, TypeCode
+from portorium.rules.models import Code as ControlCode
+
+Status = Literal["open", "paused", "pending_external", "signed"]
+Answer = Literal["confirmed", "not_confirmed", "not_checked"]
+PendingReason = Literal["laboratory_analysis", "origin_verification", "valuation_query", "other"]
+ScanOutcome = Literal["clear", "anomaly", "not_conclusive"]
+ResolutionKind = Literal["confirmed", "other_type", "administrative"]
+"""A candidate confirmed, another type picked, or an administrative correction."""
+ProposalStatus = Literal["proposed", "confirmed", "rejected"]
+FindingDecision = Literal["confirmed", "other_type", "added"]
+"""What the officer did: confirmed what was proposed, chose another type, or added it."""
+DropReason = Literal[
+    "unknown_type", "undeclared_field", "invalid_value", "no_such_line", "not_line_level"
+]
+ClockKind = Literal["opened", "paused", "resumed", "pending_entered", "pending_left", "signed"]
+ItemId = Annotated[str, Field(max_length=16)]
+"""An identifier the server gives within one inspection: ``C1``, ``F3``, ``P2``."""
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class Candidate(_Frozen):
+    """A finding type a correction proposes, with what the correction fills in."""
+
+    type: TypeCode
+    rank: int
+    """1 for the best match."""
+    line_no: int | None = None
+    prefill: dict[str, str] = Field(default_factory=dict)
+
+
+class Resolution(_Frozen):
+    kind: ResolutionKind
+    finding_id: ItemId | None = None
+    justification: str | None = None
+    """Why an administrative correction proposes no finding."""
+
+
+class Correction(_Frozen):
+    id: ItemId
+    path: CorrectablePath
+    line_no: int | None = None
+    declared: str | None = None
+    found: str | None = None
+    justification: str | None = None
+    """Why a declared line was removed."""
+    candidates: list[Candidate] = Field(default_factory=list)
+    resolution: Resolution | None = None
+
+
+class CorrectionSource(_Frozen):
+    source: Literal["correction"] = "correction"
+    correction_id: ItemId
+
+
+class AutomaticSource(_Frozen):
+    source: Literal["automatic"] = "automatic"
+    proposal_id: ItemId
+    plugin_id: str
+    plugin_version: str
+    model_version: str | None = None
+
+
+class TextToFindingSource(_Frozen):
+    """A finding drafted from the officer's own sentence by the text-to-finding plugin (P9)."""
+
+    source: Literal["text_to_finding"] = "text_to_finding"
+    suggestion_id: str
+
+
+class OfficerSource(_Frozen):
+    source: Literal["officer"] = "officer"
+
+
+Provenance = Annotated[
+    CorrectionSource | AutomaticSource | TextToFindingSource | OfficerSource,
+    Field(discriminator="source"),
+]
+
+
+class Finding(_Frozen):
+    id: ItemId
+    type: TypeCode
+    line_no: int | None = None
+    fields: dict[str, str] = Field(default_factory=dict)
+    """Canonical values by field name; the line is ``line_no``."""
+    left_for_risk_office: list[str] = Field(default_factory=list)
+    """Fields the officer leaves for the risk office to complete."""
+    severity: Severity
+    locked: list[str] = Field(default_factory=list)
+    """Fields filled from the source, which the officer cannot change."""
+    provenance: Provenance
+    decision: FindingDecision
+
+
+class Proposal(_Frozen):
+    """A finding a signal provider proposed, as copied into the inspection when it opened."""
+
+    id: ItemId
+    plugin_id: str
+    plugin_version: str
+    model_version: str | None = None
+    type: TypeCode
+    line_no: int | None = None
+    prefill: dict[str, str] = Field(default_factory=dict)
+    confidence: float | None = None
+    rationale: str = ""
+    status: ProposalStatus = "proposed"
+    finding_id: ItemId | None = None
+    rejection: str | None = None
+
+
+class Dropped(_Frozen):
+    """Something a plugin proposed that the taxonomy in force did not accept."""
+
+    plugin_id: str
+    index: int
+    """Position of the proposal in the plugin's answer."""
+    type: str
+    field: str | None = None
+    """``None`` when the whole proposal was dropped."""
+    reason: DropReason
+
+
+class ReasonCheck(_Frozen):
+    reason: str
+    """``rule:<rule id>@<version>`` or ``signal:<plugin id>.<signal>``."""
+    answer: Answer | None = None
+    """Never pre-answered."""
+
+
+class ChecklistTick(_Frozen):
+    item: Code
+    ticked: bool = False
+
+
+class Scan(_Frozen):
+    result: ScanOutcome
+    note: Note | None = None
+
+
+class Sample(_Frozen):
+    reference: Reference
+    description: Note | None = None
+
+
+class Intelligence(_Frozen):
+    category: Code
+    note: Note
+
+
+class Details(_Frozen):
+    """What the officer reports about how the inspection went. Unset until written."""
+
+    control_performed: ControlCode | None = None
+    scope: Code | None = None
+    scan: Scan | None = None
+    declarant_present: bool | None = None
+    declarant_acknowledged: bool | None = None
+    seals_broken: list[Reference] = Field(default_factory=list, max_length=100)
+    seals_applied: list[Reference] = Field(default_factory=list, max_length=100)
+    samples: list[Sample] = Field(default_factory=list, max_length=50)
+    documents_checked: list[Annotated[int, Field(ge=0)]] = Field(
+        default_factory=list, max_length=200
+    )
+    """Positions in the declaration's ``documents``."""
+    observations: Observations | None = None
+    intelligence: Intelligence | None = None
+
+
+class Pending(_Frozen):
+    reason: PendingReason
+    note: Note | None = None
+    expected_on: date
+    since: datetime
+
+
+class TimeNote(_Frozen):
+    note: Note
+    at: datetime
+
+
+class ClockEntry(_Frozen):
+    kind: ClockKind
+    at: datetime
+
+
+class InspectionState(_Frozen):
+    inspection_id: str
+    decision_id: str
+    declaration_id: str
+    declaration_version: int
+    office: str
+    control_type: str
+    """The decision's control type, whose checklist the inspection follows."""
+    taxonomy_version: int
+    settings_version: int
+    policy_version: int
+    status: Status
+    owner: str
+    sequence: int
+    hash: str
+    opened_at: datetime
+    updated_at: datetime
+    clock: list[ClockEntry]
+    pending: Pending | None = None
+    time_notes: list[TimeNote] = Field(default_factory=list)
+    corrections: list[Correction] = Field(default_factory=list)
+    findings: list[Finding] = Field(default_factory=list)
+    proposals: list[Proposal] = Field(default_factory=list)
+    dropped: list[Dropped] = Field(default_factory=list)
+    reason_checks: list[ReasonCheck] = Field(default_factory=list)
+    checklist: list[ChecklistTick] = Field(default_factory=list)
+    details: Details = Field(default_factory=Details)
+    corrections_made: int = 0
+    """How many corrections were ever recorded, so an identifier is never reused."""
+    findings_made: int = 0
+
+    def correction(self, correction_id: str) -> Correction | None:
+        return next((item for item in self.corrections if item.id == correction_id), None)
+
+    def finding(self, finding_id: str) -> Finding | None:
+        return next((item for item in self.findings if item.id == finding_id), None)
+
+    def proposal(self, proposal_id: str) -> Proposal | None:
+        return next((item for item in self.proposals if item.id == proposal_id), None)
+
+    def added_lines(self) -> set[int]:
+        return {
+            item.line_no
+            for item in self.corrections
+            if item.path == "line.added" and item.line_no is not None
+        }

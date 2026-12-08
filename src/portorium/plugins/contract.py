@@ -18,7 +18,17 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AnyHttpUrl,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictFloat,
+    StrictInt,
+    StrictStr,
+    StringConstraints,
+    model_validator,
+)
 
 from portorium.declarations.models import MAX_LINE_ITEMS, Declaration
 
@@ -97,9 +107,9 @@ ProposedType = Annotated[str, StringConstraints(pattern=_PRINTABLE % 32)]
 """Printable ASCII; whether it names a finding type is checked when an inspection opens."""
 ProposedField = Annotated[str, StringConstraints(pattern=_PRINTABLE % 64)]
 ProposedValue = (
-    Annotated[str, StringConstraints(max_length=2000)]
-    | int
-    | Annotated[float, Field(allow_inf_nan=False)]
+    Annotated[StrictStr, StringConstraints(max_length=2000)]
+    | StrictInt
+    | Annotated[StrictFloat, Field(allow_inf_nan=False)]
 )
 
 

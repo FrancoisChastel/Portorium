@@ -98,6 +98,7 @@ def test_a_proposal_needs_only_a_type() -> None:
         PROPOSAL | {"type": ""},
         PROPOSAL | {"prefill": {"has space": "x"}},
         PROPOSAL | {"prefill": {"found_value": [1]}},
+        PROPOSAL | {"prefill": {"found_value": True}},
         PROPOSAL | {"rationale": "x" * 1001},
     ],
     ids=[
@@ -107,6 +108,7 @@ def test_a_proposal_needs_only_a_type() -> None:
         "empty-type",
         "key-with-space",
         "list-value",
+        "boolean-value",
         "long-rationale",
     ],
 )
