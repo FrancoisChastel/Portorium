@@ -55,7 +55,7 @@ def _parse_private_key(pem: str) -> rsa.RSAPrivateKey:
     return key
 
 
-def _thumbprint(n: str, e: str) -> str:
+def thumbprint(n: str, e: str) -> str:
     """RFC 7638 JWK thumbprint, used as the key id."""
     canonical = json.dumps({"e": e, "kty": "RSA", "n": n}, sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(canonical.encode("ascii")).digest()
@@ -75,7 +75,7 @@ class PlatformKeys:
             "e": e,
             "alg": SIGNING_ALGORITHM,
             "use": "sig",
-            "kid": _thumbprint(n, e),
+            "kid": thumbprint(n, e),
         }
 
     @classmethod

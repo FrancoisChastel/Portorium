@@ -115,6 +115,27 @@ def recomputed_hash(entry: AuditEntry) -> str:
     )
 
 
+def linked(session: Session, entry: AuditEntry) -> bool:
+    """Whether ``entry`` is intact and in its place in the chain: its hash matches its content, it
+    names the hash of the entry before it, and the entry after it (or the head, for the last one)
+    names its hash. Cheaper than ``verify``, which walks the whole chain."""
+    if entry.hash != recomputed_hash(entry):
+        return False
+    previous = session.get(AuditEntry, entry.seq - 1)
+    expected_previous = GENESIS_HASH if entry.seq == 1 else (previous and previous.hash)
+    if entry.prev_hash != expected_previous:
+        return False
+    # The head first: an entry appended between the two reads then shows as the next entry,
+    # whereas read the other way round it would leave the last entry looking unlinked.
+    head = session.get(AuditHead, _HEAD_ID, populate_existing=True)
+    if head is None or head.last_seq < entry.seq:
+        return False
+    if head.last_seq == entry.seq:
+        return head.last_hash == entry.hash
+    following = session.get(AuditEntry, entry.seq + 1, populate_existing=True)
+    return following is not None and following.prev_hash == entry.hash
+
+
 def verify(session: Session) -> ChainStatus:
     """Walk the chain from the first entry and compare its tip with the head.
 

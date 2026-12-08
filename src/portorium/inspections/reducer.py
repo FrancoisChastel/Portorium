@@ -20,7 +20,9 @@ from portorium.inspections import drafting
 from portorium.inspections.events import (
     Event,
     Opened,
+    OpenedAsRevision,
     PendingEntered,
+    Signed,
     TakenOver,
     TimeNoteAdded,
 )
@@ -53,6 +55,23 @@ def _opened(event: Event, payload: Opened) -> InspectionState:
     )
 
 
+def _opened_as_revision(event: Event, payload: OpenedAsRevision) -> InspectionState:
+    """A revision starts open, owned by whoever opened it, with the draft it corrects."""
+    seeded = payload.draft
+    return InspectionState(
+        inspection_id=event.inspection_id,
+        **payload.model_dump(exclude={"kind", "draft"}),
+        **{name: getattr(seeded, name) for name in type(seeded).model_fields},
+        status="open",
+        owner=event.actor,
+        sequence=event.sequence,
+        hash=event.hash,
+        opened_at=event.at,
+        updated_at=event.at,
+        clock=[ClockEntry(kind="opened", at=event.at)],
+    )
+
+
 def _moved(
     state: InspectionState, at: datetime, kind: ClockKind, start: Status, end: Status
 ) -> InspectionState:
@@ -80,6 +99,15 @@ def _pending_left(state: InspectionState, event: Event) -> InspectionState:
     return moved.model_copy(update={"pending": None})
 
 
+def _signed(state: InspectionState, event: Event) -> InspectionState:
+    """Only an open inspection is signed, and only by its owner (checked by ``apply``)."""
+    moved = _moved(state, event.at, "signed", "open", "signed")
+    payload = cast(Signed, event.payload)
+    if payload.revision != state.revision:
+        raise InvalidRequest(f"This draft is revision {state.revision}.")
+    return moved.model_copy(update={"report_id": payload.report_id})
+
+
 _Lifecycle = Callable[[InspectionState, Event], InspectionState]
 _LIFECYCLE: dict[str, _Lifecycle] = {
     "taken_over": _taken_over,
@@ -87,6 +115,7 @@ _LIFECYCLE: dict[str, _Lifecycle] = {
     "resumed": lambda state, event: _moved(state, event.at, "resumed", "paused", "open"),
     "pending_entered": _pending_entered,
     "pending_left": _pending_left,
+    "signed": _signed,
 }
 """Events that may be written whatever the inspection's status, until it is signed."""
 
@@ -104,6 +133,7 @@ _DRAFTING: dict[str, _Drafting] = {
     "reason_checked": drafting.reason_checked,
     "checklist_ticked": drafting.checklist_ticked,
     "details_updated": drafting.details_updated,
+    "outcome_declared": drafting.outcome_declared,
 }
 """Events that write the draft, only while the inspection is open."""
 
@@ -120,10 +150,12 @@ def _draft(state: InspectionState, event: Event) -> InspectionState:
 def apply(state: InspectionState | None, event: Event) -> InspectionState:
     """The state after ``event``. Raises ``InvalidRequest``, ``InspectionNotOpen`` or
     ``NotOwner`` when the event cannot follow ``state``."""
-    if isinstance(event.payload, Opened):
+    if isinstance(event.payload, Opened | OpenedAsRevision):
         if state is not None:
             raise InvalidRequest("The inspection is already open.")
-        return _opened(event, event.payload)
+        if isinstance(event.payload, Opened):
+            return _opened(event, event.payload)
+        return _opened_as_revision(event, event.payload)
     if state is None:
         raise InvalidRequest("An inspection starts with the event that opens it.")
     if state.status == "signed":

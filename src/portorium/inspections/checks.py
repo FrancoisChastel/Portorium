@@ -9,7 +9,11 @@ A draft may be incomplete while the officer works, so these are reported, not re
 - an automatic finding neither confirmed nor rejected;
 - a reason not answered;
 - no control performed, or a scope that is not one of the control performed;
-- a correction not resolved: it must propose a finding or be an administrative correction.
+- a correction not resolved: it must propose a finding or be an administrative correction;
+- evidence on an inspection the officer says was not performed: a finding, a correction, a
+  reason answered ``confirmed`` or ``not_confirmed``, or a ticked checklist item;
+- an infraction among the findings of an inspection the officer calls inconclusive: the result
+  would hide it.
 
 Each of these blocks signing. Two problems do not: an unticked checklist item, reported so that
 it stays visible (the report lists it), and a version of the declaration decided after the
@@ -151,6 +155,40 @@ def _details(state: InspectionState, settings: SettingsDocument) -> Iterator[Pro
             )
 
 
+def _evidence(state: InspectionState) -> list[str]:
+    """What shows that an inspection was performed: its findings, corrections, reasons it
+    confirmed or not, and ticked checklist items."""
+    answered = [c.reason for c in state.reason_checks if c.answer in ("confirmed", "not_confirmed")]
+    return [
+        *(finding.id for finding in state.findings),
+        *(correction.id for correction in state.corrections),
+        *answered,
+        *(tick.item for tick in state.checklist if tick.ticked),
+    ]
+
+
+def _outcome(state: InspectionState, kinds: dict[str, FindingType]) -> Iterator[Problem]:
+    outcome = state.outcome
+    if outcome is None:
+        return
+    if outcome.result == "not_performed" and (evidence := _evidence(state)):
+        yield Problem(
+            code="not_performed_with_evidence",
+            blocking=True,
+            message="An inspection that was not performed records no finding, correction, "
+            "answered reason or ticked item.",
+            about=evidence,
+        )
+    infractions = [f.id for f in state.findings if kinds[f.type].infraction]
+    if outcome.result == "inconclusive" and infractions:
+        yield Problem(
+            code="inconclusive_with_infraction",
+            blocking=True,
+            message="An infraction was found, so the result is an irregularity, not inconclusive.",
+            about=infractions,
+        )
+
+
 def _newer(state: InspectionState, newest_version: int | None) -> Iterator[Problem]:
     if newest_version is not None and newest_version > state.declaration_version:
         yield Problem(
@@ -177,6 +215,7 @@ def problems(
     return [
         *_findings(state, snapshot, kinds),
         *_undecided(state),
+        *_outcome(state, kinds),
         *_details(state, settings),
         *_newer(state, newest_version),
     ]

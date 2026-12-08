@@ -23,6 +23,9 @@ from portorium.inspections.chain import event_hash
 from portorium.inspections.state import (
     Answer,
     Candidate,
+    ChecklistTick,
+    Correction,
+    DeclaredOutcome,
     Details,
     Dropped,
     Finding,
@@ -30,7 +33,9 @@ from portorium.inspections.state import (
     Opening,
     PendingReason,
     Proposal,
+    ReasonCheck,
     Resolution,
+    Revises,
 )
 from portorium.inspections.values import Code, Note
 from portorium.outcomes.taxonomy import CorrectablePath
@@ -63,6 +68,55 @@ class Opened(_Payload):
     checklist: list[Code]
     proposals: list[Proposal]
     dropped: list[Dropped]
+    revision: int = Field(default=1, ge=1)
+    """Above 1 when a newer controlled version is inspected after a signed report."""
+    revises: Revises | None = None
+    """The report that revision supersedes."""
+
+
+class SeededDraft(BaseModel):
+    """The draft a revision starts from: the folded draft of the report it corrects."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    corrections: list[Correction]
+    findings: list[Finding]
+    proposals: list[Proposal]
+    dropped: list[Dropped]
+    reason_checks: list[ReasonCheck]
+    checklist: list[ChecklistTick]
+    details: Details
+    outcome: DeclaredOutcome | None
+    corrections_made: int
+    findings_made: int
+
+
+class OpenedAsRevision(_Payload):
+    """A new draft of a signed inspection: what the report it corrects was of, its draft, and
+    which report it corrects. Opened on the same decisions and versions in force."""
+
+    kind: Literal["opened_as_revision"] = "opened_as_revision"
+    decision_id: str
+    controlling_decision_id: str
+    declaration_id: str
+    declaration_version: int
+    office: str
+    control_type: str
+    taxonomy_version: int
+    settings_version: int
+    policy_version: int
+    opening: Opening
+    revision: int = Field(ge=2)
+    revises: Revises
+    draft: SeededDraft
+
+
+class Signed(_Payload):
+    """The last event of an inspection: the owner signed it into this report."""
+
+    kind: Literal["signed"] = "signed"
+    report_id: str
+    revision: int
 
 
 class TakenOver(_Payload):
@@ -173,6 +227,14 @@ class ChecklistTicked(_Payload):
     ticked: bool
 
 
+class OutcomeDeclared(_Payload):
+    """The officer chooses the result (inconclusive, not performed), or ``null`` lets the
+    findings give it again."""
+
+    kind: Literal["outcome_declared"] = "outcome_declared"
+    outcome: DeclaredOutcome | None
+
+
 class DetailsUpdated(_Payload):
     """The details given; those not given are unchanged."""
 
@@ -185,6 +247,8 @@ class DetailsUpdated(_Payload):
 
 Payload = Annotated[
     Opened
+    | OpenedAsRevision
+    | Signed
     | TakenOver
     | Paused
     | Resumed
@@ -202,13 +266,23 @@ Payload = Annotated[
     | FindingRemoved
     | ReasonChecked
     | ChecklistTicked
+    | OutcomeDeclared
     | DetailsUpdated,
     Field(discriminator="kind"),
 ]
 _PAYLOAD: TypeAdapter[Payload] = TypeAdapter(Payload)
 
 LIFECYCLE_KINDS = frozenset(
-    {"opened", "taken_over", "paused", "resumed", "pending_entered", "pending_left"}
+    {
+        "opened",
+        "opened_as_revision",
+        "taken_over",
+        "paused",
+        "resumed",
+        "pending_entered",
+        "pending_left",
+        "signed",
+    }
 )
 """Written by the server through their own routes, never sent as an event by a client."""
 

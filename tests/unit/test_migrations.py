@@ -240,5 +240,5 @@ def test_inspection_migration_can_be_rolled_back_and_applied_again_on_postgresql
         ]
     assert rolled_back == (False, 0)
     assert state() == (True, 3)
-    assert counts == [4, 3]
+    assert counts == [5, 3]  # 0005's four on inspections, and 0006's guard on signing
     assert _differences(engine) == []

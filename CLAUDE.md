@@ -42,6 +42,7 @@ src/portorium/
 ├── audit/          hash-chained append-only log
 ├── outcomes/       finding taxonomy: document, validation, versions and API
 ├── inspections/    inspection drafts: hash-chained events, pure fold and checks, lists, API
+├── reports/        signed reports: frozen inputs, pure builder and renderer, signature, revisions
 ├── configuration/  deployment settings: languages, labels, checklists, versions and API
 ├── auth/           token verification, roles and permissions, platform signing keys
 ├── settings.py     every setting, validated at startup

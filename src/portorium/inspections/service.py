@@ -3,8 +3,8 @@
 An inspection is stored as the head row and its events. Reading one verifies its chain, folds its
 events and checks that the head row agrees with the fold; a write does the same under a lock on the
 row, checks who writes and what they last saw, applies the new event and appends it. Drafting never
-touches the global audit log, whose lock serialises every audited write: only opening and taking
-over are audited (and, with the report, signing).
+touches the global audit log, whose lock serialises every audited write: only opening (of a first
+draft or of a revision), taking over and signing are audited.
 """
 
 from __future__ import annotations
@@ -57,7 +57,13 @@ from portorium.outcomes.taxonomy_service import get_taxonomy
 
 ENTITY = "inspection"
 OPENED, TAKEN_OVER = "inspection.opened", "inspection.taken_over"
-_AUDITED_KINDS = {"opened": OPENED, "taken_over": TAKEN_OVER}
+REVISION_OPENED, SIGNED = "inspection.revision_opened", "inspection.signed"
+_AUDITED_KINDS = {
+    "opened": OPENED,
+    "opened_as_revision": REVISION_OPENED,
+    "taken_over": TAKEN_OVER,
+    "signed": SIGNED,
+}
 """The events whose hash the audit log records."""
 logger = logging.getLogger(__name__)
 
@@ -224,9 +230,7 @@ def load(
     return Loaded(row, events, state, context, decision, controlling)
 
 
-def append(session: Session, row: Inspection, event: Event, state: InspectionState) -> None:
-    """Store ``event`` and move the head to it. The event is flushed first: on PostgreSQL the
-    head may only name an event that exists."""
+def store_event(session: Session, event: Event) -> None:
     session.add(
         InspectionEvent(
             inspection_id=event.inspection_id,
@@ -240,6 +244,11 @@ def append(session: Session, row: Inspection, event: Event, state: InspectionSta
         )
     )
     session.flush()
+
+
+def move_head(session: Session, row: Inspection, event: Event, state: InspectionState) -> None:
+    """Move the inspection's head to ``event``, which is stored, and its status and owner to
+    ``state``'s."""
     row.status = state.status
     row.owner = state.owner
     row.updated_at = event.at
@@ -248,7 +257,14 @@ def append(session: Session, row: Inspection, event: Event, state: InspectionSta
     session.flush()
 
 
-def _locked(
+def append(session: Session, row: Inspection, event: Event, state: InspectionState) -> None:
+    """Store ``event`` and move the head to it. The event is flushed first: on PostgreSQL the
+    head may only name an event that exists."""
+    store_event(session, event)
+    move_head(session, row, event, state)
+
+
+def locked(
     session: Session,
     inspection_id: str,
     principal: Principal,
@@ -296,7 +312,7 @@ def write(
 ) -> Loaded:
     """Append the event ``decide`` makes of the request, if the caller owns the inspection and
     has seen its last event."""
-    loaded = _locked(session, inspection_id, principal, expected_sequence, taking_over=False)
+    loaded = locked(session, inspection_id, principal, expected_sequence, taking_over=False)
     return _appended(session, loaded, decide(loaded.state, loaded.context), principal.subject)
 
 
@@ -304,7 +320,7 @@ def take_over(
     session: Session, inspection_id: str, principal: Principal, expected_sequence: int, reason: str
 ) -> Loaded:
     """Make the caller the owner, with a written reason; audited."""
-    loaded = _locked(session, inspection_id, principal, expected_sequence, taking_over=True)
+    loaded = locked(session, inspection_id, principal, expected_sequence, taking_over=True)
     previous = loaded.state.owner
     written = _appended(session, loaded, TakenOver(reason=reason), principal.subject)
     details = {

@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     sampling_seed: SecretStr
     sampling_seed_id: str = Field(min_length=1, max_length=64)
     signing_key_pem: SecretStr | None = None
+    report_retired_keys: str | None = None
+    """Retired keys that still check the reports they signed: a JWKS document, inline JSON or the
+    path of a file holding it, each key with its ``retired_at``."""
+    report_lost_key_ids: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    """Key ids whose public key is gone: their reports verify as ``key_unavailable``."""
     public_url: str = "http://localhost:8000"
     plugin_allowed_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
     plugin_token_ttl_seconds: int = Field(default=900, ge=1, le=86_400)
@@ -51,7 +56,9 @@ class Settings(BaseSettings):
         default_factory=lambda: ["https", "urn"]
     )
 
-    @field_validator("plugin_allowed_hosts", "document_reference_schemes", mode="before")
+    @field_validator(
+        "plugin_allowed_hosts", "document_reference_schemes", "report_lost_key_ids", mode="before"
+    )
     @classmethod
     def _parse_list(cls, value: object) -> object:
         """Accept ``a.example,b.example`` as well as a JSON list in the environment."""

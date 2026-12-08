@@ -9,6 +9,7 @@ import httpx
 from fastapi import Depends, Request
 
 from portorium.auth.keys import PlatformKeys
+from portorium.auth.report_keys import ReportKeys
 from portorium.settings import Settings
 
 
@@ -17,6 +18,8 @@ class AppContext:
     settings: Settings
     keys: PlatformKeys
     http: httpx.Client
+    report_keys: ReportKeys
+    """The keys signed reports are checked with: the current, retired and lost ones."""
 
 
 def get_context(request: Request) -> AppContext:
