@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.inspections_support import OFFICER, decide, in_force, opened
+from tests.inspections_support import OFFICER, OTHER_OFFICER, act, decide, in_force, opened, send
 from tests.support import bearer, data, enabled_plugin
 
 ASSISTANT = {
@@ -133,3 +133,23 @@ def test_an_officer_without_another_role_records_from_start_to_end(
 
     assert started.status_code == 201, started.text
     assert data(started)["owner"] == "officer-flo"
+
+
+def test_delegated_tokens_read_inspections_without_owner_or_actors(
+    client: TestClient, subject: dict[str, Any]
+) -> None:
+    inspection = data(client.get(f"/v1/inspections/{subject['id']}", headers=OFFICER))
+    issued = client.post("/v1/plugins/legal-assistant/token", headers=OFFICER)
+    delegated = {"Authorization": f"Bearer {data(issued)['token']}"}
+    act(client, inspection, "take-over", OTHER_OFFICER, reason="Covering the shift.")
+
+    read = data(client.get(f"/v1/inspections/{inspection['id']}", headers=delegated))
+    events = data(client.get(f"/v1/inspections/{inspection['id']}/events", headers=delegated))
+    listed = client.get("/v1/inspections", params={"status": "open"}, headers=delegated)
+    written = send(client, read, {"kind": "time_note_added", "note": "x"}, delegated)
+
+    assert read["owner"] is None
+    assert [event["actor"] for event in events] == [None, None]
+    assert [item["inspection"]["owner"] for item in data(listed)] == [None]
+    assert "officer-" not in read.__repr__() + repr(events) + listed.text
+    assert written.status_code == 403

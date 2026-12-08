@@ -342,30 +342,6 @@ def test_a_full_draft_through_the_api_has_no_blocker_left(
     )
 
 
-def test_delegated_tokens_read_inspections_without_owner_or_actors(
-    client: TestClient, inspection: dict[str, Any]
-) -> None:
-    from tests.support import enabled_plugin
-
-    enabled_plugin(
-        client, id="legal-assistant", kind="assistant", signals=[], base_url="http://legal.test"
-    )
-    issued = client.post("/v1/plugins/legal-assistant/token", headers=OFFICER)
-    delegated = {"Authorization": f"Bearer {data(issued)['token']}"}
-    act(client, inspection, "take-over", OTHER_OFFICER, reason="Covering the shift.")
-
-    read = data(client.get(f"/v1/inspections/{inspection['id']}", headers=delegated))
-    events = data(client.get(f"/v1/inspections/{inspection['id']}/events", headers=delegated))
-    listed = client.get("/v1/inspections", params={"status": "open"}, headers=delegated)
-    written = send(client, read, {"kind": "time_note_added", "note": "x"}, delegated)
-
-    assert read["owner"] is None
-    assert [event["actor"] for event in events] == [None, None]
-    assert [item["inspection"]["owner"] for item in data(listed)] == [None]
-    assert "officer-" not in read.__repr__() + repr(events) + listed.text
-    assert written.status_code == 403
-
-
 def test_administrative_corrections_are_flagged_in_the_draft(
     client: TestClient, inspection: dict[str, Any]
 ) -> None:
