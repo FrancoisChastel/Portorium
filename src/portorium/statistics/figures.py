@@ -138,6 +138,16 @@ def share_count(name: str, share: Share, weighted: bool, response: Rate | None) 
     )
 
 
+def selectivity(flagged: int, evaluated: int, confidence: float) -> Shown | None:
+    """The share of decided versions a rule or threshold flagged, of those it was evaluated
+    on; ``None`` before it was evaluated. It counts decisions, not inspections: no minimum."""
+    if evaluated == 0:
+        return None
+    interval = wilson(flagged, evaluated, confidence)
+    count = Count("evaluated", flagged, evaluated, None, None)
+    return Shown(flagged / evaluated, interval.lower, interval.upper, WILSON, (count,))
+
+
 def shown_share(share: Share, count: Count, confidence: float) -> Shown:
     """A share with Wilson's interval on its sample size, Kish's effective one when ``count``
     is weighted. The caller has checked the minimum."""

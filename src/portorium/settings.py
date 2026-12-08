@@ -13,7 +13,14 @@ import re
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic import (
+    Field,
+    SecretStr,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from portorium.decisions.sampler import MIN_SEED_BYTES
@@ -55,6 +62,13 @@ class Settings(BaseSettings):
     document_reference_schemes: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["https", "urn"]
     )
+    statistics_weighting: Literal["inverse_rate", "unweighted"] = "inverse_rate"
+    """How random checks are weighted across segments; see ``docs/statistics.md``."""
+    statistics_confidence: float = Field(default=0.95, ge=0.80, le=0.99)
+    statistics_min_irregularities: int = Field(default=10, ge=5, le=1000)
+    """The fewest irregularities a cell needs for a figure to be shown. No request lowers it."""
+    statistics_min_inspections: int = Field(default=30, ge=20, le=100_000)
+    """The fewest inspections a cell needs, at least as many as the irregularities."""
 
     @field_validator(
         "plugin_allowed_hosts", "document_reference_schemes", "report_lost_key_ids", mode="before"
@@ -79,6 +93,14 @@ class Settings(BaseSettings):
     def _scheme_names(cls, value: list[str]) -> list[str]:
         if not all(_URI_SCHEME.fullmatch(scheme) for scheme in value):
             raise ValueError("must list lowercase URI scheme names, for example https,urn")
+        return value
+
+    @field_validator("statistics_min_inspections")
+    @classmethod
+    def _inspections_cover_irregularities(cls, value: int, info: ValidationInfo) -> int:
+        irregularities = info.data.get("statistics_min_irregularities")
+        if irregularities is not None and value < irregularities:
+            raise ValueError("must be at least PORTORIUM_STATISTICS_MIN_IRREGULARITIES")
         return value
 
     @field_validator("public_url")
