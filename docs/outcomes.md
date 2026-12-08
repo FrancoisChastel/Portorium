@@ -121,11 +121,15 @@ language to a taxonomy therefore means translating all of it in the same version
 Keywords are the exception: a type may have keywords in some languages and not in others, but only
 in declared languages.
 
-These texts end up in signed reports, so they may not contain characters that hide or reorder what
-a reader sees: NUL and the other C0 control characters, DEL, the C1 control characters, and the
-Unicode bidirectional marks (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069). The one
-exception is that descriptions and hints may contain tabs and line breaks. The same applies to
-keywords and to the text of a reference.
+These texts end up in signed reports, so they may not contain characters that hide, reorder or
+break what a reader sees: NUL and the other C0 control characters, DEL, the C1 control characters
+(NEL, U+0085, among them), the Unicode bidirectional marks (U+061C, U+200E, U+200F, U+202A to
+U+202E, U+2066 to U+2069), and the line and paragraph separators (U+2028, U+2029). The one
+exception is that descriptions and hints may contain tabs and line feeds. A text made only of
+invisible characters counts as empty and is refused: zero-width characters (U+200B to U+200D,
+U+2060, U+FEFF), the soft hyphen (U+00AD), tag characters (U+E0000 to U+E007F) and variation
+selectors (U+FE00 to U+FE0F, U+E0100 to U+E01EF), alone or with white space. Within visible text
+they are kept. The same applies to keywords and to the text of a reference.
 
 Inspection reports, which come in a later step of 0.2, are generated in the officer's language
 from these texts. Their data form uses codes (type codes, field names, option values), so a report
@@ -253,7 +257,8 @@ A document is refused, with a message that says where, when:
 - an `enum` field has no options, or a field of another type has options;
 - a localized text misses a declared language or has text in an undeclared one;
 - keywords use an undeclared language;
-- a text contains a control or bidirectional character (see [Languages](#languages));
+- a text contains a control or bidirectional character or a line or paragraph separator, or has
+  only invisible characters (see [Languages](#languages));
 - a limit is exceeded.
 
 The checks of a type and of the whole document are reported together, so a long document is not

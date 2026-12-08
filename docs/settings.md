@@ -91,11 +91,11 @@ language and translate it over several versions. But every text must:
 - **be in the report language,** so a signed report is always complete in its official language;
 - **use only enabled languages.**
 
-Texts may not contain control characters or Unicode bidirectional marks, which could hide or
-reorder what a reader sees: NUL and the other C0 control characters, DEL, the C1 control
-characters, U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069. Instructions may
-contain tabs and line breaks; names and labels are single lines. Surrounding white space is
-removed.
+The characters allowed are the taxonomy's (see [Languages in docs/outcomes.md](outcomes.md#languages)):
+no control characters, Unicode bidirectional marks, or line and paragraph separators (U+2028,
+U+2029), which could hide, reorder or break what a reader sees. Instructions may contain tabs and
+line feeds; names and labels are single lines. Surrounding white space is removed, and a text made
+only of invisible characters, such as zero-width spaces or a soft hyphen, counts as empty.
 
 The user's choice of language in the console is kept in the browser; the deployment default
 applies otherwise.
@@ -137,7 +137,8 @@ A document is refused, with a message that says where, when:
 - a language is enabled twice, or the default or the report language is not enabled;
 - a text is not in the default language or the report language, or is in a language that is not
   enabled;
-- a text is empty, too long, or contains a control or bidirectional character;
+- a text is empty or only invisible characters, too long, or contains a control or bidirectional
+  character or a line or paragraph separator;
 - a control type lists a section twice, shows sections without a checklist, has physical scopes
   without the `physical_examination` section, has that section without a scope, or repeats a scope
   or checklist id;

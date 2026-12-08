@@ -177,3 +177,16 @@ def test_descriptions_and_hints_may_hold_tabs_and_line_breaks() -> None:
 @pytest.mark.parametrize("path", ["type label", "summary", "keyword"])
 def test_labels_summaries_and_keywords_are_single_lines(path: str) -> None:
     _refused(_set(path, "Under\nvaluation"), "U\\+000A")
+
+
+@pytest.mark.parametrize(
+    "path", ["category label", "type label", "summary", "keyword", "reference"]
+)
+def test_a_text_of_only_invisible_characters_is_refused(path: str) -> None:
+    _refused(_set(path, "\u200b\u00ad"), "has only invisible characters")
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029"], ids=["LS", "PS"])
+@pytest.mark.parametrize("path", ["type label", "type description", "field hint", "summary"])
+def test_line_and_paragraph_separators_are_refused(path: str, separator: str) -> None:
+    _refused(_set(path, f"Under{separator}valuation"), f"U\\+{ord(separator):04X}")

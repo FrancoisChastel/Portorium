@@ -121,3 +121,14 @@ def test_instructions_may_hold_tabs_and_line_breaks() -> None:
 @pytest.mark.parametrize("path", ["channel name", "scope label", "checklist label"])
 def test_names_and_labels_are_single_lines(path: str) -> None:
     _refused(_with_text(path, {"en": "Scan\nthe goods"}), "U\\+000A")
+
+
+@pytest.mark.parametrize("path", sorted(_WHERE))
+def test_a_text_of_only_invisible_characters_is_refused(path: str) -> None:
+    _refused(_with_text(path, {"en": "\u200b\ufeff"}), "has only invisible characters")
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029"], ids=["LS", "PS"])
+@pytest.mark.parametrize("path", sorted(_WHERE))
+def test_line_and_paragraph_separators_are_refused(path: str, separator: str) -> None:
+    _refused(_with_text(path, {"en": f"Scan{separator}the goods"}), f"U\\+{ord(separator):04X}")

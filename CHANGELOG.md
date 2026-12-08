@@ -24,7 +24,9 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
     never pre-filled;
   - conflicts are listed on both types and only once, and apply per line between line-level types;
   - type codes take ASCII digits only, language tags may carry a region (`fr-CH`), and texts may
-    not contain control or bidirectional characters;
+    not contain control or bidirectional characters, or line and paragraph separators (U+2028,
+    U+2029), and may not be made only of invisible characters such as zero-width spaces, soft
+    hyphens, tag characters or variation selectors (the same rules apply to deployment settings);
   - at most 20 problems are reported at a time.
 - **Taxonomy lifecycle and API.** `POST /v1/taxonomies`, `GET /v1/taxonomies` (summaries with the
   document's hash and counts), `GET /v1/taxonomies/active`, `GET /v1/taxonomies/{version}`,
