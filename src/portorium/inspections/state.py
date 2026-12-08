@@ -27,8 +27,9 @@ FindingDecision = Literal["confirmed", "other_type", "added"]
 DropReason = Literal[
     "unknown_type", "undeclared_field", "invalid_value", "no_such_line", "not_line_level"
 ]
-Via = Literal["next", "direct"]
-"""Opened with "start next", or directly on a declaration chosen by the officer."""
+Via = Literal["next", "direct", "newer_controlled_version"]
+"""Opened with "start next", directly on a declaration chosen by the officer, or directly on a
+version with a control outcome decided after the version a signed report inspected."""
 OpeningReason = Literal["declarant_present", "urgent_cargo", "supervisor_instruction", "other"]
 """Why an officer opened a declaration directly rather than with "start next"."""
 ClockKind = Literal["opened", "paused", "resumed", "pending_entered", "pending_left", "signed"]
@@ -238,11 +239,12 @@ class DeclaredOutcome(_Frozen):
 
 
 class Revises(_Frozen):
-    """The signed report a revision corrects, and why."""
+    """The signed report a revision supersedes, and the officer's reason for correcting it;
+    ``None`` when the revision inspects a newer controlled version instead (see ``Opening``)."""
 
     report_id: str
     report_sha256: str
-    reason: Note
+    reason: Note | None = None
 
 
 class Opening(_Frozen):

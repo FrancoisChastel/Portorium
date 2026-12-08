@@ -11,7 +11,7 @@ taxonomy, the settings and the policy in force, and is audited.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -51,10 +51,11 @@ from portorium.inspections.service import (
     new_id,
     snapshot_of,
 )
-from portorium.inspections.state import Opening
+from portorium.inspections.state import Opening, Revises
 from portorium.outcomes.taxonomy import TaxonomyDocument
 from portorium.outcomes.taxonomy_service import active_taxonomy
 from portorium.plugins.client import PluginCall
+from portorium.reports.orm import InspectionReport
 from portorium.reports.reads import latest_of
 
 _OPENED_ON = {
@@ -113,18 +114,29 @@ def refuse_a_second_draft(session: Session, declaration_id: str) -> None:
         )
 
 
-def _refuse_a_signed_declaration(session: Session, declaration_id: str) -> None:
-    """A declaration is inspected once; a correction after signing is a revision of its report."""
+def _superseded(
+    session: Session, declaration_id: str, versions: Sequence[controlling.Version]
+) -> InspectionReport | None:
+    """The report a new inspection of a signed declaration supersedes, or ``None`` when the
+    declaration has none. A declaration is inspected once, unless a version with a control
+    outcome was decided after the version its last report inspected; otherwise a correction is a
+    revision of the report (``409 report_exists``)."""
     latest = latest_of(session, declaration_id)
-    if latest is not None:
-        raise ReportExists(
-            "This declaration's inspection is signed: revise its report to correct it.",
-            details={"report_id": latest.id},
-        )
+    if latest is None:
+        return None
+    if any(
+        controlling.controlled(version) and version.version > latest.declaration_version
+        for version in versions
+    ):
+        return latest
+    raise ReportExists(
+        "This declaration's inspection is signed: revise its report to correct it.",
+        details={"report_id": latest.id},
+    )
 
 
-def _opened_on(session: Session, declaration_id: str) -> tuple[OpenedOn, bool]:
-    """What the declaration's inspection opens on now, and whether any version has a control."""
+def _opened_on(session: Session, declaration_id: str) -> tuple[OpenedOn, list[controlling.Version]]:
+    """What the declaration's inspection opens on now, and its decided versions."""
     rows = {row.id: row for row in lists.decisions_of(session, [declaration_id])[declaration_id]}
     versions = lists.versions(rows.values(), lists.policies(session))
     latest = rows[controlling.latest(versions).decision_id]
@@ -137,7 +149,7 @@ def _opened_on(session: Session, declaration_id: str) -> tuple[OpenedOn, bool]:
         reasons=instruction(session, strictest).reasons,
         calls=[PluginCall.model_validate(call) for call in latest.plugin_calls],
     )
-    return on, controlling.first_controlled(versions) is not None
+    return on, versions
 
 
 def store_opened(
@@ -170,16 +182,39 @@ def store_opened(
     return row
 
 
+def _as_revision(
+    payload: Opened, previous: InspectionReport | None
+) -> tuple[Opened, dict[str, Any]]:
+    """``payload`` as the next revision of ``previous``'s declaration, with what its audit entry
+    records of it; unchanged when there is no previous report."""
+    if previous is None:
+        return payload, {}
+    revises = Revises(report_id=previous.id, report_sha256=previous.report_sha256)
+    opening = payload.opening.model_copy(update={"via": "newer_controlled_version"})
+    revision = previous.revision + 1
+    changed = payload.model_copy(
+        update={"revision": revision, "revises": revises, "opening": opening}
+    )
+    audited = {
+        "revision": revision,
+        "revises": previous.id,
+        "report_sha256": previous.report_sha256,
+    }
+    return changed, audited
+
+
 def _open(session: Session, declaration_id: str, principal: Principal, opening: Opening) -> Loaded:
     """Open an inspection of a declaration whose lock row the caller holds."""
     refuse_a_second_draft(session, declaration_id)
-    _refuse_a_signed_declaration(session, declaration_id)
-    on, has_control = _opened_on(session, declaration_id)
+    on, versions = _opened_on(session, declaration_id)
+    previous = _superseded(session, declaration_id, versions)
     ensure_office(principal, on.snapshot.office)
     in_force = _in_force(session)
-    marked = opening.model_copy(update={"officer_initiated": not has_control})
-    payload = opened(on, marked, in_force.taxonomy, in_force.settings, in_force.versions)
-    how = marked.model_dump(include={"via", "reason", "note"})
+    officer_initiated = controlling.first_controlled(versions) is None
+    marked = opening.model_copy(update={"officer_initiated": officer_initiated})
+    first = opened(on, marked, in_force.taxonomy, in_force.settings, in_force.versions)
+    payload, revised = _as_revision(first, previous)
+    how = payload.opening.model_dump(include={"via", "reason", "note"}) | revised
     row = store_opened(session, payload, principal.subject, OPENED, how)
     return load(session, row.id)
 

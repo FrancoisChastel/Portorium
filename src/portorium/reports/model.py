@@ -54,7 +54,7 @@ class Header(_Out):
 class Supersedes(_Out):
     report_id: str
     report_sha256: str
-    reason: str
+    reason: str | None
 
 
 class ReportFinding(_Out):

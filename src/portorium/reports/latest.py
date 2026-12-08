@@ -4,9 +4,10 @@ A declaration's reports are its revisions, signed in order, so as of ``as_of`` i
 is the highest revision signed by then. Statistics use it two ways:
 
 - ``inspected_versions`` is the decision index's ``InspectedVersions`` seam: for each declaration
-  with a report signed by ``as_of``, the version its latest report inspected. One row per
-  declaration. A report on a declaration that is not in the control group adds nothing to it;
-  the control group is drawn from the decisions alone;
+  with a report signed by ``as_of``, the version its latest report inspected and its result. One
+  row per declaration. The control group decides which of them are its outcome: a report on a
+  declaration that is not in the group adds nothing, and one not performed, or of a version
+  earlier than the one drawn, is non-response;
 - ``intelligence`` lists the intelligence signals of those latest reports, for analysts: a signal
   a revision removed is no longer listed once the revision is signed.
 """
@@ -34,10 +35,11 @@ def _latest(as_of: datetime) -> ColumnElement[bool]:
     return (report.signed_at <= as_of) & ~later
 
 
-def inspected_versions(as_of: datetime) -> Select[str, int]:
-    """``(declaration_id, declaration_version)`` of each declaration's latest report by
-    ``as_of``."""
-    return select(InspectionReport.declaration_id, InspectionReport.declaration_version).where(
+def inspected_versions(as_of: datetime) -> Select[str, int, str]:
+    """``(declaration_id, declaration_version, result)`` of each declaration's latest report by
+    ``as_of``: the version it inspected and its result."""
+    report = InspectionReport
+    return select(report.declaration_id, report.declaration_version, report.result).where(
         _latest(as_of)
     )
 

@@ -68,6 +68,10 @@ class Opened(_Payload):
     checklist: list[Code]
     proposals: list[Proposal]
     dropped: list[Dropped]
+    revision: int = Field(default=1, ge=1)
+    """Above 1 when a newer controlled version is inspected after a signed report."""
+    revises: Revises | None = None
+    """The report that revision supersedes."""
 
 
 class SeededDraft(BaseModel):

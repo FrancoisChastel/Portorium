@@ -165,7 +165,7 @@ class Head(_Read):
 class Supersedes(_Read):
     report_id: str
     report_sha256: str
-    reason: str
+    reason: str | None
 
 
 class FrozenInputs(_Read):
