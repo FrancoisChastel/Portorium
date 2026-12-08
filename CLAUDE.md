@@ -69,8 +69,10 @@ A change that breaks one of these needs an ADR and a maintainer's agreement firs
 2. **Every decision is reproducible.** A decision stores the declaration snapshot, the rule versions
    evaluated, the signals received, the policy version and the seed identifier. Do not make the
    engine depend on anything that is not stored.
-3. **The random control group is independent.** It is drawn for every declaration, from the
-   declaration id and a secret seed only. Nothing may filter, skip or bias it.
+3. **The random control group is independent.** It is drawn for every declaration version, from
+   the declaration id and a secret seed only, against the rate of that version's segment. A
+   declaration selected at any version stays in the control group, counted once at its first
+   selected version. Nothing may filter, skip or bias it.
 4. **Fail closed in rules, fail visibly everywhere.** A rule never fires on missing data. A plugin
    that fails never fails a decision, and the failure is recorded on the decision.
 5. **Whoever writes it cannot approve it.** Rules and policies need a second person. The check is on
