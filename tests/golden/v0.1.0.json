@@ -1,0 +1,2195 @@
+{
+ "decisions": [
+  {
+   "id": "d8be6609-2fea-46af-bac8-2b53eac6320e",
+   "scenario": "default-outcome"
+  },
+  {
+   "id": "ad318070-8282-4947-b4ca-0d6d01bde09f",
+   "scenario": "signal-threshold"
+  },
+  {
+   "id": "de8b78f0-a2bb-4115-a6d4-8d19780a0547",
+   "scenario": "rules-with-mandatory-floor"
+  },
+  {
+   "id": "6c1a64c5-7d01-4266-8635-ad2975adb6d2",
+   "scenario": "plugin-timeout-and-undeclared-signal"
+  },
+  {
+   "id": "aeb05568-391a-4a55-a2bc-fcafef0e0cee",
+   "scenario": "plugin-error-and-invalid-response"
+  },
+  {
+   "id": "22c546a6-d564-451b-ad38-3895f59b919e",
+   "scenario": "amendment"
+  },
+  {
+   "id": "02015d1b-90e5-4b59-9a23-014c599b9bc8",
+   "scenario": "office-scoped-rule"
+  },
+  {
+   "id": "e2fa0f67-9207-47d2-83e0-dc822778f1d9",
+   "scenario": "random-selection-by-segment"
+  },
+  {
+   "id": "56abda4c-55ec-49b8-a161-d59ff39e2add",
+   "scenario": "random-segment-not-selected"
+  }
+ ],
+ "engine_version": "0.1.0",
+ "sampling_seed": "portorium-test-seed-0123456789abcdef",
+ "sampling_seed_id": "test-seed-1",
+ "tables": {
+  "audit_head": [
+   {
+    "id": 1,
+    "last_hash": "14125d8213a270edc9bb79214e1dd4fe692c7e17e3c746e2a230c179a7e9b4c1",
+    "last_seq": 29
+   }
+  ],
+  "audit_log": [
+   {
+    "action": "policy.created",
+    "actor": "admin-cy",
+    "details": {
+     "document_sha256": "36adebe8ebd55ce3d0637995c9f1adf64a8ad5753918d5c616deb56ee94026f8"
+    },
+    "entity_id": "1",
+    "entity_type": "policy",
+    "hash": "7367501eec70927784e2ccaf6f0f7e8a853355ccdb95c116b870cee191727936",
+    "occurred_at": "2026-12-08T03:01:45.594324+00:00",
+    "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "seq": 1
+   },
+   {
+    "action": "policy.approved",
+    "actor": "admin-di",
+    "details": {
+     "comment": null,
+     "document_sha256": "36adebe8ebd55ce3d0637995c9f1adf64a8ad5753918d5c616deb56ee94026f8",
+     "supersedes": null
+    },
+    "entity_id": "1",
+    "entity_type": "policy",
+    "hash": "cea9d538cb1afc7e977686c588a09476be27e0ad43883c2265e320a6c027e883",
+    "occurred_at": "2026-12-08T03:01:45.600185+00:00",
+    "prev_hash": "7367501eec70927784e2ccaf6f0f7e8a853355ccdb95c116b870cee191727936",
+    "seq": 2
+   },
+   {
+    "action": "plugin.registered",
+    "actor": "admin-cy",
+    "details": {
+     "base_url": "http://ml-scorer.test/",
+     "kind": "signal_provider",
+     "manifest_sha256": "c32875b0a34ebe8d63dc8f383c4b74358b447b9b69ccf4289ee05bd9cb7d3a84",
+     "signals": [
+      "p_fraud"
+     ],
+     "timeout_ms": 500,
+     "version": "1.2.0"
+    },
+    "entity_id": "ml-scorer",
+    "entity_type": "plugin",
+    "hash": "8caae635cfb9af36ad0b69be6733b0aba645d91310d9d494d4958561f52e4d47",
+    "occurred_at": "2026-12-08T03:01:45.606147+00:00",
+    "prev_hash": "cea9d538cb1afc7e977686c588a09476be27e0ad43883c2265e320a6c027e883",
+    "seq": 3
+   },
+   {
+    "action": "plugin.enabled",
+    "actor": "admin-cy",
+    "details": {
+     "reason": "evaluated"
+    },
+    "entity_id": "ml-scorer",
+    "entity_type": "plugin",
+    "hash": "d643108635aa39700640309eca88841d4669da69667c156831b364c7e309a295",
+    "occurred_at": "2026-12-08T03:01:45.608677+00:00",
+    "prev_hash": "8caae635cfb9af36ad0b69be6733b0aba645d91310d9d494d4958561f52e4d47",
+    "seq": 4
+   },
+   {
+    "action": "plugin.registered",
+    "actor": "admin-cy",
+    "details": {
+     "base_url": "http://value-outlier.test/",
+     "kind": "signal_provider",
+     "manifest_sha256": "f6de30484f734f6f5aff7baab10e6a3a8527082382e1e9b57e9351e4cc397d3a",
+     "signals": [
+      "low_value_per_kg"
+     ],
+     "timeout_ms": 500,
+     "version": "0.3.1"
+    },
+    "entity_id": "value-outlier",
+    "entity_type": "plugin",
+    "hash": "b5b74ea8bbb0d8b1534a395fbd937223e9443d7e67b7b549729c9fd9e1fa63f7",
+    "occurred_at": "2026-12-08T03:01:45.611276+00:00",
+    "prev_hash": "d643108635aa39700640309eca88841d4669da69667c156831b364c7e309a295",
+    "seq": 5
+   },
+   {
+    "action": "plugin.enabled",
+    "actor": "admin-cy",
+    "details": {
+     "reason": "evaluated"
+    },
+    "entity_id": "value-outlier",
+    "entity_type": "plugin",
+    "hash": "baab275f0e8cb67d2033a4d07064e642a13b28878442e9aec4609e09b406a0d2",
+    "occurred_at": "2026-12-08T03:01:45.613327+00:00",
+    "prev_hash": "b5b74ea8bbb0d8b1534a395fbd937223e9443d7e67b7b549729c9fd9e1fa63f7",
+    "seq": 6
+   },
+   {
+    "action": "rule.created",
+    "actor": "author-ann",
+    "details": {
+     "content_sha256": "95e04e2d370687dac29a3f6f882fcd4fbe5f43eaf39703345c15cc9742439792",
+     "version": 1
+    },
+    "entity_id": "R-6A90DD69BF",
+    "entity_type": "rule",
+    "hash": "2c2a2ddfc3e109b8c58c6633b13df0bbf506f4d249d95dc1b9b173c3d6b152dd",
+    "occurred_at": "2026-12-08T03:01:45.616220+00:00",
+    "prev_hash": "baab275f0e8cb67d2033a4d07064e642a13b28878442e9aec4609e09b406a0d2",
+    "seq": 7
+   },
+   {
+    "action": "rule.submitted",
+    "actor": "author-ann",
+    "details": {
+     "content_sha256": "95e04e2d370687dac29a3f6f882fcd4fbe5f43eaf39703345c15cc9742439792",
+     "version": 1
+    },
+    "entity_id": "R-6A90DD69BF",
+    "entity_type": "rule",
+    "hash": "a03abff7149a98fc6c0617459a82de64c32b06d794d2c826593b3fcdab1a0917",
+    "occurred_at": "2026-12-08T03:01:45.619330+00:00",
+    "prev_hash": "2c2a2ddfc3e109b8c58c6633b13df0bbf506f4d249d95dc1b9b173c3d6b152dd",
+    "seq": 8
+   },
+   {
+    "action": "rule.approved",
+    "actor": "approver-bo",
+    "details": {
+     "comment": null,
+     "content_sha256": "95e04e2d370687dac29a3f6f882fcd4fbe5f43eaf39703345c15cc9742439792",
+     "supersedes": null,
+     "version": 1
+    },
+    "entity_id": "R-6A90DD69BF",
+    "entity_type": "rule",
+    "hash": "667fedd35dcb2ac87125bf47d2108a68c89bd6eaa663ad9bbe916bb909d2919d",
+    "occurred_at": "2026-12-08T03:01:45.622091+00:00",
+    "prev_hash": "a03abff7149a98fc6c0617459a82de64c32b06d794d2c826593b3fcdab1a0917",
+    "seq": 9
+   },
+   {
+    "action": "rule.created",
+    "actor": "author-ann",
+    "details": {
+     "content_sha256": "8f7af9feb0fe00e97de0de5f1c29e236f9e558c97e3346b704720059ff1e97df",
+     "version": 1
+    },
+    "entity_id": "R-0AE1C520BD",
+    "entity_type": "rule",
+    "hash": "9fad2bb7b02599bd5c36db365dded4eca0a074694c22e6c97b23019baacabfa2",
+    "occurred_at": "2026-12-08T03:01:45.623757+00:00",
+    "prev_hash": "667fedd35dcb2ac87125bf47d2108a68c89bd6eaa663ad9bbe916bb909d2919d",
+    "seq": 10
+   },
+   {
+    "action": "rule.submitted",
+    "actor": "author-ann",
+    "details": {
+     "content_sha256": "8f7af9feb0fe00e97de0de5f1c29e236f9e558c97e3346b704720059ff1e97df",
+     "version": 1
+    },
+    "entity_id": "R-0AE1C520BD",
+    "entity_type": "rule",
+    "hash": "b37640c9ed29dd4902b8d1996291a6a3bfd1e4879a765e9a03d4f05a9737e583",
+    "occurred_at": "2026-12-08T03:01:45.625599+00:00",
+    "prev_hash": "9fad2bb7b02599bd5c36db365dded4eca0a074694c22e6c97b23019baacabfa2",
+    "seq": 11
+   },
+   {
+    "action": "rule.approved",
+    "actor": "approver-bo",
+    "details": {
+     "comment": null,
+     "content_sha256": "8f7af9feb0fe00e97de0de5f1c29e236f9e558c97e3346b704720059ff1e97df",
+     "supersedes": null,
+     "version": 1
+    },
+    "entity_id": "R-0AE1C520BD",
+    "entity_type": "rule",
+    "hash": "f2542d123e304e5f73b35f195be25af45980ef8287d3d75404b21fbd34a1fd14",
+    "occurred_at": "2026-12-08T03:01:45.627600+00:00",
+    "prev_hash": "b37640c9ed29dd4902b8d1996291a6a3bfd1e4879a765e9a03d4f05a9737e583",
+    "seq": 12
+   },
+   {
+    "action": "rule.created",
+    "actor": "author-ann",
+    "details": {
+     "content_sha256": "c41a63a1d6b72e5029a005fa57f8b2310f0634810935f2e771b2a2d39e6de45a",
+     "version": 1
+    },
+    "entity_id": "R-6900163B9E",
+    "entity_type": "rule",
+    "hash": "4888d52bd1ddcdc289964a376a739ba3886ee59419988e5e93771ea96386c10b",
+    "occurred_at": "2026-12-08T03:01:45.629289+00:00",
+    "prev_hash": "f2542d123e304e5f73b35f195be25af45980ef8287d3d75404b21fbd34a1fd14",
+    "seq": 13
+   },
+   {
+    "action": "rule.submitted",
+    "actor": "author-ann",
+    "details": {
+     "content_sha256": "c41a63a1d6b72e5029a005fa57f8b2310f0634810935f2e771b2a2d39e6de45a",
+     "version": 1
+    },
+    "entity_id": "R-6900163B9E",
+    "entity_type": "rule",
+    "hash": "6176566dff7a458be7f20d39d431fec45a139da4004b5ce64aafae7d9fa94781",
+    "occurred_at": "2026-12-08T03:01:45.631037+00:00",
+    "prev_hash": "4888d52bd1ddcdc289964a376a739ba3886ee59419988e5e93771ea96386c10b",
+    "seq": 14
+   },
+   {
+    "action": "rule.approved",
+    "actor": "approver-bo",
+    "details": {
+     "comment": null,
+     "content_sha256": "c41a63a1d6b72e5029a005fa57f8b2310f0634810935f2e771b2a2d39e6de45a",
+     "supersedes": null,
+     "version": 1
+    },
+    "entity_id": "R-6900163B9E",
+    "entity_type": "rule",
+    "hash": "44801b0269f1ce36ebebf8c9baccb2408763b4d24ce3e6e7fa0d8c4c0f1bd75e",
+    "occurred_at": "2026-12-08T03:01:45.632823+00:00",
+    "prev_hash": "6176566dff7a458be7f20d39d431fec45a139da4004b5ce64aafae7d9fa94781",
+    "seq": 15
+   },
+   {
+    "action": "rule.created",
+    "actor": "author-ann",
+    "details": {
+     "content_sha256": "d98d099a9a47ec1e23c24ccb099c00d923be25fdda9b9905cd3160766b929a09",
+     "version": 1
+    },
+    "entity_id": "R-71053E3ECD",
+    "entity_type": "rule",
+    "hash": "d5d841f36a96a98e307f1f2a1586a2d30ef3758b6a0ece232d57f63fd0d5455e",
+    "occurred_at": "2026-12-08T03:01:45.634409+00:00",
+    "prev_hash": "44801b0269f1ce36ebebf8c9baccb2408763b4d24ce3e6e7fa0d8c4c0f1bd75e",
+    "seq": 16
+   },
+   {
+    "action": "rule.submitted",
+    "actor": "author-ann",
+    "details": {
+     "content_sha256": "d98d099a9a47ec1e23c24ccb099c00d923be25fdda9b9905cd3160766b929a09",
+     "version": 1
+    },
+    "entity_id": "R-71053E3ECD",
+    "entity_type": "rule",
+    "hash": "f4fd14aa0ebfd924e72f2bd2f32aa619daa013dd965d6cea915559ed261df257",
+    "occurred_at": "2026-12-08T03:01:45.636243+00:00",
+    "prev_hash": "d5d841f36a96a98e307f1f2a1586a2d30ef3758b6a0ece232d57f63fd0d5455e",
+    "seq": 17
+   },
+   {
+    "action": "rule.approved",
+    "actor": "approver-bo",
+    "details": {
+     "comment": null,
+     "content_sha256": "d98d099a9a47ec1e23c24ccb099c00d923be25fdda9b9905cd3160766b929a09",
+     "supersedes": null,
+     "version": 1
+    },
+    "entity_id": "R-71053E3ECD",
+    "entity_type": "rule",
+    "hash": "bb0e78ff67bbbf90c200b96c9b45dc224b76cdd3ba51743ac4efb3b7311ef2fc",
+    "occurred_at": "2026-12-08T03:01:45.638077+00:00",
+    "prev_hash": "f4fd14aa0ebfd924e72f2bd2f32aa619daa013dd965d6cea915559ed261df257",
+    "seq": 18
+   },
+   {
+    "action": "decision.created",
+    "actor": "connector-1",
+    "details": {
+     "baseline_channel": "green",
+     "baseline_control_type": "none",
+     "channel": "green",
+     "control_type": "none",
+     "declaration_id": "D-GOLD-0001",
+     "declaration_sha256": "58a0cf4cc79d21d490d2a34d979f3627921845f4e00ee9427a9a55b4a34909e5",
+     "declaration_version": 1,
+     "engine_version": "0.1.0",
+     "evaluated_rules_sha256": "899fc6ed1eb4eb27c7a4937b194dcb69d8b66d8096b93873a624137e3dedd6ef",
+     "plugin_calls_sha256": "d8c47c4238829e42e9134165f3514427d8d1d2a69325dd6f038c24d2161fd902",
+     "policy_version": 1,
+     "result_sha256": "0260e1a5b98f701fb327f090a9e28c0d73e75e0262e9c7b43cd2276a9934b650",
+     "seed_id": "test-seed-1"
+    },
+    "entity_id": "d8be6609-2fea-46af-bac8-2b53eac6320e",
+    "entity_type": "decision",
+    "hash": "e965a8fbaa12d3eb0eeba1c41b5a3fcb92272326df1801ce3911781e409448c2",
+    "occurred_at": "2026-12-08T03:01:45.644943+00:00",
+    "prev_hash": "bb0e78ff67bbbf90c200b96c9b45dc224b76cdd3ba51743ac4efb3b7311ef2fc",
+    "seq": 19
+   },
+   {
+    "action": "decision.created",
+    "actor": "connector-1",
+    "details": {
+     "baseline_channel": "red",
+     "baseline_control_type": "physical",
+     "channel": "red",
+     "control_type": "physical",
+     "declaration_id": "D-GOLD-0002",
+     "declaration_sha256": "0aee2550eebaa59e220b03f11de3624eedd49d64c6b6f9fd7caa2140ad77dc2f",
+     "declaration_version": 1,
+     "engine_version": "0.1.0",
+     "evaluated_rules_sha256": "899fc6ed1eb4eb27c7a4937b194dcb69d8b66d8096b93873a624137e3dedd6ef",
+     "plugin_calls_sha256": "d8c47c4238829e42e9134165f3514427d8d1d2a69325dd6f038c24d2161fd902",
+     "policy_version": 1,
+     "result_sha256": "a4216ed9c37d18693aa332b85d51f44fd0001ca61dec171a43ab5eed14ded03a",
+     "seed_id": "test-seed-1"
+    },
+    "entity_id": "ad318070-8282-4947-b4ca-0d6d01bde09f",
+    "entity_type": "decision",
+    "hash": "9ba4cf54fef877046cadf4eb16f09985078f03179e9b51db38c1e9918decd319",
+    "occurred_at": "2026-12-08T03:01:45.648744+00:00",
+    "prev_hash": "e965a8fbaa12d3eb0eeba1c41b5a3fcb92272326df1801ce3911781e409448c2",
+    "seq": 20
+   },
+   {
+    "action": "decision.created",
+    "actor": "connector-1",
+    "details": {
+     "baseline_channel": "red",
+     "baseline_control_type": "scanner",
+     "channel": "red",
+     "control_type": "scanner",
+     "declaration_id": "D-GOLD-0003",
+     "declaration_sha256": "a71b8cd8d8a4c597378ab4d2937976723178b651e72e066dbdd066b907ca1be1",
+     "declaration_version": 1,
+     "engine_version": "0.1.0",
+     "evaluated_rules_sha256": "899fc6ed1eb4eb27c7a4937b194dcb69d8b66d8096b93873a624137e3dedd6ef",
+     "plugin_calls_sha256": "d8c47c4238829e42e9134165f3514427d8d1d2a69325dd6f038c24d2161fd902",
+     "policy_version": 1,
+     "result_sha256": "5f4647ee9197e34c18dc57d593253252e061107b6944f328189a25aca728fcc0",
+     "seed_id": "test-seed-1"
+    },
+    "entity_id": "de8b78f0-a2bb-4115-a6d4-8d19780a0547",
+    "entity_type": "decision",
+    "hash": "0cd596d8d9bddbbced1eb27c59d745637bab672fad586ddef25679139fe5c503",
+    "occurred_at": "2026-12-08T03:01:45.651930+00:00",
+    "prev_hash": "9ba4cf54fef877046cadf4eb16f09985078f03179e9b51db38c1e9918decd319",
+    "seq": 21
+   },
+   {
+    "action": "decision.created",
+    "actor": "connector-1",
+    "details": {
+     "baseline_channel": "orange",
+     "baseline_control_type": "scanner",
+     "channel": "orange",
+     "control_type": "scanner",
+     "declaration_id": "D-GOLD-0004",
+     "declaration_sha256": "1e47734417de5b474a99455522bac47f49681f7884b0b2fc147feb4bc7581f80",
+     "declaration_version": 1,
+     "engine_version": "0.1.0",
+     "evaluated_rules_sha256": "899fc6ed1eb4eb27c7a4937b194dcb69d8b66d8096b93873a624137e3dedd6ef",
+     "plugin_calls_sha256": "d2333c00a9e9d03cca1fe91a15729d07c165498f854a9e2f4f2d7e837697ea04",
+     "policy_version": 1,
+     "result_sha256": "f5a922cf9c4f73778ad91e299a22b88d9a8f7ad069751125289c6b7d662bd244",
+     "seed_id": "test-seed-1"
+    },
+    "entity_id": "6c1a64c5-7d01-4266-8635-ad2975adb6d2",
+    "entity_type": "decision",
+    "hash": "68e3d4e3c595854ecdef07f44186b6a76360b4ecf0bd541cc9f7d13a9e3cccae",
+    "occurred_at": "2026-12-08T03:01:45.655118+00:00",
+    "prev_hash": "0cd596d8d9bddbbced1eb27c59d745637bab672fad586ddef25679139fe5c503",
+    "seq": 22
+   },
+   {
+    "action": "decision.created",
+    "actor": "connector-1",
+    "details": {
+     "baseline_channel": "green",
+     "baseline_control_type": "none",
+     "channel": "green",
+     "control_type": "none",
+     "declaration_id": "D-GOLD-0005",
+     "declaration_sha256": "b0bce280f483adbb3a1350d1190a3a84beebcb67cbf4e6547baf3423ab248329",
+     "declaration_version": 1,
+     "engine_version": "0.1.0",
+     "evaluated_rules_sha256": "899fc6ed1eb4eb27c7a4937b194dcb69d8b66d8096b93873a624137e3dedd6ef",
+     "plugin_calls_sha256": "8665a27716ab3a9bcf71e2181c51997f0872ed0e22cedf80bbf9a3cdc172f5bb",
+     "policy_version": 1,
+     "result_sha256": "f623b9951f0393f979327b92fe6c8cd7bd4879fd824192a4c0547b95fe0e82bd",
+     "seed_id": "test-seed-1"
+    },
+    "entity_id": "aeb05568-391a-4a55-a2bc-fcafef0e0cee",
+    "entity_type": "decision",
+    "hash": "8f6f83d2e19cfa93e9f2522281cde1b54cbc5547a6f888a1fcd5c9f3d0e715ac",
+    "occurred_at": "2026-12-08T03:01:45.658230+00:00",
+    "prev_hash": "68e3d4e3c595854ecdef07f44186b6a76360b4ecf0bd541cc9f7d13a9e3cccae",
+    "seq": 23
+   },
+   {
+    "action": "decision.created",
+    "actor": "connector-1",
+    "details": {
+     "baseline_channel": "orange",
+     "baseline_control_type": "scanner",
+     "channel": "orange",
+     "control_type": "scanner",
+     "declaration_id": "D-GOLD-0003",
+     "declaration_sha256": "1ee741d877f0759a2189151128457e2e38d8a5bad542c7f7e79d2f22971c4567",
+     "declaration_version": 2,
+     "engine_version": "0.1.0",
+     "evaluated_rules_sha256": "899fc6ed1eb4eb27c7a4937b194dcb69d8b66d8096b93873a624137e3dedd6ef",
+     "plugin_calls_sha256": "d8c47c4238829e42e9134165f3514427d8d1d2a69325dd6f038c24d2161fd902",
+     "policy_version": 1,
+     "result_sha256": "4d65e003bcbae7915afc75851622e50204e3642358fd4454de48184abcee45cf",
+     "seed_id": "test-seed-1"
+    },
+    "entity_id": "22c546a6-d564-451b-ad38-3895f59b919e",
+    "entity_type": "decision",
+    "hash": "06f604fca3d001bbdc3ab800ab2f98537044e049ca8741f0471f003fb8debc93",
+    "occurred_at": "2026-12-08T03:01:45.661467+00:00",
+    "prev_hash": "8f6f83d2e19cfa93e9f2522281cde1b54cbc5547a6f888a1fcd5c9f3d0e715ac",
+    "seq": 24
+   },
+   {
+    "action": "decision.created",
+    "actor": "connector-1",
+    "details": {
+     "baseline_channel": "red",
+     "baseline_control_type": "physical",
+     "channel": "red",
+     "control_type": "physical",
+     "declaration_id": "D-GOLD-0007",
+     "declaration_sha256": "71d676cd7cf73b3b2a20c98ae96da1ceba3f92c04618f8d65b31679f51eac3b1",
+     "declaration_version": 1,
+     "engine_version": "0.1.0",
+     "evaluated_rules_sha256": "66992ab9274e871e483fab37e8ede3e55d2aa3ec38e97e191bb3aa39fc477a24",
+     "plugin_calls_sha256": "d8c47c4238829e42e9134165f3514427d8d1d2a69325dd6f038c24d2161fd902",
+     "policy_version": 1,
+     "result_sha256": "76679024abea9586203ea7213836865427e02552434e7248040df857f3003566",
+     "seed_id": "test-seed-1"
+    },
+    "entity_id": "02015d1b-90e5-4b59-9a23-014c599b9bc8",
+    "entity_type": "decision",
+    "hash": "01cd1cfe860eb28c7156cd98b6fa22824f736630a729f2c457763d850f96bfac",
+    "occurred_at": "2026-12-08T03:01:45.664562+00:00",
+    "prev_hash": "06f604fca3d001bbdc3ab800ab2f98537044e049ca8741f0471f003fb8debc93",
+    "seq": 25
+   },
+   {
+    "action": "policy.created",
+    "actor": "admin-cy",
+    "details": {
+     "document_sha256": "668b3321c846bcce6838056fcd252ac3a2eae078c28de704ef56ac75c3e79970"
+    },
+    "entity_id": "2",
+    "entity_type": "policy",
+    "hash": "19e9e57772b68de225a5df7e6f001edaed06688d55984000e95a3452f0e85236",
+    "occurred_at": "2026-12-08T03:01:45.666112+00:00",
+    "prev_hash": "01cd1cfe860eb28c7156cd98b6fa22824f736630a729f2c457763d850f96bfac",
+    "seq": 26
+   },
+   {
+    "action": "policy.approved",
+    "actor": "admin-di",
+    "details": {
+     "comment": null,
+     "document_sha256": "668b3321c846bcce6838056fcd252ac3a2eae078c28de704ef56ac75c3e79970",
+     "supersedes": 1
+    },
+    "entity_id": "2",
+    "entity_type": "policy",
+    "hash": "3c376443c73283813d4103eadd65cac2af7a0c4a181b7eb2ebec6c7b1db5d2d8",
+    "occurred_at": "2026-12-08T03:01:45.668107+00:00",
+    "prev_hash": "19e9e57772b68de225a5df7e6f001edaed06688d55984000e95a3452f0e85236",
+    "seq": 27
+   },
+   {
+    "action": "decision.created",
+    "actor": "connector-1",
+    "details": {
+     "baseline_channel": "green",
+     "baseline_control_type": "none",
+     "channel": "orange",
+     "control_type": "documentary",
+     "declaration_id": "D-GOLD-0008",
+     "declaration_sha256": "d2178023fdb9f68eff17ef7d7c89f6efc06fe8b31ffac640d4614da338e45fd8",
+     "declaration_version": 1,
+     "engine_version": "0.1.0",
+     "evaluated_rules_sha256": "899fc6ed1eb4eb27c7a4937b194dcb69d8b66d8096b93873a624137e3dedd6ef",
+     "plugin_calls_sha256": "d8c47c4238829e42e9134165f3514427d8d1d2a69325dd6f038c24d2161fd902",
+     "policy_version": 2,
+     "result_sha256": "63543fdee751219a78820b13d69a0bc4e7172814373cd385ce391e34c0d90a2f",
+     "seed_id": "test-seed-1"
+    },
+    "entity_id": "e2fa0f67-9207-47d2-83e0-dc822778f1d9",
+    "entity_type": "decision",
+    "hash": "d66290c50df50886ccfdc80f56d8a5cd67705ed49961b51e033bd198fb1b77fc",
+    "occurred_at": "2026-12-08T03:01:45.671068+00:00",
+    "prev_hash": "3c376443c73283813d4103eadd65cac2af7a0c4a181b7eb2ebec6c7b1db5d2d8",
+    "seq": 28
+   },
+   {
+    "action": "decision.created",
+    "actor": "connector-1",
+    "details": {
+     "baseline_channel": "green",
+     "baseline_control_type": "none",
+     "channel": "green",
+     "control_type": "none",
+     "declaration_id": "D-GOLD-0009",
+     "declaration_sha256": "a5d7d5facafb5627044c684395c004f3687aef7b45647cbd20f19873514d0810",
+     "declaration_version": 1,
+     "engine_version": "0.1.0",
+     "evaluated_rules_sha256": "66992ab9274e871e483fab37e8ede3e55d2aa3ec38e97e191bb3aa39fc477a24",
+     "plugin_calls_sha256": "d8c47c4238829e42e9134165f3514427d8d1d2a69325dd6f038c24d2161fd902",
+     "policy_version": 2,
+     "result_sha256": "f87e47ac9e10b56b3cd82dc2e97a73e45f9236069654b08354f0352021378a9f",
+     "seed_id": "test-seed-1"
+    },
+    "entity_id": "56abda4c-55ec-49b8-a161-d59ff39e2add",
+    "entity_type": "decision",
+    "hash": "14125d8213a270edc9bb79214e1dd4fe692c7e17e3c746e2a230c179a7e9b4c1",
+    "occurred_at": "2026-12-08T03:01:45.674099+00:00",
+    "prev_hash": "d66290c50df50886ccfdc80f56d8a5cd67705ed49961b51e033bd198fb1b77fc",
+    "seq": 29
+   }
+  ],
+  "decisions": [
+   {
+    "baseline_channel": "red",
+    "baseline_control_type": "physical",
+    "channel": "red",
+    "control_type": "physical",
+    "decided_at": "2026-12-08T03:01:45.663099+00:00",
+    "declaration": {
+     "cif_value": "10000",
+     "container_ids": [
+      "MSKU1234567"
+     ],
+     "currency": "KES",
+     "declarant": {
+      "id": "DCL-1",
+      "name": "Swift Brokers",
+      "registered_on": null
+     },
+     "declaration_id": "D-GOLD-0007",
+     "exporter": {
+      "id": null,
+      "name": "Saigon Shoes Co",
+      "registered_on": null
+     },
+     "flow": "import",
+     "fob_value": "9000",
+     "importer": {
+      "id": "IMP-1",
+      "name": "Acme Trading",
+      "registered_on": "2025-12-20"
+     },
+     "line_items": [
+      {
+       "customs_value": "10000",
+       "description": "Leather footwear",
+       "gross_weight_kg": "500",
+       "hs_code": "64039900",
+       "line_no": 1,
+       "origin_country": "VN",
+       "quantity": "1000",
+       "unit": "pair"
+      }
+     ],
+     "office": "MSA",
+     "origin_country": null,
+     "regime_code": "IM4",
+     "registered_at": "2026-06-15T09:30:00Z",
+     "version": 1
+    },
+    "declaration_id": "D-GOLD-0007",
+    "declaration_version": 1,
+    "engine_version": "0.1.0",
+    "evaluated_rules": [
+     {
+      "rule_id": "R-0AE1C520BD",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6900163B9E",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6A90DD69BF",
+      "version": 1
+     },
+     {
+      "rule_id": "R-71053E3ECD",
+      "version": 1
+     }
+    ],
+    "id": "02015d1b-90e5-4b59-9a23-014c599b9bc8",
+    "plugin_calls": [
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "xgb-7",
+      "plugin_id": "ml-scorer",
+      "plugin_version": "1.2.0",
+      "status": "ok"
+     },
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "vo-0.3.1",
+      "plugin_id": "value-outlier",
+      "plugin_version": "0.3.1",
+      "status": "ok"
+     }
+    ],
+    "policy_version": 1,
+    "requested_by": "connector-1",
+    "result": {
+     "baseline": {
+      "channel": "red",
+      "control_type": "physical"
+     },
+     "basis": {
+      "layer": "rules",
+      "rule_ids": [
+       "R-0AE1C520BD",
+       "R-71053E3ECD"
+      ],
+      "signals": []
+     },
+     "outcome": {
+      "channel": "red",
+      "control_type": "physical"
+     },
+     "random": {
+      "draw": 0.10796842860255261,
+      "rate": 0.0,
+      "seed_id": "test-seed-1",
+      "segment": "MSA:import",
+      "selected": false
+     },
+     "rule_hits": [
+      {
+       "channel": "red",
+       "control_type": "documentary",
+       "mandatory": false,
+       "rule_id": "R-0AE1C520BD",
+       "title": "Low value per kilogram",
+       "triggers": [
+        {
+         "actual": 20.0,
+         "expected": 25,
+         "field": "derived.value_per_kg",
+         "op": "less_than"
+        }
+       ],
+       "version": 1
+      },
+      {
+       "channel": "orange",
+       "control_type": "documentary",
+       "mandatory": false,
+       "rule_id": "R-6900163B9E",
+       "title": "Footwear from listed origins, not exported",
+       "triggers": [
+        {
+         "actual": "true",
+         "expected": true,
+         "field": "rule:R-6A90DD69BF",
+         "op": "fired"
+        },
+        {
+         "actual": [
+          "VN"
+         ],
+         "expected": [
+          "CN",
+          "VN"
+         ],
+         "field": "lines.origin_countries",
+         "op": "in"
+        }
+       ],
+       "version": 1
+      },
+      {
+       "channel": "orange",
+       "control_type": "scanner",
+       "mandatory": true,
+       "rule_id": "R-6A90DD69BF",
+       "title": "New importer, footwear",
+       "triggers": [
+        {
+         "actual": "64",
+         "expected": "64",
+         "field": "hs.chapter",
+         "op": "equals"
+        },
+        {
+         "actual": 5.0,
+         "expected": 12,
+         "field": "importer.age_months",
+         "op": "less_than"
+        }
+       ],
+       "version": 1
+      },
+      {
+       "channel": "red",
+       "control_type": "physical",
+       "mandatory": false,
+       "rule_id": "R-71053E3ECD",
+       "title": "Footwear at office MSA",
+       "triggers": [
+        {
+         "actual": "64",
+         "expected": "64",
+         "field": "hs.chapter",
+         "op": "equals"
+        }
+       ],
+       "version": 1
+      }
+     ],
+     "signals": {
+      "ml-scorer.p_fraud": 0.1,
+      "value-outlier.low_value_per_kg": 0.1
+     },
+     "unavailable_signals": [],
+     "warnings": []
+    },
+    "seed_id": "test-seed-1"
+   },
+   {
+    "baseline_channel": "orange",
+    "baseline_control_type": "scanner",
+    "channel": "orange",
+    "control_type": "scanner",
+    "decided_at": "2026-12-08T03:01:45.659892+00:00",
+    "declaration": {
+     "cif_value": "10000",
+     "container_ids": [
+      "MSKU1234567"
+     ],
+     "currency": "KES",
+     "declarant": {
+      "id": "DCL-1",
+      "name": "Swift Brokers",
+      "registered_on": null
+     },
+     "declaration_id": "D-GOLD-0003",
+     "exporter": {
+      "id": null,
+      "name": "Saigon Shoes Co",
+      "registered_on": null
+     },
+     "flow": "import",
+     "fob_value": "9000",
+     "importer": {
+      "id": "IMP-1",
+      "name": "Acme Trading",
+      "registered_on": "2025-12-20"
+     },
+     "line_items": [
+      {
+       "customs_value": "20000",
+       "description": "Leather footwear",
+       "gross_weight_kg": "500",
+       "hs_code": "64039900",
+       "line_no": 1,
+       "origin_country": "VN",
+       "quantity": "1000",
+       "unit": "pair"
+      }
+     ],
+     "office": "NBO",
+     "origin_country": null,
+     "regime_code": "IM4",
+     "registered_at": "2026-06-15T09:30:00Z",
+     "version": 2
+    },
+    "declaration_id": "D-GOLD-0003",
+    "declaration_version": 2,
+    "engine_version": "0.1.0",
+    "evaluated_rules": [
+     {
+      "rule_id": "R-0AE1C520BD",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6900163B9E",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6A90DD69BF",
+      "version": 1
+     }
+    ],
+    "id": "22c546a6-d564-451b-ad38-3895f59b919e",
+    "plugin_calls": [
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "xgb-7",
+      "plugin_id": "ml-scorer",
+      "plugin_version": "1.2.0",
+      "status": "ok"
+     },
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "vo-0.3.1",
+      "plugin_id": "value-outlier",
+      "plugin_version": "0.3.1",
+      "status": "ok"
+     }
+    ],
+    "policy_version": 1,
+    "requested_by": "connector-1",
+    "result": {
+     "baseline": {
+      "channel": "orange",
+      "control_type": "scanner"
+     },
+     "basis": {
+      "layer": "rules",
+      "rule_ids": [
+       "R-6900163B9E",
+       "R-6A90DD69BF"
+      ],
+      "signals": []
+     },
+     "outcome": {
+      "channel": "orange",
+      "control_type": "scanner"
+     },
+     "random": {
+      "draw": 0.5109203721014368,
+      "rate": 0.0,
+      "seed_id": "test-seed-1",
+      "segment": "NBO:import",
+      "selected": false
+     },
+     "rule_hits": [
+      {
+       "channel": "orange",
+       "control_type": "documentary",
+       "mandatory": false,
+       "rule_id": "R-6900163B9E",
+       "title": "Footwear from listed origins, not exported",
+       "triggers": [
+        {
+         "actual": "true",
+         "expected": true,
+         "field": "rule:R-6A90DD69BF",
+         "op": "fired"
+        },
+        {
+         "actual": [
+          "VN"
+         ],
+         "expected": [
+          "CN",
+          "VN"
+         ],
+         "field": "lines.origin_countries",
+         "op": "in"
+        }
+       ],
+       "version": 1
+      },
+      {
+       "channel": "orange",
+       "control_type": "scanner",
+       "mandatory": true,
+       "rule_id": "R-6A90DD69BF",
+       "title": "New importer, footwear",
+       "triggers": [
+        {
+         "actual": "64",
+         "expected": "64",
+         "field": "hs.chapter",
+         "op": "equals"
+        },
+        {
+         "actual": 5.0,
+         "expected": 12,
+         "field": "importer.age_months",
+         "op": "less_than"
+        }
+       ],
+       "version": 1
+      }
+     ],
+     "signals": {
+      "ml-scorer.p_fraud": 0.5,
+      "value-outlier.low_value_per_kg": 0.1
+     },
+     "unavailable_signals": [],
+     "warnings": []
+    },
+    "seed_id": "test-seed-1"
+   },
+   {
+    "baseline_channel": "green",
+    "baseline_control_type": "none",
+    "channel": "green",
+    "control_type": "none",
+    "decided_at": "2026-12-08T03:01:45.672681+00:00",
+    "declaration": {
+     "cif_value": "10000",
+     "container_ids": [
+      "MSKU1234567"
+     ],
+     "currency": "KES",
+     "declarant": {
+      "id": "DCL-1",
+      "name": "Swift Brokers",
+      "registered_on": null
+     },
+     "declaration_id": "D-GOLD-0009",
+     "exporter": {
+      "id": null,
+      "name": "Saigon Shoes Co",
+      "registered_on": null
+     },
+     "flow": "import",
+     "fob_value": "9000",
+     "importer": {
+      "id": "IMP-1",
+      "name": "Acme Trading",
+      "registered_on": "2025-12-20"
+     },
+     "line_items": [
+      {
+       "customs_value": "50000",
+       "description": "Leather footwear",
+       "gross_weight_kg": "100",
+       "hs_code": "85171300",
+       "line_no": 1,
+       "origin_country": "CN",
+       "quantity": "1000",
+       "unit": "pair"
+      }
+     ],
+     "office": "MSA",
+     "origin_country": null,
+     "regime_code": "IM4",
+     "registered_at": "2026-06-15T09:30:00Z",
+     "version": 1
+    },
+    "declaration_id": "D-GOLD-0009",
+    "declaration_version": 1,
+    "engine_version": "0.1.0",
+    "evaluated_rules": [
+     {
+      "rule_id": "R-0AE1C520BD",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6900163B9E",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6A90DD69BF",
+      "version": 1
+     },
+     {
+      "rule_id": "R-71053E3ECD",
+      "version": 1
+     }
+    ],
+    "id": "56abda4c-55ec-49b8-a161-d59ff39e2add",
+    "plugin_calls": [
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "xgb-7",
+      "plugin_id": "ml-scorer",
+      "plugin_version": "1.2.0",
+      "status": "ok"
+     },
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "vo-0.3.1",
+      "plugin_id": "value-outlier",
+      "plugin_version": "0.3.1",
+      "status": "ok"
+     }
+    ],
+    "policy_version": 2,
+    "requested_by": "connector-1",
+    "result": {
+     "baseline": {
+      "channel": "green",
+      "control_type": "none"
+     },
+     "basis": {
+      "layer": "default",
+      "rule_ids": [],
+      "signals": []
+     },
+     "outcome": {
+      "channel": "green",
+      "control_type": "none"
+     },
+     "random": {
+      "draw": 0.09219197398044544,
+      "rate": 0.0,
+      "seed_id": "test-seed-1",
+      "segment": "MSA:import:85",
+      "selected": false
+     },
+     "rule_hits": [],
+     "signals": {
+      "ml-scorer.p_fraud": 0.1,
+      "value-outlier.low_value_per_kg": 0.1
+     },
+     "unavailable_signals": [],
+     "warnings": []
+    },
+    "seed_id": "test-seed-1"
+   },
+   {
+    "baseline_channel": "orange",
+    "baseline_control_type": "scanner",
+    "channel": "orange",
+    "control_type": "scanner",
+    "decided_at": "2026-12-08T03:01:45.653550+00:00",
+    "declaration": {
+     "cif_value": "10000",
+     "container_ids": [
+      "MSKU1234567"
+     ],
+     "currency": "KES",
+     "declarant": {
+      "id": "DCL-1",
+      "name": "Swift Brokers",
+      "registered_on": null
+     },
+     "declaration_id": "D-GOLD-0004",
+     "exporter": {
+      "id": null,
+      "name": "Saigon Shoes Co",
+      "registered_on": null
+     },
+     "flow": "import",
+     "fob_value": "9000",
+     "importer": {
+      "id": "IMP-1",
+      "name": "Acme Trading",
+      "registered_on": "2025-12-20"
+     },
+     "line_items": [
+      {
+       "customs_value": "50000",
+       "description": "Leather footwear",
+       "gross_weight_kg": "100",
+       "hs_code": "85171300",
+       "line_no": 1,
+       "origin_country": "CN",
+       "quantity": "1000",
+       "unit": "pair"
+      }
+     ],
+     "office": "NBO",
+     "origin_country": null,
+     "regime_code": "IM4",
+     "registered_at": "2026-06-15T09:30:00Z",
+     "version": 1
+    },
+    "declaration_id": "D-GOLD-0004",
+    "declaration_version": 1,
+    "engine_version": "0.1.0",
+    "evaluated_rules": [
+     {
+      "rule_id": "R-0AE1C520BD",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6900163B9E",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6A90DD69BF",
+      "version": 1
+     }
+    ],
+    "id": "6c1a64c5-7d01-4266-8635-ad2975adb6d2",
+    "plugin_calls": [
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": "The plugin did not answer in time.",
+      "model_version": null,
+      "plugin_id": "ml-scorer",
+      "plugin_version": "1.2.0",
+      "status": "timeout"
+     },
+     {
+      "dropped_signals": [
+       "p_extra"
+      ],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "vo-0.3.1",
+      "plugin_id": "value-outlier",
+      "plugin_version": "0.3.1",
+      "status": "ok"
+     }
+    ],
+    "policy_version": 1,
+    "requested_by": "connector-1",
+    "result": {
+     "baseline": {
+      "channel": "orange",
+      "control_type": "scanner"
+     },
+     "basis": {
+      "layer": "signals",
+      "rule_ids": [],
+      "signals": [
+       "value-outlier.low_value_per_kg"
+      ]
+     },
+     "outcome": {
+      "channel": "orange",
+      "control_type": "scanner"
+     },
+     "random": {
+      "draw": 0.37525211489400295,
+      "rate": 0.0,
+      "seed_id": "test-seed-1",
+      "segment": "NBO:import",
+      "selected": false
+     },
+     "rule_hits": [],
+     "signals": {
+      "value-outlier.low_value_per_kg": 0.85
+     },
+     "unavailable_signals": [
+      "ml-scorer.p_fraud"
+     ],
+     "warnings": []
+    },
+    "seed_id": "test-seed-1"
+   },
+   {
+    "baseline_channel": "red",
+    "baseline_control_type": "physical",
+    "channel": "red",
+    "control_type": "physical",
+    "decided_at": "2026-12-08T03:01:45.646784+00:00",
+    "declaration": {
+     "cif_value": "10000",
+     "container_ids": [
+      "MSKU1234567"
+     ],
+     "currency": "KES",
+     "declarant": {
+      "id": "DCL-1",
+      "name": "Swift Brokers",
+      "registered_on": null
+     },
+     "declaration_id": "D-GOLD-0002",
+     "exporter": {
+      "id": null,
+      "name": "Saigon Shoes Co",
+      "registered_on": null
+     },
+     "flow": "import",
+     "fob_value": "9000",
+     "importer": {
+      "id": "IMP-1",
+      "name": "Acme Trading",
+      "registered_on": "2025-12-20"
+     },
+     "line_items": [
+      {
+       "customs_value": "50000",
+       "description": "Leather footwear",
+       "gross_weight_kg": "100",
+       "hs_code": "85171300",
+       "line_no": 1,
+       "origin_country": "CN",
+       "quantity": "1000",
+       "unit": "pair"
+      }
+     ],
+     "office": "NBO",
+     "origin_country": null,
+     "regime_code": "IM4",
+     "registered_at": "2026-06-15T09:30:00Z",
+     "version": 1
+    },
+    "declaration_id": "D-GOLD-0002",
+    "declaration_version": 1,
+    "engine_version": "0.1.0",
+    "evaluated_rules": [
+     {
+      "rule_id": "R-0AE1C520BD",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6900163B9E",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6A90DD69BF",
+      "version": 1
+     }
+    ],
+    "id": "ad318070-8282-4947-b4ca-0d6d01bde09f",
+    "plugin_calls": [
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "xgb-7",
+      "plugin_id": "ml-scorer",
+      "plugin_version": "1.2.0",
+      "status": "ok"
+     },
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "vo-0.3.1",
+      "plugin_id": "value-outlier",
+      "plugin_version": "0.3.1",
+      "status": "ok"
+     }
+    ],
+    "policy_version": 1,
+    "requested_by": "connector-1",
+    "result": {
+     "baseline": {
+      "channel": "red",
+      "control_type": "physical"
+     },
+     "basis": {
+      "layer": "signals",
+      "rule_ids": [],
+      "signals": [
+       "ml-scorer.p_fraud"
+      ]
+     },
+     "outcome": {
+      "channel": "red",
+      "control_type": "physical"
+     },
+     "random": {
+      "draw": 0.21104679071114313,
+      "rate": 0.0,
+      "seed_id": "test-seed-1",
+      "segment": "NBO:import",
+      "selected": false
+     },
+     "rule_hits": [],
+     "signals": {
+      "ml-scorer.p_fraud": 0.83,
+      "value-outlier.low_value_per_kg": 0.2
+     },
+     "unavailable_signals": [],
+     "warnings": []
+    },
+    "seed_id": "test-seed-1"
+   },
+   {
+    "baseline_channel": "green",
+    "baseline_control_type": "none",
+    "channel": "green",
+    "control_type": "none",
+    "decided_at": "2026-12-08T03:01:45.656794+00:00",
+    "declaration": {
+     "cif_value": "10000",
+     "container_ids": [
+      "MSKU1234567"
+     ],
+     "currency": "KES",
+     "declarant": {
+      "id": "DCL-1",
+      "name": "Swift Brokers",
+      "registered_on": null
+     },
+     "declaration_id": "D-GOLD-0005",
+     "exporter": {
+      "id": null,
+      "name": "Saigon Shoes Co",
+      "registered_on": null
+     },
+     "flow": "import",
+     "fob_value": "9000",
+     "importer": {
+      "id": "IMP-1",
+      "name": "Acme Trading",
+      "registered_on": "2025-12-20"
+     },
+     "line_items": [
+      {
+       "customs_value": "50000",
+       "description": "Leather footwear",
+       "gross_weight_kg": "100",
+       "hs_code": "85171300",
+       "line_no": 1,
+       "origin_country": "CN",
+       "quantity": "1000",
+       "unit": "pair"
+      }
+     ],
+     "office": "NBO",
+     "origin_country": null,
+     "regime_code": "IM4",
+     "registered_at": "2026-06-15T09:30:00Z",
+     "version": 1
+    },
+    "declaration_id": "D-GOLD-0005",
+    "declaration_version": 1,
+    "engine_version": "0.1.0",
+    "evaluated_rules": [
+     {
+      "rule_id": "R-0AE1C520BD",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6900163B9E",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6A90DD69BF",
+      "version": 1
+     }
+    ],
+    "id": "aeb05568-391a-4a55-a2bc-fcafef0e0cee",
+    "plugin_calls": [
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": "http_500",
+      "model_version": null,
+      "plugin_id": "ml-scorer",
+      "plugin_version": "1.2.0",
+      "status": "error"
+     },
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": "The response did not match the signal contract.",
+      "model_version": null,
+      "plugin_id": "value-outlier",
+      "plugin_version": "0.3.1",
+      "status": "invalid_response"
+     }
+    ],
+    "policy_version": 1,
+    "requested_by": "connector-1",
+    "result": {
+     "baseline": {
+      "channel": "green",
+      "control_type": "none"
+     },
+     "basis": {
+      "layer": "default",
+      "rule_ids": [],
+      "signals": []
+     },
+     "outcome": {
+      "channel": "green",
+      "control_type": "none"
+     },
+     "random": {
+      "draw": 0.6435338800037499,
+      "rate": 0.0,
+      "seed_id": "test-seed-1",
+      "segment": "NBO:import",
+      "selected": false
+     },
+     "rule_hits": [],
+     "signals": {},
+     "unavailable_signals": [
+      "ml-scorer.p_fraud",
+      "value-outlier.low_value_per_kg"
+     ],
+     "warnings": []
+    },
+    "seed_id": "test-seed-1"
+   },
+   {
+    "baseline_channel": "green",
+    "baseline_control_type": "none",
+    "channel": "green",
+    "control_type": "none",
+    "decided_at": "2026-12-08T03:01:45.641938+00:00",
+    "declaration": {
+     "cif_value": "10000",
+     "container_ids": [
+      "MSKU1234567"
+     ],
+     "currency": "KES",
+     "declarant": {
+      "id": "DCL-1",
+      "name": "Swift Brokers",
+      "registered_on": null
+     },
+     "declaration_id": "D-GOLD-0001",
+     "exporter": {
+      "id": null,
+      "name": "Saigon Shoes Co",
+      "registered_on": null
+     },
+     "flow": "import",
+     "fob_value": "9000",
+     "importer": {
+      "id": "IMP-1",
+      "name": "Acme Trading",
+      "registered_on": "2025-12-20"
+     },
+     "line_items": [
+      {
+       "customs_value": "50000",
+       "description": "Leather footwear",
+       "gross_weight_kg": "100",
+       "hs_code": "85171300",
+       "line_no": 1,
+       "origin_country": "CN",
+       "quantity": "1000",
+       "unit": "pair"
+      }
+     ],
+     "office": "NBO",
+     "origin_country": null,
+     "regime_code": "IM4",
+     "registered_at": "2026-06-15T09:30:00Z",
+     "version": 1
+    },
+    "declaration_id": "D-GOLD-0001",
+    "declaration_version": 1,
+    "engine_version": "0.1.0",
+    "evaluated_rules": [
+     {
+      "rule_id": "R-0AE1C520BD",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6900163B9E",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6A90DD69BF",
+      "version": 1
+     }
+    ],
+    "id": "d8be6609-2fea-46af-bac8-2b53eac6320e",
+    "plugin_calls": [
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "xgb-7",
+      "plugin_id": "ml-scorer",
+      "plugin_version": "1.2.0",
+      "status": "ok"
+     },
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "vo-0.3.1",
+      "plugin_id": "value-outlier",
+      "plugin_version": "0.3.1",
+      "status": "ok"
+     }
+    ],
+    "policy_version": 1,
+    "requested_by": "connector-1",
+    "result": {
+     "baseline": {
+      "channel": "green",
+      "control_type": "none"
+     },
+     "basis": {
+      "layer": "default",
+      "rule_ids": [],
+      "signals": []
+     },
+     "outcome": {
+      "channel": "green",
+      "control_type": "none"
+     },
+     "random": {
+      "draw": 0.03975533233071083,
+      "rate": 0.0,
+      "seed_id": "test-seed-1",
+      "segment": "NBO:import",
+      "selected": false
+     },
+     "rule_hits": [],
+     "signals": {
+      "ml-scorer.p_fraud": 0.1,
+      "value-outlier.low_value_per_kg": 0.2
+     },
+     "unavailable_signals": [],
+     "warnings": []
+    },
+    "seed_id": "test-seed-1"
+   },
+   {
+    "baseline_channel": "red",
+    "baseline_control_type": "scanner",
+    "channel": "red",
+    "control_type": "scanner",
+    "decided_at": "2026-12-08T03:01:45.650422+00:00",
+    "declaration": {
+     "cif_value": "10000",
+     "container_ids": [
+      "MSKU1234567"
+     ],
+     "currency": "KES",
+     "declarant": {
+      "id": "DCL-1",
+      "name": "Swift Brokers",
+      "registered_on": null
+     },
+     "declaration_id": "D-GOLD-0003",
+     "exporter": {
+      "id": null,
+      "name": "Saigon Shoes Co",
+      "registered_on": null
+     },
+     "flow": "import",
+     "fob_value": "9000",
+     "importer": {
+      "id": "IMP-1",
+      "name": "Acme Trading",
+      "registered_on": "2025-12-20"
+     },
+     "line_items": [
+      {
+       "customs_value": "10000",
+       "description": "Leather footwear",
+       "gross_weight_kg": "500",
+       "hs_code": "64039900",
+       "line_no": 1,
+       "origin_country": "VN",
+       "quantity": "1000",
+       "unit": "pair"
+      }
+     ],
+     "office": "NBO",
+     "origin_country": null,
+     "regime_code": "IM4",
+     "registered_at": "2026-06-15T09:30:00Z",
+     "version": 1
+    },
+    "declaration_id": "D-GOLD-0003",
+    "declaration_version": 1,
+    "engine_version": "0.1.0",
+    "evaluated_rules": [
+     {
+      "rule_id": "R-0AE1C520BD",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6900163B9E",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6A90DD69BF",
+      "version": 1
+     }
+    ],
+    "id": "de8b78f0-a2bb-4115-a6d4-8d19780a0547",
+    "plugin_calls": [
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "xgb-7",
+      "plugin_id": "ml-scorer",
+      "plugin_version": "1.2.0",
+      "status": "ok"
+     },
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "vo-0.3.1",
+      "plugin_id": "value-outlier",
+      "plugin_version": "0.3.1",
+      "status": "ok"
+     }
+    ],
+    "policy_version": 1,
+    "requested_by": "connector-1",
+    "result": {
+     "baseline": {
+      "channel": "red",
+      "control_type": "scanner"
+     },
+     "basis": {
+      "layer": "rules",
+      "rule_ids": [
+       "R-0AE1C520BD"
+      ],
+      "signals": []
+     },
+     "outcome": {
+      "channel": "red",
+      "control_type": "scanner"
+     },
+     "random": {
+      "draw": 0.5109203721014368,
+      "rate": 0.0,
+      "seed_id": "test-seed-1",
+      "segment": "NBO:import",
+      "selected": false
+     },
+     "rule_hits": [
+      {
+       "channel": "red",
+       "control_type": "documentary",
+       "mandatory": false,
+       "rule_id": "R-0AE1C520BD",
+       "title": "Low value per kilogram",
+       "triggers": [
+        {
+         "actual": 20.0,
+         "expected": 25,
+         "field": "derived.value_per_kg",
+         "op": "less_than"
+        }
+       ],
+       "version": 1
+      },
+      {
+       "channel": "orange",
+       "control_type": "documentary",
+       "mandatory": false,
+       "rule_id": "R-6900163B9E",
+       "title": "Footwear from listed origins, not exported",
+       "triggers": [
+        {
+         "actual": "true",
+         "expected": true,
+         "field": "rule:R-6A90DD69BF",
+         "op": "fired"
+        },
+        {
+         "actual": [
+          "VN"
+         ],
+         "expected": [
+          "CN",
+          "VN"
+         ],
+         "field": "lines.origin_countries",
+         "op": "in"
+        }
+       ],
+       "version": 1
+      },
+      {
+       "channel": "orange",
+       "control_type": "scanner",
+       "mandatory": true,
+       "rule_id": "R-6A90DD69BF",
+       "title": "New importer, footwear",
+       "triggers": [
+        {
+         "actual": "64",
+         "expected": "64",
+         "field": "hs.chapter",
+         "op": "equals"
+        },
+        {
+         "actual": 5.0,
+         "expected": 12,
+         "field": "importer.age_months",
+         "op": "less_than"
+        }
+       ],
+       "version": 1
+      }
+     ],
+     "signals": {
+      "ml-scorer.p_fraud": 0.5,
+      "value-outlier.low_value_per_kg": 0.9
+     },
+     "unavailable_signals": [],
+     "warnings": []
+    },
+    "seed_id": "test-seed-1"
+   },
+   {
+    "baseline_channel": "green",
+    "baseline_control_type": "none",
+    "channel": "orange",
+    "control_type": "documentary",
+    "decided_at": "2026-12-08T03:01:45.669667+00:00",
+    "declaration": {
+     "cif_value": "10000",
+     "container_ids": [
+      "MSKU1234567"
+     ],
+     "currency": "KES",
+     "declarant": {
+      "id": "DCL-1",
+      "name": "Swift Brokers",
+      "registered_on": null
+     },
+     "declaration_id": "D-GOLD-0008",
+     "exporter": {
+      "id": null,
+      "name": "Saigon Shoes Co",
+      "registered_on": null
+     },
+     "flow": "import",
+     "fob_value": "9000",
+     "importer": {
+      "id": "IMP-1",
+      "name": "Acme Trading",
+      "registered_on": "2025-12-20"
+     },
+     "line_items": [
+      {
+       "customs_value": "50000",
+       "description": "Leather footwear",
+       "gross_weight_kg": "100",
+       "hs_code": "85171300",
+       "line_no": 1,
+       "origin_country": "CN",
+       "quantity": "1000",
+       "unit": "pair"
+      }
+     ],
+     "office": "NBO",
+     "origin_country": null,
+     "regime_code": "IM4",
+     "registered_at": "2026-06-15T09:30:00Z",
+     "version": 1
+    },
+    "declaration_id": "D-GOLD-0008",
+    "declaration_version": 1,
+    "engine_version": "0.1.0",
+    "evaluated_rules": [
+     {
+      "rule_id": "R-0AE1C520BD",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6900163B9E",
+      "version": 1
+     },
+     {
+      "rule_id": "R-6A90DD69BF",
+      "version": 1
+     }
+    ],
+    "id": "e2fa0f67-9207-47d2-83e0-dc822778f1d9",
+    "plugin_calls": [
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "xgb-7",
+      "plugin_id": "ml-scorer",
+      "plugin_version": "1.2.0",
+      "status": "ok"
+     },
+     {
+      "dropped_signals": [],
+      "duration_ms": 0,
+      "error": null,
+      "model_version": "vo-0.3.1",
+      "plugin_id": "value-outlier",
+      "plugin_version": "0.3.1",
+      "status": "ok"
+     }
+    ],
+    "policy_version": 2,
+    "requested_by": "connector-1",
+    "result": {
+     "baseline": {
+      "channel": "green",
+      "control_type": "none"
+     },
+     "basis": {
+      "layer": "default",
+      "rule_ids": [],
+      "signals": []
+     },
+     "outcome": {
+      "channel": "orange",
+      "control_type": "documentary"
+     },
+     "random": {
+      "draw": 0.8547502971393159,
+      "rate": 1.0,
+      "seed_id": "test-seed-1",
+      "segment": "NBO:import:85",
+      "selected": true
+     },
+     "rule_hits": [],
+     "signals": {
+      "ml-scorer.p_fraud": 0.1,
+      "value-outlier.low_value_per_kg": 0.1
+     },
+     "unavailable_signals": [],
+     "warnings": []
+    },
+    "seed_id": "test-seed-1"
+   }
+  ],
+  "plugins": [
+   {
+    "enabled": true,
+    "id": "ml-scorer",
+    "manifest": {
+     "base_url": "http://ml-scorer.test/",
+     "contract_version": "1",
+     "description": "",
+     "health_path": "/health",
+     "id": "ml-scorer",
+     "kind": "signal_provider",
+     "license": null,
+     "name": "ML scorer",
+     "signals": [
+      "p_fraud"
+     ],
+     "timeout_ms": 500,
+     "version": "1.2.0"
+    },
+    "registered_at": "2026-12-08T03:01:45.605644+00:00",
+    "registered_by": "admin-cy",
+    "updated_at": "2026-12-08T03:01:45.608374+00:00"
+   },
+   {
+    "enabled": true,
+    "id": "value-outlier",
+    "manifest": {
+     "base_url": "http://value-outlier.test/",
+     "contract_version": "1",
+     "description": "",
+     "health_path": "/health",
+     "id": "value-outlier",
+     "kind": "signal_provider",
+     "license": null,
+     "name": "Value outlier",
+     "signals": [
+      "low_value_per_kg"
+     ],
+     "timeout_ms": 500,
+     "version": "0.3.1"
+    },
+    "registered_at": "2026-12-08T03:01:45.611025+00:00",
+    "registered_by": "admin-cy",
+    "updated_at": "2026-12-08T03:01:45.613107+00:00"
+   }
+  ],
+  "policy_versions": [
+   {
+    "created_at": "2026-12-08T03:01:45.591402+00:00",
+    "created_by": "admin-cy",
+    "document": {
+     "channels": [
+      "green",
+      "orange",
+      "red"
+     ],
+     "control_types": [
+      "none",
+      "documentary",
+      "scanner",
+      "physical"
+     ],
+     "random": {
+      "channel": "orange",
+      "control_type": "documentary",
+      "default_rate": 0.0,
+      "rates": {},
+      "segment_by": [
+       "office",
+       "flow"
+      ]
+     },
+     "signal_thresholds": [
+      {
+       "at_least": 0.7,
+       "channel": "red",
+       "control_type": "physical",
+       "signal": "ml-scorer.p_fraud"
+      },
+      {
+       "at_least": 0.4,
+       "channel": "orange",
+       "control_type": "documentary",
+       "signal": "ml-scorer.p_fraud"
+      },
+      {
+       "at_least": 0.8,
+       "channel": "orange",
+       "control_type": "scanner",
+       "signal": "value-outlier.low_value_per_kg"
+      }
+     ]
+    },
+    "review_comment": null,
+    "reviewed_at": "2026-12-08T03:01:45.599324+00:00",
+    "reviewed_by": "admin-di",
+    "status": "superseded",
+    "version": 1
+   },
+   {
+    "created_at": "2026-12-08T03:01:45.665911+00:00",
+    "created_by": "admin-cy",
+    "document": {
+     "channels": [
+      "green",
+      "orange",
+      "red"
+     ],
+     "control_types": [
+      "none",
+      "documentary",
+      "scanner",
+      "physical"
+     ],
+     "random": {
+      "channel": "orange",
+      "control_type": "documentary",
+      "default_rate": 0.0,
+      "rates": {
+       "NBO:import:85": 1.0
+      },
+      "segment_by": [
+       "office",
+       "flow",
+       "hs_chapter"
+      ]
+     },
+     "signal_thresholds": [
+      {
+       "at_least": 0.7,
+       "channel": "red",
+       "control_type": "physical",
+       "signal": "ml-scorer.p_fraud"
+      },
+      {
+       "at_least": 0.4,
+       "channel": "orange",
+       "control_type": "documentary",
+       "signal": "ml-scorer.p_fraud"
+      },
+      {
+       "at_least": 0.8,
+       "channel": "orange",
+       "control_type": "scanner",
+       "signal": "value-outlier.low_value_per_kg"
+      }
+     ]
+    },
+    "review_comment": null,
+    "reviewed_at": "2026-12-08T03:01:45.667971+00:00",
+    "reviewed_by": "admin-di",
+    "status": "active",
+    "version": 2
+   }
+  ],
+  "rule_versions": [
+   {
+    "channel": "red",
+    "control_type": "documentary",
+    "created_at": "2026-12-08T03:01:45.623504+00:00",
+    "created_by": "author-ann",
+    "expression": {
+     "field": "derived.value_per_kg",
+     "op": "less_than",
+     "type": "comparison",
+     "value": 25
+    },
+    "hypothesis": "Chapter 64 imports are frequently undervalued.",
+    "legal_basis": null,
+    "mandatory": false,
+    "review_comment": null,
+    "reviewed_at": "2026-12-08T03:01:45.627423+00:00",
+    "reviewed_by": "approver-bo",
+    "rule_id": "R-0AE1C520BD",
+    "scope_flows": [],
+    "scope_offices": [],
+    "status": "active",
+    "submitted_at": "2026-12-08T03:01:45.625431+00:00",
+    "submitted_by": "author-ann",
+    "tags": [
+     "valuation"
+    ],
+    "title": "Low value per kilogram",
+    "valid_from": "2026-12-07T03:01:45.622718+00:00",
+    "valid_until": "2027-12-08T03:01:45.622720+00:00",
+    "version": 1
+   },
+   {
+    "channel": "orange",
+    "control_type": "documentary",
+    "created_at": "2026-12-08T03:01:45.628941+00:00",
+    "created_by": "author-ann",
+    "expression": {
+     "children": [
+      {
+       "negated": false,
+       "rule_id": "R-6A90DD69BF",
+       "type": "rule_ref"
+      },
+      {
+       "children": [
+        {
+         "field": "lines.origin_countries",
+         "op": "in",
+         "type": "comparison",
+         "value": [
+          "CN",
+          "VN"
+         ]
+        }
+       ],
+       "label": null,
+       "type": "any_of"
+      },
+      {
+       "child": {
+        "field": "declaration.flow",
+        "op": "equals",
+        "type": "comparison",
+        "value": "export"
+       },
+       "type": "not"
+      }
+     ],
+     "label": null,
+     "type": "all_of"
+    },
+    "hypothesis": "Chapter 64 imports are frequently undervalued.",
+    "legal_basis": null,
+    "mandatory": false,
+    "review_comment": null,
+    "reviewed_at": "2026-12-08T03:01:45.632676+00:00",
+    "reviewed_by": "approver-bo",
+    "rule_id": "R-6900163B9E",
+    "scope_flows": [],
+    "scope_offices": [],
+    "status": "active",
+    "submitted_at": "2026-12-08T03:01:45.630890+00:00",
+    "submitted_by": "author-ann",
+    "tags": [
+     "valuation"
+    ],
+    "title": "Footwear from listed origins, not exported",
+    "valid_from": "2026-12-07T03:01:45.628236+00:00",
+    "valid_until": "2027-12-08T03:01:45.628239+00:00",
+    "version": 1
+   },
+   {
+    "channel": "orange",
+    "control_type": "scanner",
+    "created_at": "2026-12-08T03:01:45.615499+00:00",
+    "created_by": "author-ann",
+    "expression": {
+     "children": [
+      {
+       "field": "hs.chapter",
+       "op": "equals",
+       "type": "comparison",
+       "value": "64"
+      },
+      {
+       "field": "importer.age_months",
+       "op": "less_than",
+       "type": "comparison",
+       "value": 12
+      }
+     ],
+     "label": null,
+     "type": "all_of"
+    },
+    "hypothesis": "Chapter 64 imports are frequently undervalued.",
+    "legal_basis": null,
+    "mandatory": true,
+    "review_comment": null,
+    "reviewed_at": "2026-12-08T03:01:45.621736+00:00",
+    "reviewed_by": "approver-bo",
+    "rule_id": "R-6A90DD69BF",
+    "scope_flows": [],
+    "scope_offices": [],
+    "status": "active",
+    "submitted_at": "2026-12-08T03:01:45.618959+00:00",
+    "submitted_by": "author-ann",
+    "tags": [
+     "valuation"
+    ],
+    "title": "New importer, footwear",
+    "valid_from": "2026-12-07T03:01:45.614429+00:00",
+    "valid_until": null,
+    "version": 1
+   },
+   {
+    "channel": "red",
+    "control_type": "physical",
+    "created_at": "2026-12-08T03:01:45.634169+00:00",
+    "created_by": "author-ann",
+    "expression": {
+     "field": "hs.chapter",
+     "op": "equals",
+     "type": "comparison",
+     "value": "64"
+    },
+    "hypothesis": "Chapter 64 imports are frequently undervalued.",
+    "legal_basis": null,
+    "mandatory": false,
+    "review_comment": null,
+    "reviewed_at": "2026-12-08T03:01:45.637938+00:00",
+    "reviewed_by": "approver-bo",
+    "rule_id": "R-71053E3ECD",
+    "scope_flows": [],
+    "scope_offices": [
+     "MSA"
+    ],
+    "status": "active",
+    "submitted_at": "2026-12-08T03:01:45.636095+00:00",
+    "submitted_by": "author-ann",
+    "tags": [
+     "valuation"
+    ],
+    "title": "Footwear at office MSA",
+    "valid_from": "2026-12-07T03:01:45.633425+00:00",
+    "valid_until": "2027-12-08T03:01:45.633427+00:00",
+    "version": 1
+   }
+  ]
+ }
+}
