@@ -31,6 +31,8 @@ SECURITY_HEADERS = {
 _IMMUTABLE = "public, max-age=31536000, immutable"
 """Files under ``assets/`` carry a content hash in their name, so they never change."""
 _REVALIDATE = "no-cache"
+_METHODS = ["GET", "HEAD"]
+"""HEAD too, for link checkers and proxies."""
 
 
 def console_router(directory: Path) -> APIRouter:
@@ -38,11 +40,11 @@ def console_router(directory: Path) -> APIRouter:
     root = directory.resolve()
     router = APIRouter(include_in_schema=False)
 
-    @router.get(PREFIX)
+    @router.api_route(PREFIX, methods=_METHODS)
     def console_root() -> RedirectResponse:
         return RedirectResponse(f"{PREFIX}/", headers=SECURITY_HEADERS)
 
-    @router.get(PREFIX + "/{path:path}")
+    @router.api_route(PREFIX + "/{path:path}", methods=_METHODS)
     def console_file(path: str) -> Response:
         return _serve(root, path)
 

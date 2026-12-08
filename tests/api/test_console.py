@@ -70,6 +70,14 @@ def test_built_assets_are_served_and_cached_for_good(console: TestClient) -> Non
     assert (icon.status_code, icon.headers["Cache-Control"]) == (200, "no-cache")
 
 
+def test_head_answers_like_get_without_a_body(console: TestClient) -> None:
+    response = console.head("/console/")
+
+    assert (response.status_code, response.content) == (200, b"")
+    assert response.headers["Content-Length"] == str(len(INDEX))
+    _assert_secured(response.headers)
+
+
 @pytest.mark.parametrize("path", ["/console/findings", "/console/versions/2", "/console/a/b/"])
 def test_unknown_pages_fall_back_to_the_index(console: TestClient, path: str) -> None:
     response = console.get(path)
