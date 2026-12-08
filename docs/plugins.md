@@ -80,6 +80,13 @@ Content-Type: application/json
 `declaration` is the canonical model in
 [`src/portorium/declarations/models.py`](../src/portorium/declarations/models.py).
 
+Since 0.2 it includes `documents`, the documents lodged with the declaration: kind, number, date,
+issuer, a `reference` URI and a SHA-256 (see
+[architecture.md](architecture.md#the-declarations-documents)). The list is empty when there are
+none. The core sends the reference, not the file; a plugin that needs the file fetches it from the
+declaration system. This is an additive change within contract version 1, so a plugin must ignore
+request fields it does not read. Stored files and documentary control are planned for 0.3.
+
 The plugin answers:
 
 ```json
@@ -207,11 +214,24 @@ Checklist:
 - [ ] Return only signals you declared.
 - [ ] Put a model or ruleset version in `model_version`, and change it whenever behaviour changes.
 - [ ] Keep jurisdiction-specific knowledge (law, tariff, language) in your own configuration.
+- [ ] Ignore request fields you do not read; new optional fields arrive within a contract version.
 - [ ] Expose a health endpoint that needs no token.
+
+If your plugin fetches a document's `reference`, the core cannot protect that fetch for you: it
+never fetches references itself, and a reference is whatever the connector sent, within the rules
+in [architecture.md](architecture.md#the-declarations-documents). Before you fetch one:
+
+- [ ] Fetch only from hosts on your own allowlist.
+- [ ] Never fetch from loopback, link-local, cloud metadata or private address ranges, unless your
+      configuration explicitly allows a given one. Check the address the host name resolves to, not
+      only the name.
+- [ ] Do not follow a redirect to another host.
+- [ ] When `sha256` is present, verify the file against it, and treat a mismatch as a failure.
 
 ## Versioning
 
-- Additive changes (a new optional field) do not change the contract version.
+- Additive changes (a new optional field) do not change the contract version. This holds in both
+  directions: `declaration.documents` was added to the signal request in 0.2 under version 1.
 - A breaking change creates contract version 2 on new paths. Version 1 stays supported for at least
   six months after version 2 is released, and the changelog announces the removal date.
 

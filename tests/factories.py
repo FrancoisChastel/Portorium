@@ -28,6 +28,18 @@ def line(line_no: int = 1, **overrides: Any) -> dict[str, Any]:
     return base | overrides
 
 
+def document(**overrides: Any) -> dict[str, Any]:
+    """An invoice attached to the declaration, with a reference to where the file is kept."""
+    base: dict[str, Any] = {
+        "kind": "invoice",
+        "number": "INV-2026-0042",
+        "date": "2026-06-10",
+        "issuer": "Saigon Shoes Co",
+        "reference": "https://files.example/declarations/D-2026-000001/invoice.pdf",
+    }
+    return base | overrides
+
+
 def declaration_payload(**overrides: Any) -> dict[str, Any]:
     base: dict[str, Any] = {
         "declaration_id": "D-2026-000001",

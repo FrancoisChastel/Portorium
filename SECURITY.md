@@ -155,6 +155,13 @@ these does not hold is a valid vulnerability.
 ### Data handling
 
 - Requests larger than `PORTORIUM_MAX_REQUEST_BYTES` are refused.
+- A declaration's document references must be stable identifiers of a file, never capability URLs
+  (pre-signed or tokenised links): a reference is stored for ever with the decision and sent to
+  every signal provider. A reference is refused when it contains a user name or password, a query
+  string or a fragment, or when its scheme is not in `PORTORIUM_DOCUMENT_REFERENCE_SCHEMES`. The
+  core stores and forwards references; it never fetches them. A plugin that does follows the
+  checklist in `docs/plugins.md`.
+- NUL characters are refused in every text field of a declaration.
 - Error responses carry a stable code and a message. They never contain exception text or stack
   traces.
 - Logs never contain tokens, secrets or full declarations.

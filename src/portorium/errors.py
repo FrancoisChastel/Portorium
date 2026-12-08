@@ -66,6 +66,15 @@ class NoActivePolicy(Conflict):
     code = "no_active_policy"
 
 
+class StoredDecisionUnreadable(Conflict):
+    """The decision stored for a declaration version no longer reads back through the model.
+
+    Like a missing policy, it is a state of the deployment that an operator has to resolve.
+    """
+
+    code = "stored_decision_unreadable"
+
+
 class PayloadTooLarge(ApiError):
     status_code = 413
     code = "payload_too_large"
