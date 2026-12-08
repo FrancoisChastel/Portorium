@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from sqlalchemy.orm import Session
 
 from portorium.auth.dependencies import require
 from portorium.auth.keys import SERVICE_SUBJECT
@@ -12,7 +13,12 @@ from portorium.context import AppContext, ContextDep
 from portorium.db import SessionDep
 from portorium.decisions import service
 from portorium.decisions.orm import Decision
-from portorium.decisions.service import DecisionOut, DecisionRuntime, DecisionSummary
+from portorium.decisions.service import (
+    DecisionInstruction,
+    DecisionOut,
+    DecisionRuntime,
+    DecisionSummary,
+)
 from portorium.decisions.verification import VerificationOut, verify_decision
 from portorium.declarations.models import Declaration, Identifier
 from portorium.envelope import Envelope
@@ -39,11 +45,15 @@ def _runtime(context: AppContext, request: Request) -> DecisionRuntime:
     )
 
 
-DecisionView = DecisionOut | DecisionSummary
+DecisionView = DecisionInstruction | DecisionOut | DecisionSummary
 
 
-def _view(decision: Decision, principal: Principal) -> DecisionView:
-    """How a decision was reached is shown only to callers allowed to inspect it."""
+def _view(session: Session, decision: Decision, principal: Principal) -> DecisionView:
+    """Officers get the officer view whatever other roles they hold, so no decision route shows
+    an officer the random draw (ADR 0013). How a decision was reached is shown only to callers
+    allowed to inspect it; anyone else gets the outcome."""
+    if principal.has(Permission.DECISIONS_INSTRUCT):
+        return service.instruction(session, decision)
     if principal.has(Permission.DECISIONS_INSPECT):
         return DecisionOut.model_validate(decision)
     return DecisionSummary.model_validate(decision)
@@ -64,7 +74,7 @@ def create_decision(
     )
     if not created:
         response.status_code = 200
-    return Envelope(data=_view(decision, principal))
+    return Envelope(data=_view(session, decision, principal))
 
 
 @router.get("")
@@ -76,14 +86,15 @@ def list_decisions(
 ) -> Envelope[list[DecisionView]]:
     """Every version's decision for one declaration, newest version first."""
     decisions = service.list_for_declaration(session, declaration_id, limit)
-    return Envelope(data=[_view(decision, principal) for decision in decisions])
+    return Envelope(data=[_view(session, decision, principal) for decision in decisions])
 
 
 @router.get("/{decision_id}")
 def get_decision(
     decision_id: DecisionId, principal: Reader, session: SessionDep
 ) -> Envelope[DecisionView]:
-    return Envelope(data=_view(service.get_decision(session, decision_id), principal))
+    decision = service.get_decision(session, decision_id)
+    return Envelope(data=_view(session, decision, principal))
 
 
 @router.post("/{decision_id}/verify")

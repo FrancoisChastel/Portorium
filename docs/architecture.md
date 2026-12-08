@@ -105,7 +105,7 @@ in [rule-language.md](rule-language.md).
 | Signals received and one record per plugin call | What each plugin said, its model version, and which ones failed |
 | Policy version | Policies are immutable once approved |
 | Seed identifier, segment, rate, draw | The random selection can be recomputed by whoever holds the seed |
-| Outcome, baseline, basis, rule hits with triggers | The rationale shown to an officer or an auditor |
+| Outcome, baseline, basis, rule hits with triggers | The rationale: an auditor sees all of it, an officer the rule hits and met thresholds |
 | Engine version | Which code produced it |
 
 `POST /v1/decisions/{id}/verify` makes two checks and reports every difference it finds:
@@ -121,12 +121,43 @@ in [rule-language.md](rule-language.md).
 
 ### Who sees what
 
-A decision has two views. The **summary** (identifier, declaration, channel, control type, policy
-version, time) is what a caller with `decisions:read` gets; that is all a connector's `integrator`
-role has. The **full** view adds everything in the table above and needs `decisions:inspect`, which
-officers, rule authors, approvers, administrators and auditors have. A system that can submit any
-declaration it likes therefore learns the outcome, not which rule fired or whether the random
-control group selected it.
+A decision has three views, and each caller gets exactly one of them:
+
+| View | Contains | Needs | Who has it |
+|---|---|---|---|
+| **Officer** | Decision and declaration identifiers, declaration version, time, channel and control type; the **reasons**: each rule hit with its title and triggers, and each signal that met a threshold, with its service and score; the services whose call failed | `decisions:instruct` | officers (`verifier`) |
+| **Full** | The summary, plus everything in the table above | `decisions:inspect` | rule authors, approvers, administrators, auditors |
+| **Summary** | Decision and declaration identifiers, declaration version, channel, control type, policy version, time | `decisions:read` | a connector's `integrator` role |
+
+The officer view takes precedence: a caller holding `decisions:instruct` gets it on every route
+that returns a decision (creating, reading and listing), whatever other roles they hold. Otherwise
+`decisions:inspect` gives the full view, and `decisions:read` alone the summary.
+
+- **A connector** can submit any declaration it likes. It learns the outcome, not which rule fired
+  or whether the random control group selected it.
+- **An officer** learns what to check and why, but is not told whether a declaration was a random
+  check ([ADR 0013](adr/0013-officer-view-not-labelled.md)). The officer view holds no baseline, basis,
+  random draw, seed, evaluated rules or declaration snapshot, and no reason's recommended channel,
+  control type, mandatory flag or threshold: a recommendation below the outcome would reveal that
+  the draw raised it. A signal that met several thresholds is one reason. The reasons are computed
+  from the stored result and its policy version, and a rule hit the policy does not define is left
+  out.
+
+The officer view hides the draw. It does not make random checks undetectable, and two exposures are
+accepted and documented:
+
+- **Inference from the outcome.** Under the composition algorithm a declaration reaches a stricter
+  outcome only through a rule hit, a met threshold or the draw. An outcome stricter than its reasons
+  would usually give is therefore a hint of a random check, and a controlled declaration shown with
+  no reason is one. This cannot be closed without hiding the outcome, which the officer needs.
+- **Other roles.** A person who also holds a role that can read rules or policies (`rule_author`,
+  `rule_approver`, `risk_admin`, `auditor`), the audit log (`auditor`, `risk_admin`) or decision
+  verification (`auditor`, `risk_admin`) can reconstruct the baseline: a reason's rule version
+  gives its recommendation, the policy gives the random outcome, and the audit log records the
+  baseline itself. Those roles need these reads, so code cannot close this. The control is account
+  separation: officers have their own accounts, with only the `verifier` role. A token an officer
+  delegates reaches no more than the officer: from a `verifier`-only account it cannot read rules,
+  policies, the audit log or verification. `tests/api/test_officer_view.py` pins both.
 
 ## Governance of change
 
@@ -183,13 +214,15 @@ See `SECURITY.md` for reporting and the operator hardening checklist.
 ### Roles and permissions
 
 The table is `src/portorium/auth/permissions.py`. A delegated token carries at most the permissions
-in the last column, and never more than its user's roles grant.
+in the last column, and never more than its user's roles grant. `decisions:instruct` takes
+precedence over `decisions:inspect`, so a token delegated by an officer gets the officer view.
 
 | Permission | integrator | verifier | rule_author | rule_approver | risk_admin | auditor | delegated |
 |---|---|---|---|---|---|---|---|
 | `decisions:create` | ✓ | | | | | | |
 | `decisions:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `decisions:inspect` | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `decisions:inspect` (full view) | | | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `decisions:instruct` (officer view) | | ✓ | | | | | ✓ |
 | `decisions:verify` | | | | | ✓ | ✓ | |
 | `rules:read` | | | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `rules:write` | | | ✓ | | | | |

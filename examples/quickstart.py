@@ -8,12 +8,13 @@ Four people take part, because nobody approves their own work:
 
 Then a connector sends a declaration and receives its channel, but not the
 reasons: a system that can submit any declaration must not be able to probe the
-rules or the random control group. An officer reads the reasons, and an auditor
-checks that the decision can be reproduced and that the audit log is intact.
+rules or the random control group. An officer reads the reasons, but is never told
+whether the random control group selected the declaration. An auditor sees the draw,
+and checks that the decision can be reproduced and that the audit log is intact.
 
     connector    integrator            submits the declaration, gets the outcome
-    frank        verifier              reads why the declaration was selected
-    erin         auditor               verifies the decision and the audit chain
+    frank        verifier              reads what to check and why
+    erin         auditor               sees the draw, verifies the decision and the audit chain
 
 Usage (evaluation stack running, see README):
 
@@ -178,25 +179,29 @@ def decide(connector: Person, now: datetime) -> str:
 
 def inspect(frank: Person, decision_id: str) -> None:
     say("4. Reasons")
-    result = frank.do("GET", f"/v1/decisions/{decision_id}")["result"]
-    say(
-        f"   frank, an officer, reads why: {result['basis']['layer']} {result['basis']['rule_ids']}"
-    )
-    for hit in result["rule_hits"]:
-        for trigger in hit["triggers"]:
+    view = frank.do("GET", f"/v1/decisions/{decision_id}")
+    say(f"   frank, an officer, is told: {view['channel']} / {view['control_type']}, because")
+    for reason in view["reasons"]:
+        if reason["kind"] == "signal":
+            say(f"     {reason['signal']} scored {reason['score']}")
+            continue
+        say(f"     {reason['rule_id']} {reason['title']}")
+        for trigger in reason["triggers"]:
             say(
-                f"     {trigger['field']} {trigger['op']} {trigger['expected']}"
+                f"       {trigger['field']} {trigger['op']} {trigger['expected']}"
                 f" (actual {trigger['actual']})"
             )
-    draw = result["random"]
-    say(
-        f"   random control group: selected={draw['selected']}"
-        f" (segment {draw['segment']}, rate {draw['rate']})"
-    )
+    say(f"   services that failed: {view['services_unavailable'] or 'none'}")
+    say("   he is not told whether the random control group selected it")
 
 
 def audit(erin: Person, decision_id: str) -> None:
     say("5. Audit")
+    draw = erin.do("GET", f"/v1/decisions/{decision_id}")["result"]["random"]
+    say(
+        f"   erin sees the random draw: selected={draw['selected']}"
+        f" (segment {draw['segment']}, rate {draw['rate']})"
+    )
     verification = erin.do("POST", f"/v1/decisions/{decision_id}/verify")
     say(f"   decision recomputed from stored inputs: {verification['status']}")
     chain = erin.do("GET", "/v1/audit/verify")

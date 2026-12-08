@@ -7,6 +7,7 @@ recompute it later.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -15,7 +16,7 @@ from importlib.metadata import version as package_version
 from typing import Any
 
 import httpx
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,9 +26,11 @@ from portorium.db import utcnow
 from portorium.decisions.binding import DECISION_CREATED, ENTITY, bound_facts
 from portorium.decisions.engine import DecisionResult, decide
 from portorium.decisions.orm import Decision
+from portorium.decisions.policy_orm import PolicyVersion
 from portorium.decisions.policy_service import active_policy, document_of
+from portorium.decisions.reasons import Reason, reasons_for
 from portorium.declarations.models import Declaration
-from portorium.errors import DeclarationConflict, NoActivePolicy, NotFound
+from portorium.errors import DeclarationConflict, InternalError, NoActivePolicy, NotFound
 from portorium.plugins.client import PluginCall, fetch_signals
 from portorium.plugins.service import signal_providers
 from portorium.rules.models import EffectiveRule
@@ -35,6 +38,7 @@ from portorium.rules.service import effective_rules
 from portorium.settings import Settings
 
 ENGINE_VERSION = package_version("portorium")
+logger = logging.getLogger(__name__)
 
 
 class DecisionSummary(BaseModel):
@@ -74,6 +78,24 @@ class DecisionOut(BaseModel):
     requested_by: str
 
 
+class DecisionInstruction(BaseModel):
+    """The officer view: the outcome as an instruction, why, and which services failed.
+
+    It holds nothing that depends on the random draw: no baseline, no basis, no draw, and no
+    reason's recommendation (ADR 0013).
+    """
+
+    id: str
+    declaration_id: str
+    declaration_version: int
+    decided_at: datetime
+    channel: str
+    control_type: str
+    reasons: list[Reason]
+    services_unavailable: list[str]
+    """Plugins whose call did not succeed, so the officer knows what was not checked."""
+
+
 @dataclass(frozen=True, slots=True)
 class DecisionRuntime:
     """What a decision needs besides the database: the seed, the plugin
@@ -108,6 +130,43 @@ def list_for_declaration(session: Session, declaration_id: str, limit: int) -> l
         .limit(limit)
     )
     return list(session.execute(statement).scalars())
+
+
+def _unexplainable(decision: Decision, problem: str) -> InternalError:
+    """Without its stored result and policy, a decision's reasons cannot be filtered, so nothing
+    is shown. The log names the decision; the client gets the usual internal error."""
+    logger.error(
+        "decision_unexplainable",
+        extra={
+            "decision_id": decision.id,
+            "policy_version": decision.policy_version,
+            "problem": problem,
+        },
+    )
+    return InternalError()
+
+
+def instruction(session: Session, decision: Decision) -> DecisionInstruction:
+    """The officer view, computed from the stored result and the stored policy version."""
+    policy = session.get(PolicyVersion, decision.policy_version)
+    if policy is None:
+        raise _unexplainable(decision, "policy_missing")
+    try:
+        document = document_of(policy)
+        result = DecisionResult.model_validate(decision.result)
+        calls = [PluginCall.model_validate(call) for call in decision.plugin_calls]
+    except (ValidationError, TypeError):
+        raise _unexplainable(decision, "inputs_unreadable") from None
+    return DecisionInstruction(
+        id=decision.id,
+        declaration_id=decision.declaration_id,
+        declaration_version=decision.declaration_version,
+        decided_at=decision.decided_at,
+        channel=decision.channel,
+        control_type=decision.control_type,
+        reasons=reasons_for(result.rule_hits, result.signals, document),
+        services_unavailable=sorted({call.plugin_id for call in calls if call.status != "ok"}),
+    )
 
 
 def _replayed(existing: Decision, declaration: Declaration) -> Decision:

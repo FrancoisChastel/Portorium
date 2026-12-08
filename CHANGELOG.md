@@ -40,11 +40,34 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **Example taxonomy.** `examples/taxonomy/findings-v1.json`: 10 categories and 69 finding types in
   English and French, with correction mappings, valuation estimates based on the methods of the WTO
   Valuation Agreement, and references that are marked to verify.
+- **Officer view of decisions, and the permission `decisions:instruct`.** Officers are told what to
+  check and why, but not which declarations are random checks (ADR 0013). The view holds the
+  outcome, the `reasons` (each rule hit the policy defines, with its title and triggers, then each
+  signal that met a threshold, with its service and score) and `services_unavailable` (plugins
+  whose call failed). It never holds the baseline, the basis, the random draw, the seed, the
+  evaluated rules, the declaration snapshot, or a reason's recommendation, mandatory flag or
+  threshold. A signal that met several thresholds is one reason. The reasons are computed from the
+  stored result and its policy version, so the view works for every stored decision. See
+  `docs/architecture.md` ("Who sees what") and `docs/plugins.md`.
 
 ### Changed
 
 - Tokens delegated to an assistant can also read the finding taxonomy (`outcomes:read`), within
   what the user's own roles allow.
+- **Upgrade note: the `verifier` role loses `decisions:inspect`** and gets `decisions:instruct`
+  instead. Officers, and assistants acting for them with a delegated token, now receive the officer
+  view from `POST /v1/decisions`, `GET /v1/decisions/{id}` and `GET /v1/decisions`, not the full
+  view. A client that read `result`, `baseline_channel` or `plugin_calls` as a verifier must read
+  `reasons` and `services_unavailable` instead. Whoever needs the full view needs a role with
+  `decisions:inspect`, such as `auditor`, and not the `verifier` role.
+- **`decisions:instruct` takes precedence over `decisions:inspect`.** A caller holding both, such as
+  an officer who is also a rule author, gets the officer view. Delegated tokens may carry
+  `decisions:instruct`.
+- **Upgrade note: give officer accounts only the `verifier` role.** Precedence covers the decision
+  routes only. Combined with `rule_author`, `rule_approver`, `risk_admin` or `auditor`, an account
+  can read rule versions, policies, the audit log or verification, and reconstruct the draw. See
+  `SECURITY.md`.
+- The quickstart's officer reads the officer view, and the auditor shows the random draw.
 
 ## [0.1.0] - Unreleased
 

@@ -27,6 +27,13 @@ class ApiError(Exception):
         self.headers = dict(headers or {})
 
 
+class InternalError(ApiError):
+    """Something the service relies on is broken. The log says what; the client learns nothing."""
+
+    def __init__(self, message: str = "An unexpected error occurred.") -> None:
+        super().__init__(message)
+
+
 class Unauthenticated(ApiError):
     status_code = 401
     code = "unauthenticated"

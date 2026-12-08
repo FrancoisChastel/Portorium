@@ -66,9 +66,7 @@ def _baseline(
         met = [
             threshold
             for threshold in policy.signal_thresholds
-            if threshold.channel == channel
-            and (score := signals.get(threshold.signal)) is not None
-            and score >= threshold.at_least
+            if threshold.channel == channel and threshold.met_by(signals)
         ]
         if met:
             control = _strictest_control(policy, [threshold.control_type for threshold in met])
