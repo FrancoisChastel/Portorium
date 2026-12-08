@@ -14,6 +14,10 @@ import {
  * What changed between two versions of a taxonomy, computed in the console so that a
  * reviewer sees it before approving (the API stores documents, not differences).
  * Pure: documents in, a description of the change out.
+ *
+ * Content is compared, not order: categories, types, fields and keywords are matched by their
+ * code, name or text, so moving them around is not a change. Codes are unique in a document
+ * the API accepted.
  */
 export interface TaxonomyDiff {
   readonly languagesAdded: readonly string[];

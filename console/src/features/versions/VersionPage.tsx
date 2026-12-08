@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiProblem } from '../../api/problems';
 import { Facts } from '../../components/ui/Facts';
 import { PageHeading } from '../../components/ui/PageHeading';
@@ -44,6 +44,7 @@ function Version({ number }: { number: number }) {
 function VersionView({ version }: { version: TaxonomyVersion }) {
   const { t, tp } = useI18n();
   const location = useLocation();
+  const navigate = useNavigate();
   const active = useActiveTaxonomy();
   const list = useTaxonomyList();
   const document = documentOf(version);
@@ -55,8 +56,15 @@ function VersionView({ version }: { version: TaxonomyVersion }) {
     () => (compared && compared.version !== version.version ? diffTaxonomies(documentOf(compared), document) : null),
     [compared, version.version, document],
   );
-  const justCreated =
-    typeof location.state === 'object' && location.state !== null && 'created' in location.state;
+  // Shown once: the history entry forgets it, so a reload or a return does not repeat it.
+  const [justCreated] = useState(
+    () => typeof location.state === 'object' && location.state !== null && 'created' in location.state,
+  );
+  useEffect(() => {
+    if (justCreated) {
+      void navigate({ search: location.search }, { replace: true, state: null });
+    }
+  }, []); // Once, on arrival.
 
   return (
     <div className="page">

@@ -67,3 +67,16 @@ describe('development sign-in', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Your session has ended');
   });
 });
+
+describe('where sign-in returns to', () => {
+  it('returns to a page of the console, and nowhere else', async () => {
+    const { destination } = await import('./SignInPage');
+
+    expect(destination({ from: '/versions/2?type=VAL.001' })).toBe('/versions/2?type=VAL.001');
+    expect(destination({ from: '//evil.example/x' })).toBe('/findings');
+    expect(destination({ from: '/\\evil.example' })).toBe('/findings');
+    expect(destination({ from: 'https://evil.example' })).toBe('/findings');
+    expect(destination({ from: '/sign-in' })).toBe('/findings');
+    expect(destination(null)).toBe('/findings');
+  });
+});

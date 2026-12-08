@@ -15,11 +15,13 @@ import './sign-in.css';
 
 const HOME = '/findings';
 
-function destination(state: unknown): string {
-  if (typeof state === 'object' && state !== null && 'from' in state && typeof state.from === 'string') {
-    return state.from.startsWith('/') && !state.from.startsWith('/sign-in') ? state.from : HOME;
+/** A path within the console to return to after sign-in; anything else goes home. */
+export function destination(state: unknown): string {
+  if (typeof state !== 'object' || state === null || !('from' in state) || typeof state.from !== 'string') {
+    return HOME;
   }
-  return HOME;
+  const within = /^\/(?![/\\])/.test(state.from) && !state.from.includes('\\');
+  return within && !state.from.startsWith('/sign-in') ? state.from : HOME;
 }
 
 /** Development sign-in: pick a fictional person and a language. Never offered in production. */

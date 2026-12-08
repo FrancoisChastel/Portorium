@@ -35,7 +35,10 @@ export function ReviewPanel({ version }: { version: TaxonomyVersion }) {
   const canApprove = useCan('taxonomy:approve');
   const status = statusOf(version.status);
   const heading = useRef<HTMLHeadingElement>(null);
-  const [outcome, setOutcome] = useState<Review['decision'] | null>(null);
+  // Held here, not in the form: a successful review turns the draft into another status and
+  // removes the form, and the outcome must still be announced.
+  const review = useReviewTaxonomy(version.version);
+  const outcome = review.isSuccess ? review.variables.decision : null;
   const isAuthor = version.created_by === person.subject;
 
   useEffect(() => {
@@ -80,7 +83,7 @@ export function ReviewPanel({ version }: { version: TaxonomyVersion }) {
         ) : null}
       </div>
       {status === 'draft' && canApprove && !isAuthor ? (
-        <ReviewForm version={version.version} onDone={setOutcome} />
+        <ReviewForm version={version.version} review={review} />
       ) : null}
     </section>
   );
@@ -108,12 +111,11 @@ function StatusText({
   }
 }
 
-function ReviewForm({ version, onDone }: { version: number; onDone: (decision: Review['decision']) => void }) {
+function ReviewForm({ version, review }: { version: number; review: ReturnType<typeof useReviewTaxonomy> }) {
   const { t } = useI18n();
   const [comment, setComment] = useState('');
   const [missingReason, setMissingReason] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const review = useReviewTaxonomy(version);
 
   const decide = (decision: Review['decision']) => {
     const text = comment.trim();
@@ -123,7 +125,7 @@ function ReviewForm({ version, onDone }: { version: number; onDone: (decision: R
       return;
     }
     setMissingReason(false);
-    review.mutate({ decision, comment: text }, { onSuccess: () => onDone(decision) });
+    review.mutate({ decision, comment: text });
   };
 
   return (

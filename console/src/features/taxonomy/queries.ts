@@ -73,6 +73,10 @@ export function useReviewTaxonomy(version: number) {
         api.POST('/v1/taxonomies/{version}/approve', { ...path, body: comment ? { comment } : null }),
       );
     },
-    onSuccess: () => queries.invalidateQueries({ queryKey: taxonomyKeys.all }),
+    onSuccess: (reviewed) => {
+      // Shown at once from the answer; the lists and the version in force are then refetched.
+      queries.setQueryData(taxonomyKeys.version(version), reviewed);
+      return queries.invalidateQueries({ queryKey: taxonomyKeys.all });
+    },
   });
 }
