@@ -40,11 +40,23 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **Example taxonomy.** `examples/taxonomy/findings-v1.json`: 10 categories and 69 finding types in
   English and French, with correction mappings, valuation estimates based on the methods of the WTO
   Valuation Agreement, and references that are marked to verify.
+- **Documents attached to a declaration.** The canonical declaration gains an optional `documents`
+  list, at most 200 entries: a `kind` (`invoice`, `packing_list`, `transport_document`,
+  `certificate_of_origin`, `licence` or `other`), a `number`, and an optional `date`, `issuer`,
+  `reference` URI and `sha256`. A reference may not contain a user name or password. Snapshots
+  stored by 0.1 read as an empty list, so they still replay and resubmitting them is not a
+  conflict. The core stores no files; files, photos and documentary control are planned for 0.3.
+  See `docs/architecture.md`.
+- **Setting `PORTORIUM_DOCUMENT_REFERENCE_SCHEMES`.** The URI schemes a document reference may
+  use, comma-separated and lowercase, `https,urn` by default. `POST /v1/decisions` refuses another
+  scheme with 422 `invalid_request` and the path of the reference.
 
 ### Changed
 
 - Tokens delegated to an assistant can also read the finding taxonomy (`outcomes:read`), within
   what the user's own roles allow.
+- The signal request sent to plugins includes `declaration.documents`. This is an additive change
+  within plugin contract version 1; plugins must ignore request fields they do not read.
 
 ## [0.1.0] - Unreleased
 

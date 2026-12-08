@@ -218,7 +218,7 @@ Common needs that version 1 leaves open:
 | Candidate | What it does | What it needs | Status in version 1 |
 |---|---|---|---|
 | Machine-learning scorers (supervised, anomaly detection) | Score a declaration | The declaration; their own feature store and history; inspection outcomes to train on | The declaration: yes. Outcomes: not yet. |
-| Documentary control | Reads the attached documents and checks them against the declaration and each other | The declaration; the documents; minutes rather than seconds | The declaration: yes. Documents are not part of the canonical declaration, so the plugin has to fetch them from the declaration system. Late results cannot yet update a decision. |
+| Documentary control | Reads the attached documents and checks them against the declaration and each other | The declaration; the documents; minutes rather than seconds | The declaration: yes. Since 0.2 it lists its documents, each with a reference to the file, and the plugin fetches the files from the declaration system. Late results cannot yet update a decision. |
 | HS classification check | Compares each line's description with its tariff code | Line descriptions and codes; a nomenclature | Yes. The nomenclature is the plugin's own data. |
 | Valuation check | Compares declared values with reference prices and peers | Line values, quantities, units, weights and origins; reference prices and history | The declaration fields: yes. References and history are the plugin's own data. |
 
@@ -239,7 +239,7 @@ Common needs:
 | Declaration-system connectors | Translate each lodged declaration into the canonical model, ask for a decision, and return it | A canonical declaration model; an idempotent decision call; a service identity; a defined behaviour for amendments | Yes: `POST /v1/decisions` is idempotent per declaration version, an amendment carries a higher version, and the connector signs in with the `integrator` role. |
 
 Open in version 1: cancellation of a declaration, delivery of a decision that changes after the
-fact, and attached documents.
+fact, and the files of attached documents (the declaration lists the documents since 0.2).
 
 ## D. Decisions that resolve contradictions in the concept documents
 

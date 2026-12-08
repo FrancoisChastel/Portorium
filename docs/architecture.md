@@ -48,6 +48,31 @@ decision policy, decisions and the audit log. Everything else is a plugin reache
 | `audit` | Hash-chained append-only log |
 | `auth` | Token verification, roles and permissions, platform signing keys |
 
+### The declaration's documents
+
+A declaration can list the documents lodged with it, in `documents`, at most 200 entries:
+
+| Field | Rule |
+|---|---|
+| `kind` | `invoice`, `packing_list`, `transport_document`, `certificate_of_origin`, `licence` or `other`. The list is closed and international; a national form is `other` |
+| `number` | As printed on the document: 1 to 64 characters, no control characters |
+| `date` | Optional, `YYYY-MM-DD` |
+| `issuer` | Optional, 1 to 256 characters |
+| `reference` | Optional. An absolute URI where the declaration system keeps the file, stored in normalised form (lowercase scheme and host). It may not contain a user name or password, and its scheme must be one of `PORTORIUM_DOCUMENT_REFERENCE_SCHEMES` (`https,urn` by default) |
+| `sha256` | Optional. The SHA-256 of the file, 64 lowercase hexadecimal characters |
+
+The core keeps what identifies each document, not the file. Connectors fill the list in. It is empty
+when the declaration system lists none, and a snapshot stored by 0.1, which has no `documents` key,
+reads as an empty list. Documents are part of the declaration's content: different documents under
+the same version are a conflict, like any other change.
+
+The accepted schemes are checked by `POST /v1/decisions`, not by the model. The model is pure and
+has no settings, and it also reads stored snapshots, which must stay valid whatever a deployment
+accepts later. A reference with another scheme gets 422 `invalid_request` with the path of the
+field.
+
+Stored files, officers' photos and documentary control are planned for 0.3.
+
 ### The kernel
 
 The expression evaluator, the sampler and the engine are pure functions: no database, no network,

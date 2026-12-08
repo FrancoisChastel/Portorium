@@ -155,6 +155,9 @@ these does not hold is a valid vulnerability.
 ### Data handling
 
 - Requests larger than `PORTORIUM_MAX_REQUEST_BYTES` are refused.
+- A declaration's document references are refused when they contain a user name or password, or
+  use a scheme outside `PORTORIUM_DOCUMENT_REFERENCE_SCHEMES`. The core stores and forwards them;
+  it never fetches them.
 - Error responses carry a stable code and a message. They never contain exception text or stack
   traces.
 - Logs never contain tokens, secrets or full declarations.
