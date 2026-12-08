@@ -377,5 +377,9 @@ transaction value (Article 1, for example from another invoice found), identical
 similar goods (Article 3), deductive value (Article 5), computed value (Article 6) and the fallback
 method (Article 7).
 
+Its search words are the words officers write ("too cheap", "hidden", "unsigned", "ne
+concordent pas", drug and weapon names), which the text-to-finding plugin's heuristic searches by;
+no type is searched by a single generic word such as "documents" or "other".
+
 Amounts carry no currency of their own, and no reference has been verified. The example's
 [README](../examples/taxonomy/README.md) says how to load it.

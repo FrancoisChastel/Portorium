@@ -8,10 +8,10 @@ this way is [ADR 0006](adr/0006-outcomes-as-append-only-revisions.md).
 
 The implementation is in [`src/portorium/inspections/`](../src/portorium/inspections/). The kernel
 is pure: `events.py` (the typed events), `reducer.py` and `drafting.py` (the fold), `commands.py`,
-`corrections.py`, `resolutions.py`, `findings.py`, `details.py` and `opening.py` (what the server
-makes of a request), `checks.py` (problems and blockers), `clock.py` (active time), `chain.py` (the
-hash chain) and `values.py`. `service.py`, `starting.py`, `lists.py`, `api.py`, `views.py` and
-`orm.py` hold the database and the API.
+`corrections.py`, `resolutions.py`, `findings.py`, `details.py`, `opening.py`, `fitting.py` and
+`suggestions.py` (what the server makes of a request), `checks.py` (problems and blockers),
+`clock.py` (active time), `chain.py` (the hash chain) and `values.py`. `service.py`, `starting.py`,
+`suggesting.py`, `lists.py`, `api.py`, `views.py` and `orm.py` hold the database and the API.
 
 ## Contents
 
@@ -22,6 +22,7 @@ hash chain) and `values.py`. `service.py`, `starting.py`, `lists.py`, `api.py`, 
 - [Time](#time)
 - [Corrections](#corrections)
 - [Automatic findings](#automatic-findings)
+- [Suggestions](#suggestions)
 - [Findings](#findings)
 - [Reason checks, checklist and details](#reason-checks-checklist-and-details)
 - [Problems and blockers](#problems-and-blockers)
@@ -89,9 +90,9 @@ An inspection is of a **declaration**, whatever the number of its versions:
 - `officer_initiated: true` when no version of the declaration had a control outcome: the officer
   chose to inspect a declaration the decisions did not send to control. Such a declaration never
   waits, so it can only be opened directly;
-- `via: "newer_controlled_version"`: a direct opening of a declaration whose inspection is signed,
-  allowed only because a version with a control outcome was decided after the version its last
-  report inspected. It is the next revision of the report
+- `via: "newer_controlled_version"`: an opening of a declaration whose inspection is signed,
+  directly or with "start next", allowed only because a version with a control outcome was decided
+  after the version its last report inspected. It is the next revision of the report
   ([reports.md](reports.md#revisions)).
 
 ## Events
@@ -121,6 +122,7 @@ candidates, the finding a confirmation creates.
 | `proposal_confirmed` | `…/events` | `proposal_id`, `finding` |
 | `proposal_rejected` | `…/events` | `proposal_id`, `reason` |
 | `proposal_reopened` | `…/events` | `proposal_id`; a rejected proposal is undecided again |
+| `suggestion_recorded` | `…/suggest` | `suggestion_id` (`S1`, `S2`…), `text`, `locale`, `plugin_id`, `plugin_version`, `source`, `model_version`, `fallback_reason`, `status`, `duration_ms`, `error`, `candidates`, `dropped` ([Suggestions](#suggestions)) |
 | `findings_added` | `…/events` | `findings` (1 to 50) |
 | `finding_updated` | `…/events` | `finding`, as it now is |
 | `finding_removed` | `…/events` | `finding_id`; what proposed it is undecided again |
@@ -240,6 +242,65 @@ undecided blocks signing. Either decision can be undone: removing the finding a 
 created, or reopening a rejected proposal (`proposal_reopened`), makes it undecided again. Nothing
 a plugin proposes becomes a finding without the officer.
 
+## Suggestions
+
+An officer writes one sentence about what the inspection found, and the core asks the
+text-to-finding plugin which finding types it describes
+([plugins.md](plugins.md#text-to-finding), [ADR 0009](adr/0009-assistant-protocol.md)):
+
+```http
+POST /v1/inspections/5b2e…/suggest
+Authorization: Bearer <officer token>
+
+{"expected_sequence": 6, "text": "2 cartons de moins que déclaré sur l'article 1", "locale": "fr"}
+```
+
+- **It is a write.** Only the owner of an `open` inspection asks (`403 not_owner`; a paused or
+  pending inspection is `409 inspection_not_open`), with `outcomes:record`, within their office,
+  having seen its last event (`409 inspection_changed`). `text` is 1 to 1,000 characters of
+  officer text (no control or bidirectional characters), `locale` a BCP 47 tag.
+- **The core asks, never the client.** It finds the one enabled plugin that serves text to finding
+  (`409 text_to_finding_unavailable` with none, `409 text_to_finding_ambiguous` with several; then
+  nothing is called or recorded), builds the request from the inspection (the findings list it was
+  opened with and its hash, the snapshot's lines, the reasons of the officer view), and calls it
+  with a service token. No database connection is held while the plugin answers.
+- **It checks the answer** against that findings list, with the same checks as automatic
+  findings: a candidate of an unknown type or without the contract's shape is dropped, and so are
+  pre-filled values for fields the type does not declare or that do not fit, a line the
+  declaration does not have or on a type not about a line, and matched terms that are not plain
+  text. Everything dropped is noted with the candidate's position.
+- **It records the exchange** as one event, `suggestion_recorded`, appended under the
+  `expected_sequence` given: `suggestion_id` (`S1`, `S2`…, in order, never reused, carried into a
+  revision), the `text` and `locale`, the `plugin_id` and its manifest `plugin_version`, `source`
+  (`model` or `heuristic`), `model_version`, `fallback_reason`, the call's `status` (`ok`,
+  `timeout`, `error`, `invalid_response`), `duration_ms` and `error`, the `candidates` kept (type,
+  confidence, matched terms, canonical pre-fills, line) and what was `dropped`. The officer's text
+  belongs to the inspection's record and is frozen with its report.
+- **A failed call is recorded too,** and answered `200` with no candidates and its `status`, so the
+  console can say there is no suggestion. A plugin that could not be called (its host left the
+  allowlist, or its stored manifest no longer validates) is recorded the same way, with status
+  `error` and the reason.
+- **The answer** is `{"sequence", "suggestion"}`: the inspection's new last event, and the
+  suggestion as recorded. If the inspection changed while the plugin answered, the write is refused
+  like any other (`409 inspection_changed`) and that exchange is not recorded; the client reloads
+  and asks again.
+
+**Using a candidate.** Nothing a suggestion proposes is a finding until the officer adds it, with
+`findings_added` naming the candidate:
+
+```json
+{"kind": "findings_added", "findings": [{"type": "QTY.001",
+  "suggestion": {"suggestion_id": "S1", "candidate": 0}, "fields": {"comment": "Counted twice."}}]}
+```
+
+The finding takes the candidate's type (another type is refused: add it as the officer's own), its
+line and its pre-fills, which are **locked** like those of other sources; the officer fills in the
+rest. Its `provenance` is `{"source": "text_to_finding", "suggestion_id": "S1", "candidate": 0}`
+and its `decision` `confirmed`. The reducer refuses a suggestion or a candidate the inspection
+does not hold, a type other than the candidate's, and a candidate that is already a finding;
+removing that finding frees it. A suggestion never blocks signing, and its candidates need no
+decision.
+
 ## Findings
 
 Every finding has a type from the taxonomy in force at opening, the type's default severity (the
@@ -247,14 +308,15 @@ officer may change it), field values checked against the type's fields, and a `l
 line-level type. A finding records:
 
 - `provenance`: `correction` (with the correction), `automatic` (the proposal, plugin, plugin
-  version and model version), `text_to_finding` (the suggestion; recorded by the core when the
-  text-to-finding plugin arrives) or `officer`;
+  version and model version), `text_to_finding` (the `suggestion_id` and the `candidate`'s
+  position in it) or `officer`;
 - `decision`: what the officer did, `confirmed` (what was proposed), `other_type` (another type
   than the correction proposed) or `added` (their own);
 - `locked`: the fields its source filled in, which the officer cannot change;
 - `left_for_risk_office`: fields the officer leaves for the risk office instead of filling them.
 
-`findings_added` adds up to 50 findings at once. `finding_updated` replaces what the officer gave
+`findings_added` adds up to 50 findings at once, each the officer's own or a suggested candidate
+([above](#suggestions)). `finding_updated` replaces what the officer gave
 (fields, line, severity, fields left); what is locked stays. Values are stored in one form whatever
 the language: numbers and amounts as decimal strings without exponent or trailing zero
 (`"15000.5"`, `"0"` for zero), dates as `YYYY-MM-DD`, enum fields as one of their options, texts
@@ -345,19 +407,27 @@ allows that draft while earlier revisions are signed. See [reports.md](reports.m
 
 `GET /v1/inspections?status=waiting&office=…` lists the **declarations** waiting for an
 inspection, one item each. A declaration waits when one of its decided versions has a control
-outcome (a control type that is neither its policy's default nor `none`), it has no inspection,
-and it was lodged at the office asked for (the caller's own, when their token names one). It
-waits since its first version with a control outcome (`waiting_since`), so amending it does not
-send it to the back. Items come **oldest first, without reasons or any count of them**
+outcome (a control type that is neither its policy's default nor `none`) that no report covers,
+it has no inspection being drafted, and it was lodged at the office asked for (the caller's own,
+when their token names one). A report covers the version it inspected and every earlier one. It
+waits since its first such version (`waiting_since`), so amending it does not send it to the back.
+Items come **oldest first, without reasons or any count of them**
 ([ADR 0013](adr/0013-officer-view-not-labelled.md)): nothing in the list tells a declaration with
 no reason from one with several.
 
+**A newer controlled version.** A declaration whose inspection is signed waits again when a
+version with a control outcome is decided after the version its last report inspected (an
+amendment drawn into the control group, or sent to control by a rule). It waits since that
+version, and "start next" opens it as the next revision of the report, with
+`opening.via: "newer_controlled_version"`, as a direct opening does
+([reports.md](reports.md#revisions)). So such a version cannot be left aside either.
+
 `POST /v1/inspections/next` opens an inspection of the oldest waiting declaration for the caller,
 so that random checks cannot be left for last. Two officers starting at once never get the same
-declaration: the row of its first controlled version is locked with `SELECT … FOR NO KEY UPDATE
+declaration: the row of the version it waits since is locked with `SELECT … FOR NO KEY UPDATE
 SKIP LOCKED` on PostgreSQL, and a direct opening locks the same row. A declaration another officer
-opened between the search and the lock is passed over, until none is left. SQLite has a single
-writer. When nothing waits, the answer is `404 nothing_waiting`.
+opened, or signed, between the search and the lock is passed over, until none is left. SQLite has
+a single writer. When nothing waits, the answer is `404 nothing_waiting`.
 
 `status=open`, `paused` or `pending_external` lists the inspections in that status, oldest opened
 first. Every item has the same shape: the declaration (`declaration_id`, `declaration_version`,
@@ -387,10 +457,13 @@ remove it, at the price of a write in the decision path; it is not needed yet.
 | `POST /v1/inspections/{id}/pause` | `outcomes:record` | `{"expected_sequence"}` |
 | `POST /v1/inspections/{id}/resume` | `outcomes:record` | `{"expected_sequence"}`, from `paused` or `pending_external` |
 | `POST /v1/inspections/{id}/pending` | `outcomes:record` | `{"expected_sequence", "reason", "note", "expected_on"}` |
+| `POST /v1/inspections/{id}/suggest` | `outcomes:record` | `{"expected_sequence", "text", "locale"}`: ask the text-to-finding plugin; the exchange is recorded ([Suggestions](#suggestions)) |
 | `POST /v1/inspections/{id}/sign` | `outcomes:record` | `{"expected_sequence"}`: sign into a report (`201`, the report); see [reports.md](reports.md) |
 
 Content goes through one route, `…/events`, with a typed event; the lifecycle has one route per
-action. Every write answers `200` with the inspection as it now is, including its new `sequence`.
+action, and a suggestion has its own, since the server writes its event. Every write answers `200`
+with the inspection as it now is, including its new `sequence`, except `…/suggest`, which answers
+with the new `sequence` and the suggestion.
 An inspection also carries its `revision` (1 for a first draft), what it `revises` (a revision's
 report, hash and reason) and, once signed, its `report_id`; its draft carries the declared
 `outcome`.
