@@ -1,17 +1,20 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from sqlalchemy import inspect
+from sqlalchemy.orm import Session
 
 from portorium import cli
 from portorium.auth.keys import PlatformKeys
 from portorium.auth.tokens import TokenVerifier
 from portorium.db import create_db_engine
 from portorium.settings import get_settings
+from tests.decision_variants import index_decisions, variants
 from tests.support import make_settings, settings_values
 
 
@@ -113,3 +116,46 @@ def test_serve_starts_the_application_on_the_requested_address(
     assert exit_code == 0
     assert (started["title"], started["host"], started["port"]) == ("Portorium", "0.0.0.0", 9000)  # noqa: S104
     assert started["access_log"] is False
+
+
+def test_index_aggregate_counts_closed_days_once(
+    environment: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cli.main(["db", "upgrade"])
+    engine = create_db_engine(environment["values"]["database_url"])
+    with Session(engine) as session:
+        index_decisions(session, variants(apart=timedelta(hours=7)))
+    engine.dispose()
+
+    first = cli.main(["index", "aggregate", "--through", "2026-06-16"])
+    counted = capsys.readouterr().out
+    second = cli.main(["index", "aggregate", "--through", "2026-06-16"])
+    again = capsys.readouterr().out
+
+    assert (first, second) == (0, 0)
+    assert counted == "Counted 2 day(s), 2026-06-15 to 2026-06-16.\n"
+    assert again == "No day left to count.\n"
+
+
+def test_index_aggregate_leaves_days_that_are_not_closed_for_later(
+    environment: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cli.main(["db", "upgrade"])
+    tomorrow = (datetime.now(UTC) + timedelta(days=1)).date().isoformat()
+
+    exit_code = cli.main(["index", "aggregate", "--through", tomorrow])
+
+    output = capsys.readouterr().out
+    assert exit_code == 0
+    assert output.startswith("No day left to count.\n")
+    assert "are not closed yet and were not counted" in output
+
+
+def test_index_aggregate_refuses_a_day_that_is_not_a_date(
+    environment: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["index", "aggregate", "--through", "yesterday"])
+
+    assert stopped.value.code == 2
+    assert "--through" in capsys.readouterr().err
