@@ -7,6 +7,7 @@ import json
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -23,6 +24,7 @@ from tests.golden.snapshot import GOLDEN_DIR, load_tables, read_snapshot
 from tests.support import (
     AUDITOR,
     INSPECTING_CONNECTOR,
+    TEST_DATABASE_URL,
     active_policy,
     data,
     enabled_plugin,
@@ -273,6 +275,26 @@ def test_accepted_schemes_are_the_deployments_choice() -> None:
 
     assert error(refused)["code"] == "invalid_request"
     assert accepted.status_code == 201, accepted.text
+
+
+def test_resubmission_returns_the_stored_decision_after_the_schemes_are_narrowed(
+    tmp_path: Path,
+) -> None:
+    database_url = TEST_DATABASE_URL or f"sqlite:///{tmp_path / 'narrowed.db'}"
+    plain_http = INVOICE | {"reference": "http://files.example/D-1/invoice.pdf"}
+    with _client(database_url=database_url, document_reference_schemes="http,https") as before:
+        first = _decide(before, documents=[plain_http])
+    narrowed = make_settings(database_url=database_url, document_reference_schemes="https")
+
+    with TestClient(build_app(narrowed)) as after:
+        same = _decide(after, documents=[plain_http])
+        changed = _decide(after, documents=[plain_http | {"number": "INV-2"}])
+        amended = _decide(after, version=2, documents=[plain_http])
+
+    assert first.status_code == 201, first.text
+    assert (same.status_code, data(same)["id"]) == (200, data(first)["id"])
+    assert error(changed)["code"] == "declaration_conflict"
+    assert error(amended)["code"] == "invalid_request"
 
 
 def test_without_accepted_schemes_documents_are_listed_without_references() -> None:

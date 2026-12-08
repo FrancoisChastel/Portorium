@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import datetime
 from importlib.metadata import version as package_version
@@ -158,6 +158,29 @@ def _replayed(existing: Decision, declaration: Declaration) -> Decision:
     return existing
 
 
+def _ensure_accepted_references(declaration: Declaration, schemes: Collection[str]) -> None:
+    """Refuse document references whose scheme this deployment does not accept.
+
+    The canonical model accepts any URI that is a stable reference. Which
+    schemes are acceptable is a deployment setting, and the model is pure and
+    has none; it also reads stored snapshots, which must stay valid whatever
+    the setting becomes. So the check is made where a declaration version is
+    decided for the first time, and reported like any other invalid field. A
+    version already decided is answered from what was stored, as before.
+    """
+    accepted = ", ".join(schemes) or "none"
+    details = [
+        {
+            "path": f"body.documents.{index}.reference",
+            "message": f"The reference must use an accepted URI scheme: {accepted}.",
+        }
+        for index, document in enumerate(declaration.documents)
+        if document.reference is not None and document.reference.scheme not in schemes
+    ]
+    if details:
+        raise InvalidRequest("The request is not valid.", details=details)
+
+
 def stored_snapshot(declaration: Declaration) -> dict[str, Any]:
     """The declaration as a decision stores it, provided it reads back unchanged.
 
@@ -252,6 +275,7 @@ def create_decision(
     existing = find_decision(session, declaration.declaration_id, declaration.version)
     if existing is not None:
         return _replayed(existing, declaration), False
+    _ensure_accepted_references(declaration, runtime.settings.document_reference_schemes)
     snapshot = stored_snapshot(declaration)
     decided_at = utcnow()
     policy_version, document = policy.version, document_of(policy)
