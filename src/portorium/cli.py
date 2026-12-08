@@ -1,4 +1,4 @@
-"""Command line entry point: ``portorium serve | db upgrade | dev-token``."""
+"""Command line entry point: ``portorium serve | db upgrade | dev-token | index backfill``."""
 
 from __future__ import annotations
 
@@ -8,8 +8,11 @@ from collections.abc import Sequence
 
 import uvicorn
 from pydantic import ValidationError
+from sqlalchemy.orm import Session
 
 from portorium.auth.tokens import issue_dev_token
+from portorium.db import create_db_engine
+from portorium.index.service import backfill_missing
 from portorium.logging_config import configure_logging
 from portorium.main import create_app
 from portorium.migrate import upgrade_to_head
@@ -54,6 +57,37 @@ def _dev_token(args: argparse.Namespace) -> int:
     return 0
 
 
+def _index_backfill(args: argparse.Namespace) -> int:
+    settings = _load_settings()
+    configure_logging()
+    engine = create_db_engine(settings.database_url)
+    try:
+        with Session(engine) as session:
+            indexed = backfill_missing(session)
+    finally:
+        engine.dispose()
+    sys.stdout.write(f"Indexed {indexed} decision(s).\n")
+    return 0
+
+
+_BACKFILL_HELP = """\
+Write the decision index of every stored decision that has none, oldest first, in batches.
+Migration 0004 indexes the decisions stored before it; this repairs any decision that a
+version older than 0004 wrote during or after the upgrade. Decisions already indexed are left
+as they are, so the command is safe to run again. Run one at a time."""
+
+
+def _add_index_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    index = commands.add_parser("index", help="decision index maintenance")
+    index_commands = index.add_subparsers(dest="index_command", required=True)
+    backfill = index_commands.add_parser(
+        "backfill",
+        help="index the stored decisions that have no index rows",
+        description=_BACKFILL_HELP,
+    )
+    backfill.set_defaults(handler=_index_backfill)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="portorium", description="Portorium risk-management API")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -75,6 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
     token.add_argument("--roles", required=True, help="comma-separated roles")
     token.add_argument("--ttl", type=int, default=3600, help="lifetime in seconds")
     token.set_defaults(handler=_dev_token)
+    _add_index_commands(commands)
     return parser
 
 

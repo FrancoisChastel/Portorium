@@ -151,7 +151,11 @@ def test_tampered_result_is_reported_as_a_mismatch(
         "stored": {"channel": "green", "control_type": "none"},
         "recomputed": {"channel": "red", "control_type": "physical"},
     }
-    assert _fields(verification) == {"result.outcome", "audit.result_sha256"}
+    assert _fields(verification) == {
+        "result.outcome",
+        "audit.result_sha256",
+        "index.decision_facts",
+    }
 
 
 @pytest.mark.parametrize(

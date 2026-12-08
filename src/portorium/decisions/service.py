@@ -25,9 +25,11 @@ from portorium.db import utcnow
 from portorium.decisions.binding import DECISION_CREATED, ENTITY, bound_facts
 from portorium.decisions.engine import DecisionResult, decide
 from portorium.decisions.orm import Decision
+from portorium.decisions.policy import PolicyDocument
 from portorium.decisions.policy_service import active_policy, document_of
 from portorium.declarations.models import Declaration
 from portorium.errors import DeclarationConflict, NoActivePolicy, NotFound
+from portorium.index.service import write_index
 from portorium.plugins.client import PluginCall, fetch_signals
 from portorium.plugins.service import signal_providers
 from portorium.rules.models import EffectiveRule
@@ -153,12 +155,15 @@ def _new_decision(
     )
 
 
-def _store(session: Session, decision: Decision, declaration: Declaration) -> tuple[Decision, bool]:
-    """Insert the decision and its audit entry together.
+def _store(
+    session: Session, decision: Decision, declaration: Declaration, policy: PolicyDocument
+) -> tuple[Decision, bool]:
+    """Insert the decision, its audit entry and its index rows together.
 
     If another request decided the same declaration version first, the
     unique constraint rejects this insert; that request's decision is the
-    one that stands.
+    one that stands. The index rows are written after the audit entry, whose
+    lock serialises decisions, so writers meet the shared rule set in order.
     """
     try:
         session.add(decision)
@@ -171,6 +176,7 @@ def _store(session: Session, decision: Decision, declaration: Declaration) -> tu
             decision.id,
             bound_facts(decision),
         )
+        write_index(session, decision, policy.signal_thresholds)
     except IntegrityError:
         session.rollback()
         winner = find_decision(session, declaration.declaration_id, declaration.version)
@@ -211,4 +217,4 @@ def create_decision(
         settings.sampling_seed_id,
     )
     decision = _new_decision(declaration, policy_version, rules, calls, result, actor, decided_at)
-    return _store(session, decision, declaration)
+    return _store(session, decision, declaration, document)

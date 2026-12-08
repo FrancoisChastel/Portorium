@@ -5,13 +5,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import inspect
+from sqlalchemy import func, inspect, select
+from sqlalchemy.orm import Session
 
 from portorium import cli
 from portorium.auth.keys import PlatformKeys
 from portorium.auth.tokens import TokenVerifier
 from portorium.db import create_db_engine
+from portorium.index.orm import DecisionFact
 from portorium.settings import get_settings
+from tests.decision_variants import store_policies, variants
 from tests.support import make_settings, settings_values
 
 
@@ -113,3 +116,28 @@ def test_serve_starts_the_application_on_the_requested_address(
     assert exit_code == 0
     assert (started["title"], started["host"], started["port"]) == ("Portorium", "0.0.0.0", 9000)  # noqa: S104
     assert started["access_log"] is False
+
+
+def test_index_backfill_indexes_decisions_stored_without_an_index_once(
+    environment: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cli.main(["db", "upgrade"])
+    engine = create_db_engine(environment["values"]["database_url"])
+    with Session(engine) as session:
+        store_policies(session)
+        session.add_all(variants())
+        session.commit()
+    capsys.readouterr()
+
+    first = cli.main(["index", "backfill"])
+    indexed = capsys.readouterr().out
+    second = cli.main(["index", "backfill"])
+    again = capsys.readouterr().out
+
+    with Session(engine) as session:
+        facts = session.execute(select(func.count()).select_from(DecisionFact)).scalar_one()
+    engine.dispose()
+    assert (first, second) == (0, 0)
+    assert indexed == f"Indexed {len(variants())} decision(s).\n"
+    assert again == "Indexed 0 decision(s).\n"
+    assert facts == len(variants())
