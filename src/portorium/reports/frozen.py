@@ -11,7 +11,9 @@ Signing folds the inspection's events, applies its ``signed`` event and freezes 
   observations, intelligence signal) and the declared outcome;
 - the declaration's documents that were checked, copied from its snapshot;
 - the times: opened, signed, active time and the officer's notes about time;
-- the versions of the taxonomy, the settings and the policy in force, and of the report builder;
+- the versions of the taxonomy, the settings and the policy in force, the hashes of the taxonomy
+  and settings documents (so the official wording is under the signature), and the versions of
+  the report builder and the renderer;
 - the head of the inspection's chain (the ``signed`` event) and the signer.
 
 The report needs nothing else but the taxonomy and settings versions named here, which never
@@ -21,6 +23,7 @@ change once approved. Pure: values in, values out.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from portorium.declarations.models import DeclarationDocument
@@ -53,6 +56,17 @@ _OPENED_ON = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class Stamps:
+    """What a report is built and worded with, besides the inspection: the builder and renderer
+    versions, and the hashes of the taxonomy and settings documents as stored."""
+
+    report_builder: int
+    renderer: int
+    taxonomy_sha256: str
+    settings_sha256: str
+
+
 def _documents(state: InspectionState, documents: Sequence[DeclarationDocument]) -> list[Any]:
     return [
         {"position": position, **documents[position].model_dump(mode="json")}
@@ -71,7 +85,7 @@ def _times(state: InspectionState) -> dict[str, Any]:
 
 
 def frozen_inputs(
-    state: InspectionState, documents: Sequence[DeclarationDocument], builder_version: int
+    state: InspectionState, documents: Sequence[DeclarationDocument], stamps: Stamps
 ) -> dict[str, Any]:
     """What the report of ``state`` is built from. ``state`` is the inspection just after its
     ``signed`` event; ``documents`` are those of the declaration version it was opened on."""
@@ -86,9 +100,12 @@ def frozen_inputs(
         "times": _times(state),
         "versions": {
             "taxonomy": state.taxonomy_version,
+            "taxonomy_sha256": stamps.taxonomy_sha256,
             "settings": state.settings_version,
+            "settings_sha256": stamps.settings_sha256,
             "policy": state.policy_version,
-            "report_builder": builder_version,
+            "report_builder": stamps.report_builder,
+            "renderer": stamps.renderer,
         },
         "head": {"last_sequence": state.sequence, "last_hash": state.hash},
         "signer": state.owner,

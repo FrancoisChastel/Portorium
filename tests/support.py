@@ -61,6 +61,8 @@ def settings_values(**overrides: Any) -> dict[str, Any]:
         "sampling_seed": SEED.decode(),
         "sampling_seed_id": SEED_ID,
         "signing_key_pem": SIGNING_KEY_PEM,
+        "report_retired_keys": None,
+        "report_lost_key_ids": [],
         "public_url": PUBLIC_URL,
         "plugin_allowed_hosts": [],
         "plugin_token_ttl_seconds": 900,

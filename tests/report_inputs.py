@@ -9,11 +9,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from portorium.canonical import canonical_json
+from portorium.canonical import canonical_json, digest
 from portorium.inspections.commands import Context
 from portorium.inspections.events import Signed
 from portorium.reports.builder import REPORT_BUILDER_VERSION
-from portorium.reports.frozen import frozen_inputs
+from portorium.reports.frozen import Stamps, frozen_inputs
+from portorium.reports.render import RENDERER_VERSION
+from tests.factories import settings_payload, taxonomy_payload
 from tests.inspection_drafts import RULE_REASON, SIGNAL_REASON, Draft, context, write
 
 UNDERVALUED = {
@@ -37,7 +39,13 @@ def frozen(draft: Draft, on: Context | None = None, minutes: float = 30) -> dict
     """Sign ``draft`` ``minutes`` after it opened; its frozen inputs, as JSON."""
     draft.add(Signed(report_id="R-1", revision=draft.state.revision), minutes=minutes)
     snapshot = (on or context()).snapshot
-    inputs = frozen_inputs(draft.state, snapshot.documents, REPORT_BUILDER_VERSION)
+    stamps = Stamps(
+        report_builder=REPORT_BUILDER_VERSION,
+        renderer=RENDERER_VERSION,
+        taxonomy_sha256=digest(taxonomy_payload()),
+        settings_sha256=digest(settings_payload()),
+    )
+    inputs = frozen_inputs(draft.state, snapshot.documents, stamps)
     loaded: dict[str, Any] = json.loads(canonical_json(inputs))
     return loaded
 

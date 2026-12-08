@@ -38,9 +38,11 @@ from portorium.inspections.events import Event, Signed, seal
 from portorium.inspections.reducer import apply
 from portorium.inspections.state import InspectionState
 from portorium.reports.builder import REPORT_BUILDER_VERSION, build_report, report_digest
-from portorium.reports.frozen import frozen_inputs
+from portorium.reports.frozen import Stamps, frozen_inputs
 from portorium.reports.model import Report
 from portorium.reports.orm import InspectionReport
+from portorium.reports.reads import documents_at
+from portorium.reports.render import RENDERER_VERSION
 from portorium.reports.signature import ReportSignature, sign_report
 
 logger = logging.getLogger(__name__)
@@ -134,9 +136,15 @@ def _prepared(
     payload = Signed(report_id=report_id, revision=state.revision)
     event = seal(state.inspection_id, state.sequence + 1, payload, actor, utcnow(), state.hash)
     signed = apply(state, event)
-    frozen = frozen_inputs(signed, context.snapshot.documents, REPORT_BUILDER_VERSION)
-    stored = as_stored(session, frozen)
-    report = build_report(stored, context.taxonomy, context.settings)
+    documents = documents_at(session, state.taxonomy_version, state.settings_version)
+    stamps = Stamps(
+        report_builder=REPORT_BUILDER_VERSION,
+        renderer=RENDERER_VERSION,
+        taxonomy_sha256=documents.taxonomy_sha256,
+        settings_sha256=documents.settings_sha256,
+    )
+    stored = as_stored(session, frozen_inputs(signed, context.snapshot.documents, stamps))
+    report = build_report(stored, documents.taxonomy, documents.settings)
     signature = sign_report(keys, report_id, report_digest(report))
     return event, signed, _row(report_id, signed, stored, report, signature), report
 

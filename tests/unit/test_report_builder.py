@@ -15,7 +15,8 @@ from portorium.reports.builder import (
     report_digest,
 )
 from portorium.reports.model import Report
-from tests.factories import settings, taxonomy, undeclared_goods
+from portorium.reports.render import RENDERER_VERSION
+from tests.factories import settings, settings_payload, taxonomy, taxonomy_payload, undeclared_goods
 from tests.report_inputs import everything
 
 
@@ -49,7 +50,14 @@ def test_the_header_says_what_was_inspected_by_whom_when_and_under_which_version
         "2026-06-15T10:00:00+00:00",
         "2026-06-15T10:30:00+00:00",
     )
-    assert header.versions.model_dump() == {"taxonomy": 1, "settings": 1, "policy": 1}
+    assert header.versions.model_dump() == {
+        "taxonomy": 1,
+        "taxonomy_sha256": digest(taxonomy_payload()),
+        "settings": 1,
+        "settings_sha256": digest(settings_payload()),
+        "policy": 1,
+        "renderer": RENDERER_VERSION,
+    }
     assert (report.revision, report.supersedes, report.report_builder_version) == (1, None, 1)
 
 

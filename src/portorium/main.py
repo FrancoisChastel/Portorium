@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from portorium.audit import api as audit_api
 from portorium.auth.keys import PlatformKeys
+from portorium.auth.report_keys import load_report_keys
 from portorium.auth.tokens import TokenVerifier
 from portorium.configuration import api as configuration_api
 from portorium.context import AppContext
@@ -52,6 +53,7 @@ def create_app(
     settings = settings or get_settings()
     engine = create_db_engine(settings.database_url)
     keys = PlatformKeys.load(settings)
+    report_keys = load_report_keys(settings, keys)
     http = http_client or httpx.Client(follow_redirects=False)
 
     @asynccontextmanager
@@ -75,7 +77,7 @@ def create_app(
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
     app.state.token_verifier = TokenVerifier(settings, keys)
-    app.state.context = AppContext(settings=settings, keys=keys, http=http)
+    app.state.context = AppContext(settings=settings, keys=keys, http=http, report_keys=report_keys)
     register_error_handlers(app)
     for router in _ROUTERS:
         app.include_router(router)

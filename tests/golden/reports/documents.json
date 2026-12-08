@@ -1,17 +1,19 @@
 {
- "jwks": {
+ "renderer_version": 1,
+ "report_builder_version": 1,
+ "report_keys": {
   "keys": [
    {
     "alg": "RS256",
     "e": "AQAB",
-    "kid": "3QEnXDt_q6-OtzWvSNyjQEa4ixf1aVGEEN5gE25DHM0",
+    "kid": "CmvBOh5osehuFQZl-ydvRgaROO-y18FW0p4Me-6d5aw",
     "kty": "RSA",
-    "n": "trVHsn99unidEWTZivPrDmXKtzdfw-UN1Ml3-UpTYeUwSXlRBYC2RgRWGqPw1fdaZjo2rCOhMDa1O5l_OJ3MSKy5Sh2solG8-0YQJ1WDbaLawCjsDtUrQwbQhE8KERy5XQcZyQncuAm979YaL1IUUrMcgVYLUjzPLIqcgIBvZ3GCOXi4Ld-du0oCRrJ19A2P1L9OVHUHaNo7F9RDLohgpT-yrvnkc9a6d78f1UHHsVah9qZys7KSFvshvM3KQBBI6GAciz6Rsq2oIa81kd4SSzkGE2og03SyB9tf24Kk1vKu6_slTFHuD_8bhBC8fg2_Sh0N-gcRLXvgnWlv66L20w",
+    "n": "5_EE04uoGzew-2d_xpvmAsheNRuv5YV4c0DbO3cySwIFBg_PnQs6RW9azQ9XMP2r5JEUAkFVAEj_ZWq-Vs6vDJPz1D4MmIDdZwsmwm-z23iFJ3SqFYICAnpOz9s_SIh6y7jjH37utpKHnR7dO32kIRZOmEUn0nIRTevUKGI1w9S6QdfAlahH4myFone0igGU4rqhTSY_bu2UQCi0rSnabN59chEbLneBQcV7ZwElN0bxwtj6b2U42kOt5tobaHpPbVA2qK1aWVAlYnxDHjGr0z3tUp51sVy3KzfCSXHNdk2ICyd7kfymv_E3YZPzTCcw4Cxuhvg5EnFOuNYSvFxjGw",
+    "retired_at": null,
     "use": "sig"
    }
   ]
  },
- "report_builder_version": 1,
  "settings": {
   "control_types": {
    "documentary": {
@@ -24,12 +26,14 @@
       }
      }
     ],
+    "physical_scopes": [],
     "sections": [
      "documents"
     ]
    },
    "none": {
     "checklist": [],
+    "physical_scopes": [],
     "sections": []
    },
    "physical": {
@@ -81,6 +85,7 @@
       }
      }
     ],
+    "physical_scopes": [],
     "sections": [
      "documents",
      "scanner_result"
@@ -218,6 +223,17 @@
      "en": "Category QTY",
      "fr": "Cat\u00e9gorie QTY"
     }
+   },
+   {
+    "code": "BEH",
+    "description": {
+     "en": "Findings of kind BEH.",
+     "fr": "Constatations de type BEH."
+    },
+    "label": {
+     "en": "Category BEH",
+     "fr": "Cat\u00e9gorie BEH"
+    }
    }
   ],
   "languages": [
@@ -248,20 +264,24 @@
     },
     "fields": [
      {
+      "hint": null,
       "label": {
        "en": "Line",
        "fr": "Article"
       },
       "name": "line_no",
+      "options": [],
       "required": true,
       "type": "line"
      },
      {
+      "hint": null,
       "label": {
        "en": "Declared value",
        "fr": "Valeur d\u00e9clar\u00e9e"
       },
       "name": "declared_value",
+      "options": [],
       "required": true,
       "type": "amount"
      },
@@ -275,15 +295,18 @@
        "fr": "Valeur constat\u00e9e"
       },
       "name": "found_value",
+      "options": [],
       "required": true,
       "type": "amount"
      },
      {
+      "hint": null,
       "label": {
        "en": "Comment",
        "fr": "Commentaire"
       },
       "name": "comment",
+      "options": [],
       "required": false,
       "type": "text"
      }
@@ -334,20 +357,24 @@
     },
     "fields": [
      {
+      "hint": null,
       "label": {
        "en": "Line",
        "fr": "Article"
       },
       "name": "line_no",
+      "options": [],
       "required": true,
       "type": "line"
      },
      {
+      "hint": null,
       "label": {
        "en": "Declared value",
        "fr": "Valeur d\u00e9clar\u00e9e"
       },
       "name": "declared_value",
+      "options": [],
       "required": true,
       "type": "amount"
      },
@@ -361,15 +388,18 @@
        "fr": "Valeur constat\u00e9e"
       },
       "name": "found_value",
+      "options": [],
       "required": true,
       "type": "amount"
      },
      {
+      "hint": null,
       "label": {
        "en": "Comment",
        "fr": "Commentaire"
       },
       "name": "comment",
+      "options": [],
       "required": false,
       "type": "text"
      }
@@ -417,24 +447,29 @@
     },
     "fields": [
      {
+      "hint": null,
       "label": {
        "en": "Line",
        "fr": "Article"
       },
       "name": "line_no",
+      "options": [],
       "required": false,
       "type": "line"
      },
      {
+      "hint": null,
       "label": {
        "en": "Quantity",
        "fr": "Quantit\u00e9"
       },
       "name": "quantity",
+      "options": [],
       "required": true,
       "type": "number"
      },
      {
+      "hint": null,
       "label": {
        "en": "Unit",
        "fr": "Unit\u00e9"
@@ -460,11 +495,13 @@
       "type": "enum"
      },
      {
+      "hint": null,
       "label": {
        "en": "Comment",
        "fr": "Commentaire"
       },
       "name": "comment",
+      "options": [],
       "required": false,
       "type": "text"
      }
@@ -486,6 +523,41 @@
     "summary": {
      "en": "{quantity} {unit} undeclared",
      "fr": "{quantity} {unit} non d\u00e9clar\u00e9s"
+    },
+    "wco_ref": null
+   },
+   {
+    "category": "BEH",
+    "code": "BEH.001",
+    "conflicts": [],
+    "correctable_from": [],
+    "description": {
+     "en": "The declarant hindered the control.",
+     "fr": "Le d\u00e9clarant a g\u00ean\u00e9 le contr\u00f4le."
+    },
+    "fields": [
+     {
+      "hint": null,
+      "label": {
+       "en": "Comment",
+       "fr": "Commentaire"
+      },
+      "name": "comment",
+      "options": [],
+      "required": false,
+      "type": "text"
+     }
+    ],
+    "infraction": false,
+    "keywords": {},
+    "label": {
+     "en": "Uncooperative declarant",
+     "fr": "D\u00e9clarant peu coop\u00e9ratif"
+    },
+    "severity": "medium",
+    "summary": {
+     "en": "Declarant uncooperative: {comment}",
+     "fr": "D\u00e9clarant peu coop\u00e9ratif : {comment}"
     },
     "wco_ref": null
    }

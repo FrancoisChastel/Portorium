@@ -1,8 +1,8 @@
 {
  "frozen_inputs": {
   "control_type": "documentary",
-  "controlling_decision_id": "0253dd56-f0e1-4564-abf6-ce24e8d863c6",
-  "decision_id": "0253dd56-f0e1-4564-abf6-ce24e8d863c6",
+  "controlling_decision_id": "42822848-b616-47c5-9624-2806d2e04271",
+  "decision_id": "42822848-b616-47c5-9624-2806d2e04271",
   "declaration_id": "D-GOLD-2",
   "declaration_version": 1,
   "documents_checked": [
@@ -70,7 +70,7 @@
      "category": "document_fraud",
      "note": "Same handwriting as May."
     },
-    "observations": "Invoice amended by hand.",
+    "observations": "Facture corrig\u00e9e \u00e0 la main \u2014 \u00ab\u00a0r\u00e9vis\u00e9e\u00a0\u00bb.",
     "samples": [],
     "scan": null,
     "scope": null,
@@ -153,15 +153,15 @@
    "reason_checks": [
     {
      "answer": "confirmed",
-     "reason": "rule:R-9D9C9DA409@1"
+     "reason": "rule:R-69836044F2@1"
     }
    ]
   },
   "head": {
-   "last_hash": "1bb3aa4748ed0340522c7253f786c0b83faa2c4b7bc19030d0076c813aed7d06",
+   "last_hash": "58c22d81e9450429ae1feb621777cc56b4d15583fa9b4da88fb3126316981212",
    "last_sequence": 11
   },
-  "inspection_id": "bca3a0b1-9401-4b57-94dc-11cb17259fb6",
+  "inspection_id": "800c2a8f-29d7-49d8-bb70-3cfccda31aac",
   "office": "NBO",
   "opening": {
    "note": null,
@@ -176,18 +176,167 @@
    "active_seconds": 0,
    "notes": [
     {
-     "at": "2026-12-08T15:35:31.118616+00:00",
-     "note": "Waited for the broker."
+     "at": "2026-12-08T16:17:54.346234+00:00",
+     "note": "Waited for the broker \ud83d\ude9a (40 min)."
     }
    ],
-   "opened_at": "2026-12-08T15:35:31.093720+00:00",
-   "signed_at": "2026-12-08T15:35:31.121582+00:00"
+   "opened_at": "2026-12-08T16:17:54.319807+00:00",
+   "signed_at": "2026-12-08T16:17:54.349164+00:00"
   },
   "versions": {
    "policy": 1,
+   "renderer": 1,
    "report_builder": 1,
    "settings": 1,
-   "taxonomy": 1
+   "settings_sha256": "d7ebd0fe1ba98cddfb6935d52fdd9acc2953f75f536067b597fe4d1cbd8ff028",
+   "taxonomy": 1,
+   "taxonomy_sha256": "61064fb7aa222f6753ce003d459a41f23088452c58217b2ac9feaa32015d8336"
+  }
+ },
+ "renderings": {
+  "en": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "label": "Check the invoice",
+     "ticked": true
+    }
+   ],
+   "control_instructed": {
+    "code": "documentary",
+    "text": "Documentary control"
+   },
+   "control_performed": {
+    "code": "documentary",
+    "text": "Documentary control"
+   },
+   "findings": [
+    {
+     "category": {
+      "code": "VAL",
+      "text": "Category VAL"
+     },
+     "fields": [
+      {
+       "label": "Line",
+       "left_for_risk_office": false,
+       "name": "line_no",
+       "text": "1",
+       "value": "1"
+      },
+      {
+       "label": "Declared value",
+       "left_for_risk_office": false,
+       "name": "declared_value",
+       "text": "10000",
+       "value": "10000"
+      },
+      {
+       "label": "Value found",
+       "left_for_risk_office": false,
+       "name": "found_value",
+       "text": "14800",
+       "value": "14800"
+      },
+      {
+       "label": "Comment",
+       "left_for_risk_office": false,
+       "name": "comment",
+       "text": "Agreed.",
+       "value": "Agreed."
+      }
+     ],
+     "id": "F1",
+     "sentence": "Line 1: 10000 declared, 14800 found",
+     "type": {
+      "code": "VAL.001",
+      "text": "Undervaluation"
+     }
+    }
+   ],
+   "intelligence": {
+    "category": {
+     "code": "document_fraud",
+     "text": "Document fraud"
+    },
+    "note": "Same handwriting as May."
+   },
+   "language": "en",
+   "official": true,
+   "renderer_version": 1,
+   "scope": null
+  },
+  "fr": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "label": "V\u00e9rifiez la facture",
+     "ticked": true
+    }
+   ],
+   "control_instructed": {
+    "code": "documentary",
+    "text": "Contr\u00f4le documentaire"
+   },
+   "control_performed": {
+    "code": "documentary",
+    "text": "Contr\u00f4le documentaire"
+   },
+   "findings": [
+    {
+     "category": {
+      "code": "VAL",
+      "text": "Cat\u00e9gorie VAL"
+     },
+     "fields": [
+      {
+       "label": "Article",
+       "left_for_risk_office": false,
+       "name": "line_no",
+       "text": "1",
+       "value": "1"
+      },
+      {
+       "label": "Valeur d\u00e9clar\u00e9e",
+       "left_for_risk_office": false,
+       "name": "declared_value",
+       "text": "10000",
+       "value": "10000"
+      },
+      {
+       "label": "Valeur constat\u00e9e",
+       "left_for_risk_office": false,
+       "name": "found_value",
+       "text": "14800",
+       "value": "14800"
+      },
+      {
+       "label": "Commentaire",
+       "left_for_risk_office": false,
+       "name": "comment",
+       "text": "Agreed.",
+       "value": "Agreed."
+      }
+     ],
+     "id": "F1",
+     "sentence": "Article 1 : 10000 d\u00e9clar\u00e9s, 14800 constat\u00e9s",
+     "type": {
+      "code": "VAL.001",
+      "text": "Sous-\u00e9valuation"
+     }
+    }
+   ],
+   "intelligence": {
+    "category": {
+     "code": "document_fraud",
+     "text": "Fraude documentaire"
+    },
+    "note": "Same handwriting as May."
+   },
+   "language": "fr",
+   "official": false,
+   "renderer_version": 1,
+   "scope": null
   }
  },
  "report": {
@@ -233,7 +382,7 @@
    }
   ],
   "chain": {
-   "last_hash": "1bb3aa4748ed0340522c7253f786c0b83faa2c4b7bc19030d0076c813aed7d06",
+   "last_hash": "58c22d81e9450429ae1feb621777cc56b4d15583fa9b4da88fb3126316981212",
    "last_sequence": 11
   },
   "checklist": [
@@ -315,34 +464,37 @@
     "type": "VAL.001"
    }
   ],
-  "frozen_inputs_sha256": "28d576586329373bb73abd7ec4a967da601899fc2841a9d736411e7641b12db0",
+  "frozen_inputs_sha256": "76baf3b39445d1065075970b673dc47fbbddc2e1930bc390a752c2bc34889c56",
   "header": {
    "active_seconds": 0,
    "control_instructed": "documentary",
    "control_performed": "documentary",
-   "controlling_decision_id": "0253dd56-f0e1-4564-abf6-ce24e8d863c6",
-   "decision_id": "0253dd56-f0e1-4564-abf6-ce24e8d863c6",
+   "controlling_decision_id": "42822848-b616-47c5-9624-2806d2e04271",
+   "decision_id": "42822848-b616-47c5-9624-2806d2e04271",
    "declaration_id": "D-GOLD-2",
    "declaration_version": 1,
    "office": "NBO",
    "officer": "officer-flo",
    "official_language": "en",
-   "opened_at": "2026-12-08T15:35:31.093720+00:00",
-   "signed_at": "2026-12-08T15:35:31.121582+00:00",
+   "opened_at": "2026-12-08T16:17:54.319807+00:00",
+   "signed_at": "2026-12-08T16:17:54.349164+00:00",
    "versions": {
     "policy": 1,
+    "renderer": 1,
     "settings": 1,
-    "taxonomy": 1
+    "settings_sha256": "d7ebd0fe1ba98cddfb6935d52fdd9acc2953f75f536067b597fe4d1cbd8ff028",
+    "taxonomy": 1,
+    "taxonomy_sha256": "61064fb7aa222f6753ce003d459a41f23088452c58217b2ac9feaa32015d8336"
    }
   },
-  "inspection_id": "bca3a0b1-9401-4b57-94dc-11cb17259fb6",
+  "inspection_id": "800c2a8f-29d7-49d8-bb70-3cfccda31aac",
   "intelligence": {
    "category": "document_fraud",
    "note": "Same handwriting as May."
   },
-  "observations": "Invoice amended by hand.",
+  "observations": "Facture corrig\u00e9e \u00e0 la main \u2014 \u00ab\u00a0r\u00e9vis\u00e9e\u00a0\u00bb.",
   "reason_checks": {
-   "rule:R-9D9C9DA409@1": "confirmed"
+   "rule:R-69836044F2@1": "confirmed"
   },
   "report_builder_version": 1,
   "result": {
@@ -361,16 +513,16 @@
   "supersedes": null,
   "time_notes": [
    {
-    "at": "2026-12-08T15:35:31.118616+00:00",
-    "note": "Waited for the broker."
+    "at": "2026-12-08T16:17:54.346234+00:00",
+    "note": "Waited for the broker \ud83d\ude9a (40 min)."
    }
   ]
  },
- "report_id": "1e4501c3-9f25-4163-a29a-2fbc33cd60bd",
- "report_sha256": "5bbc4e4980e02f241a69d19bc42bc77c0eadf36ad538de5beb2d20be61557742",
+ "report_id": "62b44de0-ba97-4e53-936a-73f7ae6fe613",
+ "report_sha256": "27672adf19ec2b4a2a628852bddee713f39666112c92565110fb5dd83eae6de5",
  "scenario": "irregularity",
  "signature": {
-  "jws": "eyJhbGciOiJSUzI1NiIsImtpZCI6IjNRRW5YRHRfcTYtT3R6V3ZTTnlqUUVhNGl4ZjFhVkdFRU41Z0UyNURITTAiLCJ0eXAiOiJwb3J0b3JpdW0tcmVwb3J0K2p3cyJ9.eyJyZXBvcnRfaWQiOiIxZTQ1MDFjMy05ZjI1LTQxNjMtYTI5YS0yZmJjMzNjZDYwYmQiLCJyZXBvcnRfc2hhMjU2IjoiNWJiYzRlNDk4MGUwMmYyNDFhNjlkMTliYzQyYmM3N2MwZWFkZjM2YWQ1MzhkZTViZWIyZDIwYmU2MTU1Nzc0MiJ9.k_clGG2rzIpZ50DfD32xw1c43erAYQ9ft8_e_Pz6g7WCtpHxHS7vBiGCJY2HSaLZZO9hMzA8a3S8Rimgm7ofiAWZpce8fcMkjgkRS-HHyP6YcHT-zrvOphWUByftOCr39nbaF8wOFuef4gBXmMloFOCGJFL77wS5V2MX_WICkAr8k-ZPxQCOKueA0ofV0drls1jmtXn6J9u_zXuMqZbrI8TIt2xl_YJWseesIhlqJf7L6CF4VhJJwF5_MgAPBAA1eytelh1OavCwOiF5H9fZqZWR6YuObBJDlT1GS0esciSkvl4HoZkbd00FXWpqDx72IGxY70POR5honPo_JMA-9g",
-  "key_id": "3QEnXDt_q6-OtzWvSNyjQEa4ixf1aVGEEN5gE25DHM0"
+  "jws": "eyJhbGciOiJSUzI1NiIsImtpZCI6IkNtdkJPaDVvc2VodUZRWmwteWR2UmdhUk9PLXkxOEZXMHA0TWUtNmQ1YXciLCJ0eXAiOiJ2bmQucG9ydG9yaXVtLnJlcG9ydCtqd3MifQ.eyJpc3MiOiJodHRwOi8vY29yZS50ZXN0IiwicmVwb3J0X2lkIjoiNjJiNDRkZTAtYmE5Ny00ZTUzLTkzNmEtNzNmN2FlNmZlNjEzIiwicmVwb3J0X3NoYTI1NiI6IjI3NjcyYWRmMTllYzJiNGEyYTYyODg1MmJkZGVlNzEzZjM5NjY2MTEyYzkyNTY1MTEwZmI1ZGQ4M2VhZTZkZTUifQ.zmSeb_5P1ac2l1-QudveTgphlF_5i4Sj3DYa7b6A93Z2I1FLsc3rcoql8QxwutkeQ_xi52PkzL2NyLdoYRYQ_6OrCT9paVxkrgBWkEG4BYyUO93BescxRmKitxivQ-fhQddh6OsG5yeWgYHtvoZ3pPxvr7P_rxZzxU-8SqLkYFXCJAvcGYKrEwVEphXPi6a0zxh7PElGkHfDrsLrGiQdg9E9SSwvT43R-bS7lXChx-mBl46vLu-Vz4NF4ch4LbNbkAYzmN44RADN7nzlHw1brnPcIXcBCiNJX-Bu3w8olBNkSVqHUpCDS9SI-LD194HYJhOD6Bx64E_eE6xOrcK68Q",
+  "key_id": "CmvBOh5osehuFQZl-ydvRgaROO-y18FW0p4Me-6d5aw"
  }
 }

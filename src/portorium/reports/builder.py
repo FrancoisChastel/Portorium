@@ -129,9 +129,7 @@ def _header(frozen: reading.FrozenInputs, settings: SettingsDocument) -> Header:
         opened_at=times.opened_at,
         signed_at=times.signed_at,
         active_seconds=times.active_seconds,
-        versions=Versions(
-            taxonomy=versions.taxonomy, settings=versions.settings, policy=versions.policy
-        ),
+        versions=Versions(**versions.model_dump(exclude={"report_builder"})),
         official_language=settings.report_language,
     )
 

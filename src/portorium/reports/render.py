@@ -17,13 +17,17 @@ as the code. Codes the core itself defines (the result, answers, reason codes, c
 and what the officer wrote are not translated: the console's message catalogues label the first,
 and the second stays as written. Printing is the console's job; this returns data, not HTML.
 
+The renderer is versioned like the builder: a report names the renderer version it was signed
+with (``header.versions.renderer``), and ``RENDERERS`` keeps every version, so the official text
+of an old report can always be produced again from the documents whose hashes it holds.
+
 Pure: values in, values out.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict
 
@@ -31,6 +35,8 @@ from portorium.configuration.document import Item, SettingsDocument
 from portorium.outcomes.taxonomy import LINE_NO, FindingField, FindingType, TaxonomyDocument
 from portorium.reports.model import Report, ReportFinding
 
+RENDERER_VERSION = 1
+"""The renderer new reports are signed with."""
 MISSING = "\u2014"
 """What a sentence shows for a value that was not filled in (an em dash)."""
 _PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_]{0,40})\}")
@@ -75,6 +81,7 @@ class RenderedIntelligence(_Out):
 
 
 class RenderedReport(_Out):
+    renderer_version: int
     language: str
     official: bool
     """``false`` for a courtesy translation: only the report language is official."""
@@ -88,6 +95,10 @@ class RenderedReport(_Out):
 
 class LanguageNotEnabled(ValueError):
     """The settings the report was signed under do not enable the language asked for."""
+
+
+class UnknownRenderer(ValueError):
+    """The report names a renderer version this release does not have."""
 
 
 def _pick(text: Mapping[str, str], order: Sequence[str]) -> str:
@@ -162,14 +173,9 @@ def _finding(finding: ReportFinding, kind: FindingType, words: _Words) -> Render
     )
 
 
-def render(
+def _render_v1(
     report: Report, taxonomy: TaxonomyDocument, settings: SettingsDocument, language: str
 ) -> RenderedReport:
-    """``report`` in ``language``, one of the languages ``settings`` enable. ``taxonomy`` and
-    ``settings`` are the versions the report names. Raises ``LanguageNotEnabled``, and
-    ``ValueError`` for a finding type the taxonomy does not have."""
-    if language not in settings.languages.enabled:
-        raise LanguageNotEnabled(f"'{language}' is not a language of these settings.")
     words = _Words(taxonomy, settings, language)
     kinds = {kind.code: kind for kind in taxonomy.types}
     if any(finding.type not in kinds for finding in report.findings):
@@ -179,6 +185,7 @@ def render(
     scopes, _ = words.scopes_and_checklist(performed)
     _, checklist = words.scopes_and_checklist(header.control_instructed)
     return RenderedReport(
+        renderer_version=1,
         language=language,
         official=language == settings.report_language,
         control_instructed=words.control(header.control_instructed),
@@ -198,3 +205,23 @@ def render(
             note=signal.note,
         ),
     )
+
+
+Renderer = Callable[[Report, TaxonomyDocument, SettingsDocument, str], RenderedReport]
+RENDERERS: dict[int, Renderer] = {1: _render_v1}
+
+
+def render(
+    report: Report, taxonomy: TaxonomyDocument, settings: SettingsDocument, language: str
+) -> RenderedReport:
+    """``report`` in ``language``, one of the languages ``settings`` enable, by the renderer the
+    report names. ``taxonomy`` and ``settings`` are the documents the report names. Raises
+    ``LanguageNotEnabled``, ``UnknownRenderer``, and ``ValueError`` for a finding type the
+    taxonomy does not have."""
+    if language not in settings.languages.enabled:
+        raise LanguageNotEnabled(f"'{language}' is not a language of these settings.")
+    version = report.header.versions.renderer
+    renderer = RENDERERS.get(version)
+    if renderer is None:
+        raise UnknownRenderer(f"Renderer version {version} is unknown.")
+    return renderer(report, taxonomy, settings, language)

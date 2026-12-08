@@ -7,10 +7,13 @@ Each tampering case changes rows the way someone who owns the tables could, and 
 from __future__ import annotations
 
 import dataclasses
+import json
 from collections.abc import Callable
 from typing import Any
 
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -19,16 +22,18 @@ from sqlalchemy.orm import Session
 from portorium.audit.orm import AuditEntry
 from portorium.audit.service import recomputed_hash
 from portorium.auth.keys import PlatformKeys
-from portorium.canonical import digest
+from portorium.auth.report_keys import load_report_keys
+from portorium.canonical import canonical_json, digest
+from portorium.configuration.orm import SettingsVersion
 from portorium.inspections.orm import Inspection, InspectionEvent
 from portorium.outcomes.taxonomy_orm import TaxonomyVersion
 from portorium.reports.builder import build_report, report_digest
 from portorium.reports.orm import InspectionReport
 from portorium.reports.reads import documents_named
-from portorium.reports.signature import sign_report
+from portorium.reports.signature import SIGNATURE_TYPE, sign_report
 from tests.inspections_support import OFFICER
-from tests.reports_support import delegated_by, first_report, revise, signed
-from tests.support import AUDITOR, data, error, make_settings, tampering
+from tests.reports_support import delegated_by, first_report, revise, signed, signed_report
+from tests.support import AUDITOR, PUBLIC_URL, data, error, make_settings, tampering
 
 Tamper = Callable[[Session, InspectionReport], None]
 
@@ -115,6 +120,37 @@ def _label(db: Session, row: InspectionReport) -> None:
     taxonomy.document = taxonomy.document | {"categories": categories}
 
 
+def _reworded_with_its_audit_hash(db: Session, row: InspectionReport) -> None:
+    """The reviewer's probe: the wording of a type changed, and the hash its audit entry
+    records made to match, so only the hash frozen under the signature still says what it was."""
+    taxonomy = db.get(TaxonomyVersion, 1)
+    assert taxonomy is not None
+    types = [
+        kind
+        | {
+            "label": {"en": "No discrepancy", "fr": "Aucun"},
+            "summary": {"en": "Nothing.", "fr": "Rien."},
+        }
+        for kind in taxonomy.document["types"]
+    ]
+    taxonomy.document = taxonomy.document | {"types": types}
+    db.flush()
+    db.refresh(taxonomy)
+    entries = db.execute(select(AuditEntry).where(AuditEntry.entity_type == "taxonomy")).scalars()
+    for entry in entries:
+        entry.details = entry.details | {"document_sha256": digest(taxonomy.document)}
+        entry.hash = recomputed_hash(entry)
+
+
+def _settings_reworded(db: Session, row: InspectionReport) -> None:
+    settings = db.get(SettingsVersion, 1)
+    assert settings is not None
+    labels = settings.document["labels"]
+    documentary = {"name": {"en": "Nothing checked"}, "instruction": {"en": "Do nothing."}}
+    control_types = labels["control_types"] | {"documentary": documentary}
+    settings.document = settings.document | {"labels": labels | {"control_types": control_types}}
+
+
 def _unreadable(db: Session, row: InspectionReport) -> None:
     row.frozen_inputs = {"versions": row.frozen_inputs["versions"]}
 
@@ -171,6 +207,8 @@ CASES: dict[str, tuple[Tamper, set[str]]] = {
     ),
     "event-chain": (_event, {"report.chain"}),
     "taxonomy": (_label, {"report.taxonomy"}),
+    "taxonomy-and-its-audit-hash": (_reworded_with_its_audit_hash, {"report.taxonomy"}),
+    "settings": (_settings_reworded, {"report.settings"}),
 }
 
 
@@ -200,24 +238,62 @@ def test_a_report_whose_frozen_inputs_changed_is_not_shown(
     assert error(response)["code"] == "report_unreadable"
 
 
-def _rotated(app: FastAPI) -> None:
-    """The platform key is replaced: the report's key id is no longer published."""
-    other = PlatformKeys.load(make_settings(signing_key_pem=None))
-    app.state.context = dataclasses.replace(app.state.context, keys=other)
+def _rotated(app: FastAPI, *, retire: bool = False, lose: bool = False) -> PlatformKeys:
+    """The platform key is replaced. The old one is listed as retired, declared lost, or
+    forgotten."""
+    old = app.state.context.keys
+    new = PlatformKeys.load(make_settings(signing_key_pem=None))
+    retired = {"keys": [old.jwks()["keys"][0] | {"retired_at": "2026-12-01T00:00:00+00:00"}]}
+    settings = make_settings(
+        report_retired_keys=json.dumps(retired) if retire else None,
+        report_lost_key_ids=old.kid if lose else "",
+    )
+    app.state.context = dataclasses.replace(
+        app.state.context, keys=new, report_keys=load_report_keys(settings, new)
+    )
+    return new
 
 
-def test_a_clean_report_signed_with_a_key_no_longer_published_is_key_unavailable(
+def _read(client: TestClient, report: dict[str, Any]) -> Any:
+    return client.get(f"/v1/reports/{report['id']}", headers=AUDITOR)
+
+
+def test_a_report_signed_with_a_retired_key_still_verifies_and_reads(
+    app: FastAPI, client: TestClient, report: dict[str, Any]
+) -> None:
+    _rotated(app, retire=True)
+
+    assert _verify(client, report) == {"status": "reproduced", "differences": []}
+    assert data(_read(client, report))["signature"]["status"] == "valid"
+
+
+def test_a_key_the_configuration_does_not_know_is_a_mismatch_and_the_report_is_not_shown(
     app: FastAPI, client: TestClient, report: dict[str, Any]
 ) -> None:
     _rotated(app)
 
+    verified = _verify(client, report)
+
+    assert verified == {
+        "status": "mismatch",
+        "differences": [{"field": "report.signature", "stored": "unknown_key", "recomputed": None}],
+    }
+    assert error(_read(client, report))["code"] == "report_unreadable"
+
+
+def test_a_clean_report_whose_key_was_declared_lost_is_key_unavailable(
+    app: FastAPI, client: TestClient, report: dict[str, Any]
+) -> None:
+    _rotated(app, lose=True)
+
     assert _verify(client, report) == {"status": "key_unavailable", "differences": []}
+    assert data(_read(client, report))["signature"]["status"] == "key_unavailable"
 
 
-def test_a_tampered_report_is_a_mismatch_even_when_its_key_is_unavailable(
+def test_a_tampered_report_is_a_mismatch_even_when_its_key_was_declared_lost(
     app: FastAPI, client: TestClient, db: Session, report: dict[str, Any]
 ) -> None:
-    _rotated(app)
+    _rotated(app, lose=True)
     with tampering(db):
         _column("result", "irregularity")(db, _row(db, report))
 
@@ -225,6 +301,63 @@ def test_a_tampered_report_is_a_mismatch_even_when_its_key_is_unavailable(
 
     assert verified["status"] == "mismatch"
     assert [difference["field"] for difference in verified["differences"]] == ["report.result"]
+
+
+def _forged(db: Session, report: dict[str, Any], kid: str) -> None:
+    """What a table owner without the platform key can do: rewrite the frozen inputs and every
+    hash, sign with a key of their own under ``kid``, and patch the audit entry and the link of
+    the entry after it (the reviewer's probe)."""
+    row = _row(db, report)
+    changed = _answer_changed(row.frozen_inputs) | {"signer": "mallory"}
+    documents = documents_named(db, changed)
+    digest_of = report_digest(build_report(changed, documents.taxonomy, documents.settings))
+    forger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    payload = canonical_json({"iss": PUBLIC_URL, "report_id": row.id, "report_sha256": digest_of})
+    headers = {"kid": kid, "typ": SIGNATURE_TYPE}
+    jws = jwt.PyJWS().encode(payload.encode(), forger, algorithm="RS256", headers=headers)
+    row.frozen_inputs, row.frozen_inputs_sha256 = changed, digest(changed)
+    row.report_sha256, row.signed_by, row.signature, row.key_id = digest_of, "mallory", jws, kid
+    entries = db.execute(select(AuditEntry).where(AuditEntry.action == "inspection.signed"))
+    entry = next(e for e in entries.scalars() if e.details["report_id"] == row.id)
+    entry.details = entry.details | {
+        "report_sha256": digest_of,
+        "frozen_inputs_sha256": row.frozen_inputs_sha256,
+        "key_id": kid,
+    }
+    entry.hash = recomputed_hash(entry)
+    following = db.get(AuditEntry, entry.seq + 1)
+    assert following is not None
+    following.prev_hash = entry.hash
+
+
+def test_a_forgery_signed_with_a_key_of_its_own_is_a_mismatch_and_is_not_shown(
+    client: TestClient, db: Session, report: dict[str, Any]
+) -> None:
+    signed_report(client, "D-LATER")
+    with tampering(db):
+        _forged(db, report, "an-old-key")
+
+    verified = _verify(client, report)
+
+    assert verified["status"] == "mismatch"
+    assert verified["differences"] == [
+        {"field": "report.signature", "stored": "unknown_key", "recomputed": None}
+    ]
+    assert error(_read(client, report))["code"] == "report_unreadable"
+
+
+def test_a_forgery_naming_a_lost_key_can_only_be_unavailable_never_reproduced(
+    app: FastAPI, client: TestClient, db: Session, report: dict[str, Any]
+) -> None:
+    """The documented limit: once a key is declared lost, its reports cannot be told from a
+    forgery that claims it, so both answer ``key_unavailable``, never ``reproduced``."""
+    signed_report(client, "D-LATER")
+    lost = app.state.context.keys.kid
+    _rotated(app, lose=True)
+    with tampering(db):
+        _forged(db, report, lost)
+
+    assert _verify(client, report) == {"status": "key_unavailable", "differences": []}
 
 
 def test_a_delegated_token_learns_what_differs_but_not_the_values(
@@ -257,3 +390,13 @@ def test_a_revision_names_the_report_and_hash_it_supersedes(
             "recomputed": [report["id"], report["report_sha256"]],
         }
     ]
+
+
+@pytest.mark.parametrize("tamper", [_reworded_with_its_audit_hash, _settings_reworded])
+def test_a_report_whose_wording_changed_is_not_shown(
+    client: TestClient, db: Session, report: dict[str, Any], tamper: Tamper
+) -> None:
+    with tampering(db):
+        tamper(db, _row(db, report))
+
+    assert error(_read(client, report))["code"] == "report_unreadable"

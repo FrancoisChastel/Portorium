@@ -21,9 +21,14 @@ class _Out(BaseModel):
 
 
 class Versions(_Out):
+    """The documents and the renderer the report is worded with, under its signature."""
+
     taxonomy: int
+    taxonomy_sha256: str
     settings: int
+    settings_sha256: str
     policy: int
+    renderer: int
 
 
 class Header(_Out):

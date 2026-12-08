@@ -29,10 +29,8 @@ from portorium.inspections.api import inspection_out
 from portorium.inspections.values import Note
 from portorium.inspections.views import InspectionOut
 from portorium.reports import latest, reads, revising, signing
-from portorium.reports.model import Report
 from portorium.reports.orm import InspectionReport
 from portorium.reports.render import LanguageNotEnabled, render
-from portorium.reports.signature import published_keys
 from portorium.reports.verification import ReportVerificationOut, verify_report
 from portorium.reports.views import (
     IntelligenceItem,
@@ -68,11 +66,11 @@ class ReviseIn(BaseModel):
 def _out(
     session: Session,
     row: InspectionReport,
-    report: Report,
-    documents: reads.Documents,
+    read: reads.Readable,
     principal: Principal,
     language: str | None = None,
 ) -> ReportOut:
+    report, documents = read.report, read.documents
     chosen = language or documents.settings.report_language
     try:
         rendering = render(report, documents.taxonomy, documents.settings, chosen)
@@ -84,7 +82,8 @@ def _out(
             "This report cannot be rendered. An operator has to examine it.",
             details={"report_id": row.id},
         ) from None
-    return report_out(row, reads.superseded_by(session, row), report, rendering, principal)
+    superseded_by = reads.superseded_by(session, row)
+    return report_out(row, superseded_by, report, rendering, principal, read.signature)
 
 
 def _summaries(rows: list[InspectionReport], principal: Principal) -> list[ReportSummary]:
@@ -102,15 +101,16 @@ def sign(
         session, inspection_id, principal, body.expected_sequence, context.keys
     )
     documents = reads.documents_named(session, row.frozen_inputs)
-    return Envelope(data=_out(session, row, report, documents, principal))
+    read = reads.Readable(report, documents, "valid")
+    return Envelope(data=_out(session, row, read, principal))
 
 
 @router.post("/v1/reports/{report_id}/revise", status_code=201)
 def revise(
-    report_id: Id, body: ReviseIn, principal: Recorder, session: SessionDep
+    report_id: Id, body: ReviseIn, principal: Recorder, session: SessionDep, context: ContextDep
 ) -> Envelope[InspectionOut]:
     """Open the next revision of the report: a new draft of its inspection, seeded from it."""
-    loaded = revising.revise(session, report_id, principal, body.reason)
+    loaded = revising.revise(session, report_id, principal, body.reason, context.report_keys)
     return Envelope(data=inspection_out(session, loaded, principal))
 
 
@@ -121,7 +121,7 @@ def verify(
     """Build the report again from its frozen inputs and check its hashes, its signature, its
     audit entry and its inspection's chain."""
     row = reads.get_report(session, report_id, principal.office)
-    outcome = verify_report(session, row, published_keys(context.keys))
+    outcome = verify_report(session, row, context.report_keys)
     if principal.delegated_plugin is not None:
         hidden = [
             Difference(field=item.field, stored=None, recomputed=None)
@@ -133,12 +133,16 @@ def verify(
 
 @router.get("/v1/reports/{report_id}")
 def get_report(
-    report_id: Id, principal: Reader, session: SessionDep, lang: Language = None
+    report_id: Id,
+    principal: Reader,
+    session: SessionDep,
+    context: ContextDep,
+    lang: Language = None,
 ) -> Envelope[ReportOut]:
     """The report, rendered in ``lang`` (by default the official report language)."""
     row = reads.get_report(session, report_id, principal.office)
-    report, documents = reads.readable(session, row)
-    return Envelope(data=_out(session, row, report, documents, principal, lang))
+    read = reads.readable(session, row, context.report_keys)
+    return Envelope(data=_out(session, row, read, principal, lang))
 
 
 @router.get("/v1/reports")

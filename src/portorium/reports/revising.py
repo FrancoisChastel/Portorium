@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from portorium.auth.principal import Principal
+from portorium.auth.report_keys import ReportKeys
 from portorium.errors import ReportSuperseded, ReportUnreadable
 from portorium.inspections import service as inspections
 from portorium.inspections.events import OpenedAsRevision
@@ -72,7 +73,7 @@ def revision_of(row: InspectionReport, reason: str) -> OpenedAsRevision:
 
 
 def revise(
-    session: Session, report_id: str, principal: Principal, reason: str
+    session: Session, report_id: str, principal: Principal, reason: str, keys: ReportKeys
 ) -> inspections.Loaded:
     """Open the next revision of the declaration's report, owned by the caller."""
     row = get_report(session, report_id, principal.office)
@@ -84,7 +85,7 @@ def revise(
             details={"report_id": latest.id},
         )
     refuse_a_second_draft(session, row.declaration_id)
-    readable(session, row)
+    readable(session, row, keys)
     try:
         payload = revision_of(row, reason)
     except (ValidationError, KeyError, TypeError):

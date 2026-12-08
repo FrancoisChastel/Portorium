@@ -18,40 +18,37 @@ Every check is made and every difference reported; their names are stable:
 | ``report.audit.<key>`` | The entry records another hash, head or revision than the row |
 | ``report.chain`` | The inspection's events do not verify, or do not end at the report's head |
 | ``report.inspection`` | The inspection is missing, or not signed at the report's head |
-| ``report.taxonomy``, ``report.settings`` | That version's document is not the one audited |
+| ``report.taxonomy``, ``report.settings`` | That version's document is not the one it froze |
 
-A clean report whose key id is no longer published answers ``key_unavailable``: nothing can be
-said of its signature, which is not a mismatch.
+The keys the signature is checked with are configuration, never a table (``auth.report_keys``):
+the current platform key and the retired keys the deployment lists. A key id it does not know is
+a mismatch (``report.signature``, ``unknown_key``). A clean report whose key id the deployment
+declared lost answers ``key_unavailable``: nothing can be said of its signature.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal
 
-from cryptography.hazmat.primitives.asymmetric import rsa
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from portorium.audit.orm import AuditEntry
 from portorium.audit.service import linked
+from portorium.auth.report_keys import ReportKeys
 from portorium.canonical import digest
-from portorium.configuration.service import ENTITY as SETTINGS
-from portorium.configuration.service import get_version as get_settings_version
 from portorium.decisions.binding import Difference
 from portorium.errors import ApiError
 from portorium.inspections import service as inspections
 from portorium.inspections.chain import chain_status
 from portorium.inspections.orm import Inspection
-from portorium.outcomes.taxonomy_service import ENTITY as TAXONOMY
-from portorium.outcomes.taxonomy_service import get_taxonomy
 from portorium.reports import reading
 from portorium.reports.builder import UnknownBuilder, build_report, builder_version, report_digest
 from portorium.reports.model import Report
 from portorium.reports.orm import InspectionReport
-from portorium.reports.reads import documents_named
+from portorium.reports.reads import documents_at, documents_named
 from portorium.reports.signature import check_signature, signed_key_id
 
 PREFIX = "report"
@@ -202,40 +199,29 @@ def _chain_differences(
     return differences
 
 
-def _recorded_hash(session: Session, entity: str, version: int) -> str | None:
-    """The document hash in the latest audit entry of that version that records one."""
-    entries = session.execute(
-        select(AuditEntry)
-        .where(AuditEntry.entity_type == entity, AuditEntry.entity_id == str(version))
-        .order_by(AuditEntry.seq.desc())
-    ).scalars()
-    hashes = (entry.details.get("document_sha256") for entry in entries)
-    return next((value for value in hashes if value is not None), None)
-
-
 def _document_differences(
     session: Session, frozen: reading.FrozenInputs | None
 ) -> list[Difference]:
-    """The taxonomy and settings versions the report was built with still have the documents
-    whose hashes their audit entries recorded."""
+    """The taxonomy and settings versions the report was worded with still have the documents
+    whose hashes it froze, under its signature."""
     if frozen is None:
         return []
-    taxonomy = get_taxonomy(session, frozen.versions.taxonomy).document
-    settings = get_settings_version(session, frozen.versions.settings).document
-    checked = (
-        ("taxonomy", TAXONOMY, frozen.versions.taxonomy, taxonomy),
-        ("settings", SETTINGS, frozen.versions.settings, settings),
-    )
-    differences = []
-    for name, entity, version, document in checked:
-        recorded = _recorded_hash(session, entity, version)
-        if digest(document) != recorded:
-            differences.append(_difference(name, digest(document), recorded))
-    return differences
+    versions = frozen.versions
+    try:
+        documents = documents_at(session, versions.taxonomy, versions.settings)
+    except (ValueError, ApiError):
+        return []
+    stored = {"taxonomy": documents.taxonomy_sha256, "settings": documents.settings_sha256}
+    signed = {"taxonomy": versions.taxonomy_sha256, "settings": versions.settings_sha256}
+    return [
+        _difference(name, stored[name], signed[name])
+        for name in ("taxonomy", "settings")
+        if stored[name] != signed[name]
+    ]
 
 
 def verify_report(
-    session: Session, row: InspectionReport, public_keys: Mapping[str, rsa.RSAPublicKey]
+    session: Session, row: InspectionReport, keys: ReportKeys
 ) -> ReportVerificationOut:
     """Whether the stored report is intact and reproduced from its frozen inputs."""
     differences, frozen = _input_differences(session, row)
@@ -244,9 +230,11 @@ def verify_report(
     differences += _document_differences(session, frozen)
     if signed_key_id(row.signature) != row.key_id:
         differences.append(_difference("key_id", row.key_id, signed_key_id(row.signature)))
-    signature = check_signature(row.signature, public_keys, row.id, row.report_sha256)
-    if signature == "invalid":
-        differences.append(_difference("signature", "invalid", None))
+    signature = check_signature(
+        row.signature, keys.public_keys(), keys.lost, row.id, row.report_sha256
+    )
+    if signature in ("invalid", "unknown_key"):
+        differences.append(_difference("signature", signature, None))
     if differences:
         return ReportVerificationOut(status="mismatch", differences=differences)
     if signature == "key_unavailable":

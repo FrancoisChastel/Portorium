@@ -149,9 +149,12 @@ class Times(_Read):
 
 class Versions(_Read):
     taxonomy: int
+    taxonomy_sha256: str
     settings: int
+    settings_sha256: str
     policy: int
     report_builder: int
+    renderer: int
 
 
 class Head(_Read):

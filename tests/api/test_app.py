@@ -30,7 +30,7 @@ from tests.support import (
     rule_payload,
 )
 
-PUBLIC_PATHS = {"/health", "/ready", "/.well-known/jwks.json"}
+PUBLIC_PATHS = {"/health", "/ready", "/.well-known/jwks.json", "/.well-known/report-keys.json"}
 DOCUMENTATION_PATHS = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 
 
@@ -361,3 +361,24 @@ def test_oversized_request_is_refused_before_authentication(small_client: TestCl
     response = small_client.post("/v1/rules", content=b"x" * 5000)
 
     assert response.status_code == 413
+
+
+def test_report_keys_are_published_apart_from_the_token_key_set() -> None:
+    """Retired keys check old reports. They are never added to the token JWKS, whose readers
+    ignore a retirement mark and would keep accepting tokens signed with them."""
+    from portorium.auth.keys import PlatformKeys
+
+    old = PlatformKeys.load(make_settings(signing_key_pem=None))
+    retired = {"keys": [old.jwks()["keys"][0] | {"retired_at": "2026-12-01T00:00:00+00:00"}]}
+    app = build_app(make_settings(report_retired_keys=json.dumps(retired)))
+
+    with TestClient(app) as client:
+        published = client.get("/.well-known/report-keys.json")
+        tokens = client.get("/.well-known/jwks.json").json()
+
+    assert published.status_code == 200
+    assert [(key["kid"], key["retired_at"]) for key in published.json()["keys"]] == [
+        (tokens["keys"][0]["kid"], None),
+        (old.kid, "2026-12-01T00:00:00+00:00"),
+    ]
+    assert [key["kid"] for key in tokens["keys"]] == [tokens["keys"][0]["kid"]]

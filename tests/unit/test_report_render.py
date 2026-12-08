@@ -9,7 +9,15 @@ import pytest
 from portorium.configuration.document import SettingsDocument
 from portorium.reports.builder import build_report
 from portorium.reports.model import Report
-from portorium.reports.render import MISSING, LanguageNotEnabled, RenderedReport, render
+from portorium.reports.render import (
+    MISSING,
+    RENDERER_VERSION,
+    RENDERERS,
+    LanguageNotEnabled,
+    RenderedReport,
+    UnknownRenderer,
+    render,
+)
 from tests.factories import settings, settings_payload, taxonomy, text
 from tests.inspection_drafts import Draft, write
 from tests.report_inputs import complete, everything, frozen
@@ -158,3 +166,19 @@ def test_a_code_without_a_label_is_shown_as_the_code(report: Report) -> None:
 def test_only_an_enabled_language_renders(report: Report) -> None:
     with pytest.raises(LanguageNotEnabled):
         render(report, taxonomy(), settings(), "de")
+
+
+def test_the_renderer_is_the_version_the_report_names(report: Report) -> None:
+    versions = report.header.versions
+    later = report.model_copy(
+        update={
+            "header": report.header.model_copy(
+                update={"versions": versions.model_copy(update={"renderer": 99})}
+            )
+        }
+    )
+
+    assert versions.renderer == RENDERER_VERSION in RENDERERS
+    assert render(report, taxonomy(), settings(), "en").renderer_version == RENDERER_VERSION
+    with pytest.raises(UnknownRenderer):
+        render(later, taxonomy(), settings(), "en")

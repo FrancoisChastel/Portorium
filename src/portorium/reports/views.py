@@ -8,6 +8,7 @@ reports with the officer who signed withheld (``null``), in the report and besid
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -27,8 +28,10 @@ class SignatureOut(BaseModel):
     key_id: str
     """The ``kid`` of the platform key in ``GET /.well-known/jwks.json``."""
     jws: str
-    """A compact JWS over ``{"report_id", "report_sha256"}``."""
+    """A compact JWS over ``{"iss", "report_id", "report_sha256"}``."""
     report_sha256: str
+    status: Literal["valid", "key_unavailable"]
+    """Checked when the report was read: ``key_unavailable`` when its key was declared lost."""
 
 
 class ReportSummary(BaseModel):
@@ -103,6 +106,7 @@ def report_out(
     report: Report,
     rendering: RenderedReport,
     principal: Principal,
+    signature: Literal["valid", "key_unavailable"],
 ) -> ReportOut:
     header = report.header
     shown = report.model_copy(
@@ -120,6 +124,7 @@ def report_out(
             key_id=row.key_id,
             jws=row.signature,
             report_sha256=row.report_sha256,
+            status=signature,
         ),
     )
 
