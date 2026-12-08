@@ -205,28 +205,41 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   folded draft, the documents checked, the times, the versions of the taxonomy, settings, policy
   and report builder, the chain's head and the signer), moves the inspection to `signed` with
   `closed_at`, and audits `inspection.signed` with the report's hash, the frozen inputs' hash and
-  the chain's head, in one transaction. The frozen inputs are hashed as the database stores them.
-  See `docs/reports.md`.
+  the chain's head, in one transaction. The frozen inputs are hashed as the database stores them,
+  and hold the hashes of the taxonomy and settings documents and the renderer version, so the
+  official wording is under the signature. See `docs/reports.md`.
 - **The result.** A new draft event, `outcome_declared`, records `inconclusive` or
   `not_performed` with a reason code and a note (`null` withdraws it). Otherwise the result is
-  `irregularity` when an accepted finding's type is an infraction, `compliant` otherwise. Findings
-  on an inspection declared not performed block signing (`not_performed_with_findings`). Each
-  finding keeps its severity; medium and high are **material**.
+  `irregularity` when an accepted finding's type is an infraction, `compliant` otherwise. An
+  inspection declared not performed carries no evidence: a finding, a correction, a reason
+  answered `confirmed` or `not_confirmed`, or a ticked item blocks signing
+  (`not_performed_with_evidence`). A declared `inconclusive` cannot hide an infraction
+  (`inconclusive_with_infraction`). Each finding keeps its severity; medium and high are
+  **material**.
 - **The report** is code-based JSON built by a pure, versioned `build_report` (builder version 1,
   `BUILDERS`): header, result, findings, corrections (administrative ones flagged and justified),
   reason checks keyed by reason, checklist, details, documents checked, observations, intelligence
   signal, AI contributions per plugin, time notes, the chain's head and the frozen inputs' hash.
-  `render` gives its labels and sentences from the taxonomy's summary templates and the settings'
-  labels, in the official `report_language` or as a courtesy translation (`official: false`).
+  `render`, versioned too (`RENDERER_VERSION`, `RENDERERS`), gives its labels and sentences from
+  the taxonomy's summary templates and the settings' labels, in the official `report_language` or
+  as a courtesy translation (`official: false`).
 - **The signature.** The report's hash is signed with the platform RS256 key, the same key and key
-  id as plugin tokens, as a compact JWS (`typ: portorium-report+jws`, payload `report_id` and
-  `report_sha256`) that anyone can check with `GET /.well-known/jwks.json`.
+  id as plugin tokens, as a compact JWS (`typ: vnd.portorium.report+jws`, payload `iss`,
+  `report_id` and `report_sha256`) that anyone can check with `GET /.well-known/report-keys.json`.
+  The canonical JSON is spelled out in `docs/report-signatures.md`.
+- **Report keys are configuration.** `PORTORIUM_REPORT_RETIRED_KEYS` (a JWKS document, inline or a
+  file, each key with `retired_at` and its RFC 7638 thumbprint as `kid`, checked at startup) and
+  `PORTORIUM_REPORT_LOST_KEY_IDS`. `GET /.well-known/report-keys.json` publishes the current and
+  retired keys, never in the token JWKS. The rotation procedure is in
+  `docs/report-signatures.md`.
 - **Verification.** `POST /v1/reports/{id}/verify` builds the report again from its frozen inputs
   and checks both hashes, the columns, the signature, the audit entry and its links, the
-  inspection's chain and head, and the taxonomy and settings documents. It answers `reproduced`,
-  `mismatch` with stable difference names (`report.*`), or `key_unavailable` when the key the
-  report names is no longer published. Golden report fixtures (`tests/golden/reports/`) are built
-  again on every run.
+  inspection's chain and head, and the taxonomy and settings documents against the hashes the
+  report froze. It answers `reproduced`, `mismatch` with stable difference names (`report.*`; a
+  key id the configuration does not know is `report.signature`, `unknown_key`), or
+  `key_unavailable` only for a clean report whose key was declared lost. Reading a report checks
+  its hashes, documents and signature too. Golden report fixtures (`tests/golden/reports/`),
+  with their official and French renderings, are built and rendered again on every run.
 - **Revisions.** `POST /v1/reports/{id}/revise` (any officer, within the office) opens a new
   draft, revision n + 1, whose first event `opened_as_revision` carries the last report's frozen
   draft, id and hash; signing it gives a report that `supersedes` the last. Both are kept. Opening
@@ -239,14 +252,17 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   each declaration's latest report, with its declaration, office and signing time. It needs
   `rules:read` and is never shown to officers (`decisions:instruct`).
 - **The control group's outcome from signed reports.** The decision index's `InspectedVersions`
-  seam now reads signed reports: for each declaration, the version its latest report revision
-  signed by `as_of` inspected. A report on a declaration that was never drawn adds no member.
+  seam, now a parameter of `control_group`, is given by signed reports: for each declaration, the
+  version its latest report revision signed by `as_of` inspected, and its result. A member whose
+  latest report is `not_performed`, or inspected a version earlier than its first selected
+  version, is non-response. A report on a declaration that was never drawn adds no member.
 - **Database migration 0006.** The table `inspection_reports`. On PostgreSQL, triggers refuse any
   change to a report, a report not written as its inspection is signed (a deferred constraint
   trigger checks the inspection is signed at the report's head when the transaction commits), one
-  that does not name the inspection's `signed` event or is not its declaration's next revision,
-  and an inspection moving to `signed` other than from open, without `closed_at` or without its
-  report. CHECK constraints hold with the triggers switched off. Grant the service's database role
+  that does not name the inspection's `signed` event (which must name the report and carry its
+  signing time), is not signed by the inspection's owner or is not its declaration's next
+  revision, and an inspection moving to `signed` other than from open, without `closed_at` or
+  without its report. CHECK constraints hold with the triggers switched off. Grant the service's database role
   `SELECT` and `INSERT` on `inspection_reports`.
 
 ### Changed
@@ -283,7 +299,9 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   version its fact records, and an index-only mismatch does not add `engine_version`. A decision
   whose stored result was rewritten now also reports the index rows that no longer match it.
 - **A declaration is inspected once.** Opening an inspection of a declaration whose inspection is
-  signed answers `409 report_exists` with the report to revise. An inspection now carries its
+  signed answers `409 report_exists` with the report to revise, unless a version with a control
+  outcome was decided after the version its last report inspected: that version is then opened
+  directly as the next revision (`opening.via: "newer_controlled_version"`). An inspection now carries its
   `revision`, what it `revises` and, once signed, its `report_id`; its draft carries the declared
   `outcome`.
 - `docs/decision-policy.md` now states that an amendment keeps its draw but is selected against

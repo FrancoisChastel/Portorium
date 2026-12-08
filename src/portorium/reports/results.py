@@ -4,8 +4,9 @@
   any of them is of a type the taxonomy marks as an infraction, ``compliant`` otherwise (no
   finding, or only findings that are not infractions).
 - ``inconclusive`` and ``not_performed`` are the officer's explicit choice, with a reason code and
-  a note. Findings recorded on an inspection that was not performed block signing
-  (``not_performed_with_findings``), so a signed ``not_performed`` has none.
+  a note. An inspection not performed carries no evidence (``not_performed_with_evidence`` blocks
+  signing), and an inconclusive one no infraction (``inconclusive_with_infraction``), so a signed
+  ``not_performed`` has no finding and a signed ``inconclusive`` no infraction.
 
 Each finding keeps its severity. A finding is **material** when its severity is ``medium`` or
 ``high``, so material findings can be counted apart from minor ones, whatever the result.

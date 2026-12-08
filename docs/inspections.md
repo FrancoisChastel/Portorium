@@ -88,7 +88,11 @@ An inspection is of a **declaration**, whatever the number of its versions:
   declaration to inspect is how a random check could be left aside;
 - `officer_initiated: true` when no version of the declaration had a control outcome: the officer
   chose to inspect a declaration the decisions did not send to control. Such a declaration never
-  waits, so it can only be opened directly.
+  waits, so it can only be opened directly;
+- `via: "newer_controlled_version"`: a direct opening of a declaration whose inspection is signed,
+  allowed only because a version with a control outcome was decided after the version its last
+  report inspected. It is the next revision of the report
+  ([reports.md](reports.md#revisions)).
 
 ## Events
 
@@ -104,7 +108,7 @@ candidates, the finding a confirmation creates.
 
 | Kind | Written by | Payload |
 |---|---|---|
-| `opened` | `POST /v1/decisions/{id}/inspection` or `POST /v1/inspections/next` | `decision_id`, `controlling_decision_id`, `declaration_id`, `declaration_version`, `office`, `control_type` (the controlling decision's), `taxonomy_version`, `settings_version`, `policy_version`, `opening` (`via`, `reason`, `note`, `officer_initiated`), `reasons` (the keys of the reasons to check), `checklist` (item ids), `proposals`, `dropped` |
+| `opened` | `POST /v1/decisions/{id}/inspection` or `POST /v1/inspections/next` | `decision_id`, `controlling_decision_id`, `declaration_id`, `declaration_version`, `office`, `control_type` (the controlling decision's), `taxonomy_version`, `settings_version`, `policy_version`, `opening` (`via`, `reason`, `note`, `officer_initiated`), `reasons` (the keys of the reasons to check), `checklist` (item ids), `proposals`, `dropped`, and `revision` and `revises` (1 and `null`, except when a newer controlled version is inspected) |
 | `opened_as_revision` | `POST /v1/reports/{id}/revise` | What the report it corrects was of (as `opened`, with its `opening`), `revision` (2 or more), `revises` (`report_id`, `report_sha256`, `reason`) and `draft`, the report's frozen draft |
 | `taken_over` | `…/take-over` | `reason`. The writer becomes the owner |
 | `paused`, `resumed` | `…/pause`, `…/resume` | nothing |
@@ -302,7 +306,8 @@ the officer works, so these are reported, not refused.
 | `reason_unanswered` | yes | A reason check is unanswered |
 | `control_performed_missing` | yes | The control performed is not given |
 | `scope_invalid` | yes | The scope is not one of the control performed (after the control was changed) |
-| `not_performed_with_findings` | yes | The officer declared the inspection not performed, and it has findings |
+| `not_performed_with_evidence` | yes | The officer declared the inspection not performed, and it has a finding, a correction, a reason answered `confirmed` or `not_confirmed`, or a ticked checklist item (`about` lists them) |
+| `inconclusive_with_infraction` | yes | The officer declared the inspection inconclusive, and a finding is of an infraction type |
 | `checklist_unticked` | no | A checklist item is not ticked |
 | `newer_version_decided` | no | A version of the declaration was decided after the inspection opened |
 
@@ -315,7 +320,8 @@ The result is derived from the accepted findings when signing (`irregularity` if
 infraction type, otherwise `compliant`), unless the officer declares it with `outcome_declared`:
 `inconclusive` (`insufficient_evidence`, `analysis_inconclusive` or `other`) or `not_performed`
 (`goods_unavailable`, `declaration_cancelled`, `unsafe_conditions` or `other`), always with a note.
-`{"kind": "outcome_declared", "outcome": null}` withdraws the choice. See
+`{"kind": "outcome_declared", "outcome": null}` withdraws the choice. An inspection not performed
+carries no evidence of one, and an inconclusive one no infraction (the two blockers above). See
 [reports.md](reports.md#the-result), which also defines material findings.
 
 ## Signing and revisions
@@ -327,7 +333,9 @@ with `closed_at`, and is audited, in one transaction. A signed inspection reads 
 `report_id` and takes no more events.
 
 A declaration is inspected once: opening another inspection of a declaration whose inspection is
-signed answers `409 report_exists` with the `report_id`. A correction is a revision:
+signed answers `409 report_exists` with the `report_id`, unless a version with a control outcome
+was decided after the version its last report inspected, which is then inspected as the next
+revision (`via: "newer_controlled_version"`). A correction is a revision:
 `POST /v1/reports/{id}/revise` opens a new draft of the declaration's inspection, `revision` n + 1,
 whose first event `opened_as_revision` carries the draft of the report it corrects (`revises`);
 signing it gives the next revision of the report. The partial unique index on unsigned inspections

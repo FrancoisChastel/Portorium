@@ -6,7 +6,9 @@ the platform key and records both hashes in the audit log. Like a decision, a re
 years later: the same frozen inputs give the same report, with the same hash, under a valid
 signature. A correction after signing is a new revision; signed reports are never changed. The
 decision to record outcomes this way is [ADR 0006](adr/0006-outcomes-as-append-only-revisions.md);
-the draft that is signed is described in [inspections.md](inspections.md).
+the draft that is signed is described in [inspections.md](inspections.md), and what is hashed and
+signed, the trusted keys, their rotation and verification in
+[report-signatures.md](report-signatures.md).
 
 The implementation is in [`src/portorium/reports/`](../src/portorium/reports/). The kernel is
 pure: `frozen.py` (the frozen inputs), `reading.py` and `builder.py` (the report builder),
@@ -21,8 +23,7 @@ pure: `frozen.py` (the frozen inputs), `reading.py` and `builder.py` (the report
 - [The frozen inputs](#the-frozen-inputs)
 - [The report](#the-report)
 - [Rendering](#rendering)
-- [The signature](#the-signature)
-- [Verification](#verification)
+- [Signature and verification](#signature-and-verification)
 - [Revisions](#revisions)
 - [Lists, statistics and the intelligence list](#lists-statistics-and-the-intelligence-list)
 - [API](#api)
@@ -75,10 +76,17 @@ derives from the accepted findings (`results.derive_result`, pure):
 | `inconclusive` | Declared, with a reason (`insufficient_evidence`, `analysis_inconclusive` or `other`) and a note |
 | `not_performed` | Declared, with a reason (`goods_unavailable`, `declaration_cancelled`, `unsafe_conditions` or `other`) and a note |
 
-A reason that is not one of its result's is refused (`422`). Findings on an inspection declared not
-performed block signing (`not_performed_with_findings`). The blocker on the control performed
-still applies: an inspection that was not performed records `control_performed: "none"` (a control
-type of the policy) or whatever was in fact done. A declared `inconclusive` keeps its findings.
+A reason that is not one of its result's is refused (`422`). Two blockers keep a declared result
+honest:
+
+- `not_performed_with_evidence`: an inspection declared not performed carries no evidence of one,
+  so a finding, a correction (administrative ones included), a reason answered `confirmed` or
+  `not_confirmed`, or a ticked checklist item blocks signing. Reasons are answered `not_checked`.
+  The blocker on the control performed still applies: such an inspection records
+  `control_performed: "none"` (a control type of the policy) or whatever was in fact done.
+- `inconclusive_with_infraction`: a declared `inconclusive` cannot hide an infraction, so a finding
+  of an infraction type blocks it; the result is then `irregularity`. An inconclusive result keeps
+  its other findings.
 
 Each finding keeps its severity. A finding is **material** when its severity is `medium` or
 `high`, whether or not it is an infraction, so material findings can be counted apart. The
@@ -93,7 +101,7 @@ report's `result` lists the infraction findings and the material findings by id:
 
 The frozen inputs are the inspection's state just after its `signed` event, as stored JSON. They
 hold everything the report is built from; the only other inputs are the taxonomy and settings
-versions they name, which never change once approved. Nothing else is read at verification time.
+versions they name, whose hashes they hold. Nothing else is read at verification time.
 
 | Key | Holds |
 |---|---|
@@ -104,7 +112,7 @@ versions they name, which never change once approved. Nothing else is read at ve
 | `draft` | The folded draft: `corrections`, `findings` (with provenance, decision, locked fields and fields left for the risk office), `proposals` and `dropped`, `reason_checks`, `checklist`, `details` (control performed, scope, scan, declarant, seals, samples, documents checked, observations, intelligence signal), the declared `outcome`, and the counters `corrections_made` and `findings_made` |
 | `documents_checked` | The declaration's documents that were checked, copied from its snapshot, with their position |
 | `times` | `opened_at`, `signed_at` (ISO 8601 strings), `active_seconds` (whole seconds, rounded down) and the officer's `notes` about time |
-| `versions` | `taxonomy`, `settings`, `policy` and `report_builder` |
+| `versions` | `taxonomy` and `taxonomy_sha256`, `settings` and `settings_sha256` (the hashes of the documents as stored), `policy`, `report_builder` and `renderer` |
 | `head` | `last_sequence` and `last_hash`: the `signed` event |
 | `signer` | The officer's subject |
 
@@ -132,7 +140,8 @@ An example, abridged (`...` stands for identifiers and hashes):
   "documents_checked": [],
   "times": {"opened_at": "2026-12-08T15:35:31.129094+00:00", "signed_at": "2026-12-08T15:35:31.142669+00:00",
             "active_seconds": 0, "notes": []},
-  "versions": {"taxonomy": 1, "settings": 1, "policy": 1, "report_builder": 1},
+  "versions": {"taxonomy": 1, "taxonomy_sha256": "6106...", "settings": 1, "settings_sha256": "d7eb...",
+               "policy": 1, "report_builder": 1, "renderer": 1},
   "head": {"last_sequence": 6, "last_hash": "c7bc..."},
   "signer": "officer-flo"
 }
@@ -153,7 +162,7 @@ The report is **code-based JSON**: codes and values, never words. It holds:
 | Key | Holds |
 |---|---|
 | `report_builder_version`, `inspection_id`, `revision`, `supersedes` | Which builder, which inspection, which revision, and what it supersedes |
-| `header` | `declaration_id`, `declaration_version` (inspected), `decision_id`, `controlling_decision_id`, `office`, `control_instructed`, `control_performed`, `officer`, `opened_at`, `signed_at`, `active_seconds`, `versions` (taxonomy, settings, policy) and `official_language` (the settings' `report_language`) |
+| `header` | `declaration_id`, `declaration_version` (inspected), `decision_id`, `controlling_decision_id`, `office`, `control_instructed`, `control_performed`, `officer`, `opened_at`, `signed_at`, `active_seconds`, `versions` (the taxonomy and settings versions with their documents' hashes, the policy version and the renderer version) and `official_language` (the settings' `report_language`) |
 | `result` | See [The result](#the-result) |
 | `findings` | `id`, `type`, `category`, `line_no`, `fields`, `left_for_risk_office`, `severity`, `infraction`, `material`, `provenance`, `decision` |
 | `corrections` | `id`, `path`, `line_no`, `declared`, `found`, `justification` (a removed line's), `proposed_types`, `resolution` (`kind`, `finding_id`, `justification`) and `administrative`: administrative corrections are flagged and carry their justification |
@@ -167,10 +176,9 @@ The report is **code-based JSON**: codes and values, never words. It holds:
 | `chain` | The head of the inspection's chain, so the signature binds every event |
 | `frozen_inputs_sha256` | So the signature binds every frozen input, including those the report does not show |
 
-`report_sha256` is the SHA-256 of the report's canonical JSON: keys sorted, no white space, and
-characters outside ASCII escaped as `\uXXXX` (`json.dumps(report, sort_keys=True,
-separators=(",", ":"))` in Python), encoded as UTF-8. The report holds no floating-point number.
-The `inconclusive` example above gives:
+`report_sha256` is the SHA-256 of the report's canonical JSON, spelled out exactly in
+[report-signatures.md](report-signatures.md#canonical-json). The report holds no floating-point
+number. The `inconclusive` example above gives:
 
 ```json
 {
@@ -179,8 +187,9 @@ The `inconclusive` example above gives:
              "controlling_decision_id": "41c4...", "office": "NBO", "control_instructed": "documentary",
              "control_performed": "documentary", "officer": "officer-flo",
              "opened_at": "2026-12-08T15:35:31.129094+00:00", "signed_at": "2026-12-08T15:35:31.142669+00:00",
-             "active_seconds": 0, "versions": {"taxonomy": 1, "settings": 1, "policy": 1},
-             "official_language": "en"},
+             "active_seconds": 0, "official_language": "en",
+             "versions": {"taxonomy": 1, "taxonomy_sha256": "6106...", "settings": 1,
+                          "settings_sha256": "d7eb...", "policy": 1, "renderer": 1}},
   "result": {"code": "inconclusive", "declared": true, "reason": "analysis_inconclusive", "note": "No answer.",
              "infractions": ["F1"], "material": ["F1"]},
   "findings": [{"id": "F1", "type": "QTY.003", "category": "QTY", "line_no": 2,
@@ -200,11 +209,14 @@ The `inconclusive` example above gives:
 
 **Golden fixtures.** [`tests/golden/reports/`](../tests/golden/reports/) holds representative
 signed reports (nothing found; an irregularity with every source of finding, an administrative
-correction, documents, a signal and AI contributions; a declared inconclusive result; a revision),
-with their frozen inputs, report JSON, hash and signature, and the taxonomy, settings and public
-key they were signed under. `tests/unit/test_golden_reports.py` builds each again on every run and
-requires the same JSON, the same hash and a valid signature. `tests/golden/capture_reports.py`
-records them, once per builder version; it never overwrites a fixture.
+correction, documents, a signal, AI contributions and officer text outside ASCII; a declared
+inconclusive result; an inspection not performed; a revision), with their frozen inputs, report
+JSON, hash, signature and renderings (official, and a French courtesy translation), and the
+taxonomy, settings and published report keys they were signed under.
+`tests/unit/test_golden_reports.py` builds and renders each again on every run and requires the
+same JSON, the same hash, the same renderings and a valid signature.
+`tests/golden/capture_reports.py` records them, once per builder or renderer version; it never
+overwrites a fixture.
 
 ## Rendering
 
@@ -226,76 +238,23 @@ taxonomy's default language. A code without a label is shown as the code. Codes 
 catalogues, and what the officer wrote is never translated. The taxonomy and settings used are the
 versions the report names, not today's.
 
-## The signature
+The renderer is versioned like the builder (`RENDERER_VERSION`, today 1, and `RENDERERS`): a
+report names the renderer it was signed with, and an unknown one refuses to render. The signed
+artefact is the code JSON; the official text is reproducible from it, from the documents whose
+hashes it holds and from that renderer version, and verification refuses documents that changed
+([report-signatures.md](report-signatures.md#what-is-signed)).
 
-The report's hash is signed with the **platform key**: the RS256 key the core signs plugin tokens
-with, `PORTORIUM_SIGNING_KEY_PEM`, published at `GET /.well-known/jwks.json` with the same key id
-(the RFC 7638 thumbprint of the public key). The signature is a compact JWS (RFC 7515):
+## Signature and verification
 
-- protected header: `{"alg": "RS256", "kid": "<key id>", "typ": "portorium-report+jws"}`;
-- payload: `{"report_id": "<report id>", "report_sha256": "<hex SHA-256>"}` in canonical JSON
-  (keys sorted, no white space), base64url-encoded.
-
-The row records the JWS (`signature`) and the key id (`key_id`); `GET /v1/reports/{id}` returns
-both in `signature`, with the algorithm and the hash. To check a report without the core:
-
-1. fetch `GET /.well-known/jwks.json` and take the key whose `kid` the JWS header names;
-2. verify the RS256 signature over `<header>.<payload>` (any JOSE library does), and check that
-   `typ` is `portorium-report+jws`;
-3. decode the payload and compare `report_id` with the report's id, and `report_sha256` with the
-   SHA-256 of the report's canonical JSON (above).
-
-The `typ` and the payload's shape keep a report signature apart from the platform's tokens, which
-are JWTs signed with the same key.
-
-**What it proves.** That the platform holding that key signed that report hash for that report id,
-and so the report, its chain's head and the hash of all its frozen inputs. **What it does not.**
-That what was recorded is true: before signing, the draft's chain proves order and integrity, not
-authorship ([inspections.md](inspections.md#storage-and-integrity)). It carries no trusted time:
-`signed_at` is the server's clock, bound by the signature and by the audit entry. Anyone holding
-the private key can sign anything; protect it as the plugin tokens already require.
-
-**Key rotation.** Verification looks the key up by its id. A report whose key is no longer
-published answers `key_unavailable`, not `mismatch`: nothing can be said of its signature. Today
-the platform publishes one key, so replacing `PORTORIUM_SIGNING_KEY_PEM` makes every earlier
-report `key_unavailable`; publishing retired public keys for verification is not built yet.
-
-## Verification
-
-`POST /v1/reports/{id}/verify` (`outcomes:read`, within the caller's office) builds the report
-again from the frozen inputs, with the builder version and the taxonomy and settings versions they
-name, and checks, reporting every difference it finds, in the shape of decision verification:
-
-```json
-{"status": "mismatch",
- "differences": [{"field": "report.result", "stored": "irregularity", "recomputed": "compliant"}]}
-```
-
-| Difference | What it says |
-|---|---|
-| `report.inputs` | The frozen inputs, or a document they name, cannot be read |
-| `report.report_builder_version` | They name a builder this release does not have |
-| `report.frozen_inputs_sha256` | The frozen inputs are not those whose hash the row records |
-| `report.report_sha256` | The report they give is not the one whose hash the row records |
-| `report.<column>` | A column that repeats the frozen inputs (`inspection_id`, `revision`, `supersedes`, `declaration_id`, `declaration_version`, `decision_id`, `controlling_decision_id`, `office`, `result`, `intelligence_category`, `signed_by`, `signed_at`, `last_sequence`, `last_hash`, `report_builder_version`) does not say what they say |
-| `report.supersedes` | The revision superseded is not the report, or not the hash, the frozen inputs name |
-| `report.signature` | The JWS is not the platform's signature of this report's id and hash |
-| `report.key_id` | The row's key id is not the one the JWS names |
-| `report.audit_entry` | The `inspection.signed` entry is `missing`, or `altered`: its hash does not match its content, or it is not linked to the entries around it |
-| `report.audit.<key>` | The entry records another `report_id`, `revision`, `report_sha256`, `frozen_inputs_sha256`, `last_sequence`, `last_hash`, `event_sha256` or `key_id` than the row |
-| `report.chain` | The inspection's events do not verify, do not end at the report's head, or do not end with this report's `signed` event (`stored` is where it breaks) |
-| `report.inspection` | The inspection is missing, or not signed at the report's head |
-| `report.taxonomy`, `report.settings` | The document of that version is not the one its audit entries hashed |
-
-The answer is `reproduced` when nothing differs, `mismatch` with the differences otherwise, and
-`key_unavailable` when nothing differs but the key the report names is no longer published. These
-names are stable. The audit entry is checked for its own hash and its links to the entries before
-and after it (or the head); the whole audit chain is checked by `GET /v1/audit/verify`. A
-delegated token learns which fields differ, with their values withheld.
-
-Reading a report (`GET /v1/reports/{id}`) also builds it again and refuses one whose frozen inputs
-no longer give the signed hash (`409 report_unreadable`, logged for an operator); verification
-says what differs. Lists are read from the row's columns, which verification checks.
+The report's hash is signed with the platform key as a compact JWS (`typ`
+`vnd.portorium.report+jws`, payload `iss`, `report_id`, `report_sha256`), checkable with
+`GET /.well-known/report-keys.json`. The keys a report is checked with are configuration, never a
+table: the current key, the retired keys (`PORTORIUM_REPORT_RETIRED_KEYS`) and the ids of lost
+keys (`PORTORIUM_REPORT_LOST_KEY_IDS`); any other key id is a mismatch. `POST
+/v1/reports/{id}/verify` answers `reproduced`, `mismatch` with differences named `report.*`, or
+`key_unavailable` for a clean report whose key was declared lost. The canonical JSON, the JWS, the
+trusted keys, the rotation procedure, what a signature proves and every difference are in
+[report-signatures.md](report-signatures.md).
 
 ## Revisions
 
@@ -317,8 +276,19 @@ Signing it produces report revision n + 1, whose `supersedes` names revision n (
 are numbered per declaration. Only the latest revision can be revised (`409 report_superseded`,
 with the latest `report_id`), and a declaration has one draft at a time (`409 inspection_exists`):
 the partial unique index on unsigned inspections allows a revision's draft while earlier revisions
-are signed. A report whose frozen inputs no longer give its hash cannot be revised
-(`409 report_unreadable`).
+are signed. A report that does not read as signed (its hash, documents or signature) cannot be
+revised (`409 report_unreadable`).
+
+**A newer controlled version.** A declaration is inspected once, with one exception: when a version
+with a control outcome is decided after the version the last report inspected (an amendment drawn
+into the control group, or sent to control by a rule), `POST /v1/decisions/{id}/inspection` opens
+a new draft of the declaration as the next revision. It is opened like a first draft, on the
+latest version, following the controlling decision, with the taxonomy, settings and policy in
+force and that version's proposals; its `opening.via` is `newer_controlled_version` (the officer's
+reason and note are kept), and its `revises` names the last report, with no reason. Signing it
+gives a report on the newer version that supersedes the last one. Every other opening of a signed
+declaration is `409 report_exists`. Such a declaration does not reappear in the waiting list or
+in "start next"; it is opened directly.
 
 ## Lists, statistics and the intelligence list
 
@@ -326,12 +296,15 @@ are signed. A report whose frozen inputs no longer give its hash cannot be revis
   declaration) list a declaration's revisions, the first first: `id`, `inspection_id`,
   `revision`, `supersedes`, `superseded_by`, `declaration_id`, `declaration_version`, `office`,
   `result`, `signed_at`, `signed_by` and `report_sha256`.
-- **The control group's outcome.** The decision index's `InspectedVersions` seam is fed by
-  reports (`reports.latest.inspected_versions`): for each declaration with a report signed by
-  `as_of`, the version its latest revision inspected, one row per declaration. A member of the
-  control group with none is non-response. A report on a declaration that was never drawn (an
-  officer may open a declaration with no control outcome) adds no member: the group is drawn from
-  the decisions alone.
+- **The control group's outcome.** `reports.latest.inspected_versions` is the decision index's
+  `InspectedVersions` seam, which the caller passes to `index.control_group` (the index does not
+  import reports): for each declaration with a report signed by `as_of`, the version its latest
+  revision inspected and its result, one row per declaration. A member of the control group is
+  **non-response** when it has no report, when its latest report is `not_performed`, or when that
+  report inspected a version earlier than the member's first selected version, which says nothing
+  about the version drawn. A report on a declaration that was never drawn (an officer may open a
+  declaration with no control outcome) adds no member: the group is drawn from the decisions
+  alone.
 - **Intelligence.** `GET /v1/intelligence?as_of=...&office=...&limit=...&offset=...` lists the
   signals of each declaration's latest report signed by `as_of` (now by default; a time with its
   zone), oldest signed first: `report_id`, `declaration_id`, `declaration_version`, `office`,
@@ -351,16 +324,19 @@ are signed. A report whose frozen inputs no longer give its hash cannot be revis
 | `GET /v1/reports?declaration_id=...` | `outcomes:read` | A declaration's revisions |
 | `GET /v1/decisions/{id}/reports` | `outcomes:read` | The same, by any decision of the declaration |
 | `GET /v1/intelligence` | `rules:read`, not officers | The intelligence list |
+| `GET /.well-known/report-keys.json` | none | The current and retired report-verification keys, with `retired_at` |
 
 A caller whose token names an office reaches only that office's reports (another's is not found).
 A delegated token reads reports with the officer who signed withheld (`signed_by` and
-`header.officer` are `null`). A report holds nothing about the random draw: it is written from the
+`header.officer` are `null`), so it cannot recompute the report's hash; it can ask the core to
+verify it. A report holds nothing about the random draw: it is written from the
 inspection, which embeds only the officer view of its decision (ADR 0013), and the tests apply the
 officer view's denylist to every report response.
 
 Errors: `403 forbidden`, `not_owner` or `outside_office`; `404 not_found`;
 `409 inspection_blocked` (with the blockers), `inspection_not_open`, `inspection_changed`,
-`inspection_exists`, `report_exists`, `report_superseded` or `report_unreadable`;
+`inspection_exists`, `report_exists`, `report_superseded` or `report_unreadable` (with the
+`report_id`, also from the intelligence list);
 `422 invalid_request`.
 
 ## Storage and integrity
@@ -388,9 +364,10 @@ On PostgreSQL, triggers refuse:
 - a report written other than as its inspection is signed: its inspection must not be signed yet
   when the report is inserted, and must be signed at the report's head when the transaction
   commits (a deferred constraint trigger);
-- a report that does not name its inspection's `signed` event as its head, is not of what its
-  inspection was opened on, is not its declaration's next revision, or does not supersede its
-  declaration's last report;
+- a report that does not name its inspection's `signed` event as its head (an event that names
+  the report and was written at the report's `signed_at`), is not signed by the inspection's
+  owner, is not of what its inspection was opened on, is not its declaration's next revision, or
+  does not supersede its declaration's last report;
 - an inspection moving to `signed` other than from `open`, without `closed_at`, or without its
   report at the same head.
 

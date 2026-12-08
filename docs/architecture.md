@@ -269,9 +269,12 @@ as_of)` counts a declaration as a member if **any** of its versions decided by `
 selected, once, at its **first selected version**. That version's segment and rate give its
 weight, since that is the probability it was drawn with. Its outcome is the latest inspection of
 the declaration, at any version, recorded by `as_of`; a member without one is non-response, not
-clean. Signed reports supply it, through a typed parameter (`InspectedVersions`): for each
-declaration, the version its latest report revision signed by `as_of` inspected; the query keeps at
-most one per declaration. A report on a declaration that was never drawn adds no member.
+clean. Signed reports supply it, through a typed parameter the caller passes in
+(`InspectedVersions`, so the index does not import reports): for each declaration, the version
+its latest report revision signed by `as_of` inspected, and its result; the query keeps at most
+one per declaration. A member whose latest report is `not_performed`, or inspected a version
+earlier than its first selected version, is non-response too. A report on a declaration that was
+never drawn adds no member.
 
 ### Amendments after a control channel
 
@@ -360,13 +363,15 @@ sequenceDiagram
 - **Code-based JSON.** The report holds codes and values. `render` gives the words in the
   official report language, or a courtesy translation flagged `official: false`.
 - **Verification** builds the report again with the builder version it names and checks both
-  hashes, the signature (`key_unavailable` when its key is no longer published), the audit entry
-  and the inspection's chain; differences are named `report.*`.
+  hashes, the documents it is worded with, the signature, the audit entry and the inspection's
+  chain; differences are named `report.*`. The keys a signature is checked with are
+  configuration, never a table: the current key, the retired keys and the ids of lost keys, whose
+  reports alone answer `key_unavailable`.
 - **Revisions.** A correction opens a new draft seeded from the last report, and signing it gives
   revision n + 1, which supersedes revision n. Both are kept; PostgreSQL triggers refuse any change
   to a report.
 
-See [reports.md](reports.md).
+See [reports.md](reports.md) and [report-signatures.md](report-signatures.md).
 
 ## Governance of change
 
@@ -421,9 +426,11 @@ references unknown, so the referencing rules stop firing, without a warning from
   PostgreSQL, triggers keep the events append-only and chained, let an inspection change only by
   appending an event, and freeze a signed inspection.
 - **Reports.** A report's hash is signed with the platform key (a compact JWS anyone can check
-  with the JWKS) and recorded in the audit log with the hash of its frozen inputs and the head of
-  its inspection's chain. On PostgreSQL, triggers refuse any change to a report and any report not
-  written as its inspection is signed. The intelligence list is never shown to officers.
+  with `/.well-known/report-keys.json`) and recorded in the audit log with the hash of its frozen
+  inputs and the head of its inspection's chain. Only keys the configuration names are trusted;
+  retired keys are published apart from the token JWKS. On PostgreSQL, triggers refuse any change
+  to a report and any report not written as its inspection is signed. The intelligence list is
+  never shown to officers.
 - **Limits.** No rate limiting and no circuit breaker around plugins; a slow plugin delays each
   decision up to its timeout; every audited write takes one lock on the audit head, which
   serialises them (drafting an inspection is not audited and does not take it); the interactive

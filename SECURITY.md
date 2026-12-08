@@ -64,8 +64,8 @@ these does not hold is a valid vulnerability.
 
 ### Authentication
 
-- Every route requires a bearer token, except `GET /health`, `GET /ready` and
-  `GET /.well-known/jwks.json`. In development mode only, the interactive documentation (`/docs`,
+- Every route requires a bearer token, except `GET /health`, `GET /ready`,
+  `GET /.well-known/jwks.json` and `GET /.well-known/report-keys.json`. In development mode only, the interactive documentation (`/docs`,
   `/redoc`, `/openapi.json`) is served without a token too; it is not served when
   `PORTORIUM_ENV=production`.
 - With `PORTORIUM_AUTH_MODE=oidc`, tokens come from the administration's identity provider. The
@@ -239,16 +239,21 @@ these does not hold is a valid vulnerability.
   with the platform key and records it in the audit log; from then on the whole draft is bound.
 
   **What a report's signature proves, and what it does not.** A signed report's hash covers its
-  content, the head of its inspection's chain and the hash of every frozen input, and the
-  signature is a compact JWS by the platform key, which anyone can check with
-  `GET /.well-known/jwks.json` (`docs/reports.md`). It proves that the platform holding that key
-  signed that report: a report, its frozen inputs, its audit entry or its inspection's events
-  changed afterwards are a `mismatch` in `POST /v1/reports/{id}/verify`, even by someone who owns
-  the tables, as long as they do not hold the private key. It does not prove that what the
-  officer recorded is true, nor who wrote each draft event (above), and `signed_at` is the
-  server's clock, not a trusted timestamp. Anyone holding `PORTORIUM_SIGNING_KEY_PEM` can sign a
-  report of their own: keep it out of the database's reach. Reading a report checks that its
-  frozen inputs still give its signed hash (`409 report_unreadable` otherwise).
+  content, the head of its inspection's chain, the hash of every frozen input, and the hashes of
+  the taxonomy and settings documents and the renderer version it is worded with. The signature
+  is a compact JWS by the platform key, which anyone can check with
+  `GET /.well-known/report-keys.json` (`docs/report-signatures.md`). The keys it is checked with
+  are configuration, never a table: the current key, `PORTORIUM_REPORT_RETIRED_KEYS` and
+  `PORTORIUM_REPORT_LOST_KEY_IDS`. Someone who owns the tables but holds no trusted private key
+  cannot make a changed report, frozen input, audit entry, inspection event or taxonomy or settings
+  document verify as `reproduced` in `POST /v1/reports/{id}/verify`: a key id the configuration
+  does not know is a `mismatch`, and the most they can obtain is `key_unavailable`, by naming a
+  key the operator declared lost. Reading a report checks its hashes, its documents and its
+  signature too, and refuses one that fails (`409 report_unreadable`). The signature does not
+  prove that what the officer recorded is true, nor who wrote each draft event (above), and
+  `signed_at` is the server's clock, not a trusted timestamp. Anyone holding a trusted private key
+  can sign a report of their own: keep `PORTORIUM_SIGNING_KEY_PEM` out of the database's reach,
+  and the retired key set where database administrators cannot write.
 
   CHECK constraints on taxonomy and settings versions hold even with the triggers switched off: a
   known status, a reviewer and a review time out of draft, and a reviewer other than the author for
@@ -320,10 +325,14 @@ These are properties of version 0.1, stated so that nobody relies on more than t
   `/openapi.json` need no token when `PORTORIUM_ENV=development`.
 - **A delegated token cannot be revoked on its own.** It stays valid until it expires or its plugin
   is disabled, and it carries the roles the user had when it was issued.
-- **One platform signing key, no rotation.** Changing `PORTORIUM_SIGNING_KEY_PEM` invalidates every
-  platform token at once, and every report signed before verifies as `key_unavailable` from then
-  on: retired public keys are not published yet. Keep the old public key to check old reports
-  outside the core.
+- **One platform signing key at a time.** Changing `PORTORIUM_SIGNING_KEY_PEM` invalidates every
+  platform token at once. Reports signed before keep verifying only if the old public key was
+  added to `PORTORIUM_REPORT_RETIRED_KEYS` first; otherwise they become a `mismatch`
+  (`unknown_key`). The procedure is in `docs/report-signatures.md#rotating-the-key`. A key
+  declared lost (`PORTORIUM_REPORT_LOST_KEY_IDS`) cannot tell its reports from forgeries that name
+  it: both answer `key_unavailable`. The core does not compare a report's `signed_at` with its
+  key's `retired_at`, since `signed_at` is not trusted time; after a key leaks, reports it signs
+  cannot be told from earlier ones.
 - **The identity provider's key set may be fetched over plain HTTP** if `PORTORIUM_OIDC_JWKS_URL`
   says so. Use an `https` URL.
 - The service does not terminate TLS.
@@ -344,6 +353,11 @@ Before a deployment handles real declarations:
       of `decisions`: grant `UPDATE (id) ON decisions`; the triggers still refuse every update. A
       role that owns the tables can remove the triggers. Restrict who else can connect to the
       database, and back it up.
+- [ ] **Rotate the signing key with its retired set.** Before replacing
+      `PORTORIUM_SIGNING_KEY_PEM`, add the current public key, with its `retired_at`, to
+      `PORTORIUM_REPORT_RETIRED_KEYS`, kept in a file or secret database administrators cannot
+      write; never remove a retired key while its reports must verify. See
+      `docs/report-signatures.md#rotating-the-key`.
 - [ ] **Anchor the audit log outside the database.** On a schedule, store the latest audit entry's
       sequence number and hash somewhere the database administrators cannot write. Compare on the
       next run.
