@@ -67,12 +67,12 @@ ignore = ["B008"]  # FastAPI's Depends() in argument defaults is idiomatic
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["src", "tests", "examples"]
+files = ["src", "tests", "examples", "scripts"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# The example plugin is a standalone file, not a package; its tests import it as `app`.
-pythonpath = ["examples/plugins/value_outlier"]
+# The example plugin and the scripts are standalone files, not packages; tests import them by name.
+pythonpath = ["examples/plugins/value_outlier", "scripts"]
 addopts = "-ra --strict-markers --cov=portorium --cov-report=term-missing:skip-covered --cov-fail-under=80"
 
 [tool.coverage.run]
