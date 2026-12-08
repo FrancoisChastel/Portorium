@@ -667,7 +667,7 @@ table.words td:last-child { color: var(--ink); }
     <h1>The declaration at the centre,<br>in words everyone understands</h1>
     <p class="lede">How the console should work before any of it is built: who uses it, the principles every screen follows, how it is organised, and six key screens redrawn in the direction you chose. Revision 3 rebuilt the inspection on the prototype's findings approach, with no chat; revision 4 keeps the declaration on screen throughout and adds the officer's own view of their performance. Nothing here is final until you have reviewed it.</p>
   </div>
-  <div class="stamp"><b>Revision 5 · all questions answered</b><br>8 December 2026<br>Direction A · verdicts C · colours A</div>
+  <div class="stamp"><b>Revision 6 · after independent review</b><br>8 December 2026<br>Direction A · verdicts C · colours A</div>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -733,8 +733,8 @@ table.words td:last-child { color: var(--ink); }
     <li><div><b>One screen, one main action</b><p>Each screen has a single dark button for the thing you came to do. Everything else is secondary.</p></div></li>
     <li><div><b>Correct, confirm, describe, then validate</b><p>Findings come from correcting the declaration, from confirming automatic findings, from one sentence in AI assist, or from the findings list. The last step is one review, and the report writes itself.</p></div></li>
     <li><div><b>Numbers as honest sentences</b><p>The verdict first, then the range in words, then the count it rests on. Below the minimum, say so instead of showing a number.</p></div><span class="eg"><i>Finds problems 2.6 times more often than random checks — probably between 1.9 and 3.4 times.</i></span></li>
-    <li><div><b>Technical detail on request</b><p>Before random selection, draw values, services called, replay: all one click away under "How this decision was made", open by default only for auditors.</p></div></li>
-    <li><div><b>Protect what we measure</b><p>Random checks are how every statistic is measured. An officer should inspect a randomly selected declaration exactly like any other, so the officer's screen does not say a declaration was picked at random. <a href="#q1">Your decision, Q1.</a></p></div></li>
+    <li><div><b>Technical detail on request</b><p>Decision internals (services called, verification, and for analysts and auditors only the outcome before random selection) are one click away for the roles allowed to see them, never on an officer's screen.</p></div></li>
+    <li><div><b>Protect what we measure</b><p>Random checks are how every statistic is measured. An officer should inspect a randomly selected declaration exactly like any other, so the officer's screen never labels a random check. It cannot be fully blind, because a declaration with no reason must be one, so lists show no reasons and "start next" serves the oldest first (ADR 0013).</p></div></li>
     <li><div><b>The declaration never leaves the screen</b><p>Through the whole inspection, the declaration stays visible: the finding form opens beside it, validate and close docks it, and a case strip leads back to it from anywhere.</p></div></li>
     <li><div><b>AI proposes, the officer decides</b><p>Suggestions from services and from the assistant are marked as such and need the officer's tap to count. The report records who proposed each finding and who accepted it.</p></div></li>
     <li><div><b>Figures about people belong to them first</b><p>An officer sees their own figures, in balanced pairs, beside their office's usual level and their own months; no ranking, no colleague's name, nothing that depends on why a declaration was selected.</p></div></li>
@@ -797,7 +797,7 @@ table.words td:last-child { color: var(--ink); }
   <!-- S1 -->
   <figure class="screen">
     <figcaption class="screen-cap"><span class="kicker">Screen 1</span><h3>Officer's home: results to record</h3>
-      <p>The officer's home page is a list of declarations waiting for their result. Each row starts with what to do, not with a code. A declaration picked at random reads "Inspect as usual", like any other with no specific point to check.</p></figcaption>
+      <p>The officer's home page is a list of declarations waiting for their result. Each row starts with what to do, not with a code, and shows no reasons, so nothing tells random checks apart. "Start next" serves the oldest first (ADR 0013).</p></figcaption>
     <div class="frame"><div class="ui">
       <div class="bar"><div class="brand"><i></i>Portorium</div>
         <nav class="nav"><a class="on">Home</a><a>Declarations</a><a>Rules</a><a>Insights</a></nav>
@@ -808,34 +808,31 @@ table.words td:last-child { color: var(--ink); }
         <p class="sub">5 inspections are waiting for your result at office OFF-01. Oldest first.</p>
         <div class="home">
           <div class="card">
-            <div class="list-head"><h5>Waiting for your result</h5><span class="muted" style="font-size:13.5px">Sorted by time waiting</span></div>
+            <div class="list-head"><h5>Waiting for your result</h5><button class="btn pri sm">Start next · oldest first <svg class="i" style="width:15px"><use href="#i-chev"/></svg></button></div>
             <div class="row"><div class="todo"><b><span class="ch c2"></span>Open and inspect</b><span class="muted" style="font-size:13px">Red channel</span></div>
-              <div class="who"><b>D-2026-000179</b><span>Delta Electronics Imports · mobile phones</span></div><div class="why">1 point to check</div><div class="muted" style="font-size:13.5px"><svg class="i" style="vertical-align:-4px;width:16px"><use href="#i-clock"/></svg> 3 h 10 min</div></div>
+              <div class="who"><b>D-2026-000179</b><span>Delta Electronics Imports · mobile phones</span></div><div class="why"></div><div class="muted" style="font-size:13.5px"><svg class="i" style="vertical-align:-4px;width:16px"><use href="#i-clock"/></svg> 3 h 10 min</div></div>
             <div class="row" style="background:#FFFBEB"><div class="todo"><b><span class="ch c1"></span>Scan the goods</b><span class="muted" style="font-size:13px">Orange channel</span></div>
-              <div class="who"><b>D-2026-000184</b><span>Harbourline Trading Ltd · footwear, handbags</span></div><div class="why">2 points to check</div><div class="muted" style="font-size:13.5px"><svg class="i" style="vertical-align:-4px;width:16px"><use href="#i-clock"/></svg> 2 h 05 min</div></div>
+              <div class="who"><b>D-2026-000184</b><span>Harbourline Trading Ltd · footwear, handbags</span></div><div class="why"></div><div class="muted" style="font-size:13.5px"><svg class="i" style="vertical-align:-4px;width:16px"><use href="#i-clock"/></svg> 2 h 05 min</div></div>
             <div class="row"><div class="todo"><b><span class="ch c1"></span>Check the documents</b><span class="muted" style="font-size:13px">Orange channel</span></div>
-              <div class="who"><b>D-2026-000181</b><span>Lakeside Pharma Supplies · medicines</span></div><div class="why">1 point to check</div><div class="muted" style="font-size:13.5px"><svg class="i" style="vertical-align:-4px;width:16px"><use href="#i-clock"/></svg> 1 h 40 min</div></div>
+              <div class="who"><b>D-2026-000181</b><span>Lakeside Pharma Supplies · medicines</span></div><div class="why"></div><div class="muted" style="font-size:13.5px"><svg class="i" style="vertical-align:-4px;width:16px"><use href="#i-clock"/></svg> 1 h 40 min</div></div>
             <div class="row"><div class="todo"><b><span class="ch c1"></span>Check the documents</b><span class="muted" style="font-size:13px">Orange channel</span></div>
-              <div class="who"><b>D-2026-000188</b><span>Meridian Agro Ltd · fertiliser</span></div><div class="why">Inspect as usual</div><div class="muted" style="font-size:13.5px"><svg class="i" style="vertical-align:-4px;width:16px"><use href="#i-clock"/></svg> 55 min</div></div>
+              <div class="who"><b>D-2026-000188</b><span>Meridian Agro Ltd · fertiliser</span></div><div class="why"></div><div class="muted" style="font-size:13.5px"><svg class="i" style="vertical-align:-4px;width:16px"><use href="#i-clock"/></svg> 55 min</div></div>
             <div class="row"><div class="todo"><b><span class="ch c2"></span>Open and inspect</b><span class="muted" style="font-size:13px">Red channel</span></div>
-              <div class="who"><b>D-2026-000190</b><span>Northgate Auto Parts · brake pads</span></div><div class="why">2 points to check</div><div class="muted" style="font-size:13.5px"><svg class="i" style="vertical-align:-4px;width:16px"><use href="#i-clock"/></svg> 20 min</div></div>
+              <div class="who"><b>D-2026-000190</b><span>Northgate Auto Parts · brake pads</span></div><div class="why"></div><div class="muted" style="font-size:13.5px"><svg class="i" style="vertical-align:-4px;width:16px"><use href="#i-clock"/></svg> 20 min</div></div>
           </div>
           <div class="side">
             <div class="card"><h5>Find a declaration</h5><div class="find"><input value="" placeholder="Declaration number" aria-label="Declaration number"><button class="btn pri" style="width:44px;padding:0;justify-content:center" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button></div></div>
             <div class="card"><h5>You recorded recently</h5>
               <ul class="recent"><li><span class="mono">D-2026-000168</span><span class="pill bad">Problem found</span></li><li><span class="mono">D-2026-000166</span><span class="pill ok">All matched</span></li><li><span class="mono">D-2026-000160</span><span class="pill ok">All matched</span></li></ul></div>
-            <div class="card monthcard"><h5>Your month</h5>
-              <div class="mrow"><span>Results the same day</span><span><b>78%</b> <span class="muted">office 71%</span></span></div>
-              <div class="mrow"><span>Reports complete</span><span><b>94%</b> <span class="muted">office 91%</span></span></div>
-              <div class="mrow"><span>Waiting more than 3 days</span><span class="st-att">1 to look at</span></div>
-              <a class="btn ghost sm" style="padding:0;margin-top:6px">How your work is going ›</a></div>
+            <div class="card"><h5>Your open inspections</h5>
+              <ul class="recent"><li><span class="mono">D-2026-000141</span><span class="pill todo">Awaiting lab result</span></li><li><span class="mono">D-2026-000137</span><span class="pill na">Paused · 12 min</span></li></ul></div>
           </div>
         </div>
       </div>
     </div></div>
     <div class="notes"><div><b>A verb on every row</b>The officer scans the list for what they have to do. The colour square and channel name sit underneath, as support.</div>
-      <div><b>No "random" label</b>A declaration with no specific reason says "Inspect as usual" (see Q1).</div>
-      <div><b>A light worklist</b>This list needs one small API addition: decisions at the officer's office with no result yet (see Q4).</div></div>
+      <div><b>Nothing to pick from</b>No reason counts in the list, and "start next" serves the oldest first, so random checks cannot be left for last.</div>
+      <div><b>Open inspections</b>Paused ones and those awaiting an external result (laboratory, origin verification) stay in view.</div></div>
   </figure>
 
   <!-- S2 -->
@@ -872,14 +869,14 @@ table.words td:last-child { color: var(--ink); }
                   <li>Most of the value is <strong>footwear</strong> (HS chapter 64).</li>
                   <li>The value is <strong>1.45 per kg</strong>. The rule looks for less than 4.00 per kg.</li>
                 </ul>
-                <span class="src">From the rule <a href="#">New importer, low-value footwear ›</a></span></div></div>
+                <span class="src">Rule: New importer, low-value footwear</span></div></div>
               <div class="reason"><span class="mk">2</span><div>
                 <b>The valuation service finds the price unusually low</b>
                 <ul>
                   <li>It scores this declaration <strong>82 out of 100</strong>. A check is asked for from 80.</li>
                   <li>"Value per kg is 71% below the usual price for footwear."</li>
                 </ul>
-                <span class="src">From the service <a href="#">Value outlier, version 0.3.1 ›</a></span></div></div>
+                <span class="src">Service: Value outlier, version 0.3.1</span></div></div>
               <div class="aside-note"><svg class="i"><use href="#i-alert"/></svg><span>One other service did not answer in time. The decision was made without it.</span></div>
             </div>
             <div class="card result">
@@ -912,7 +909,7 @@ table.words td:last-child { color: var(--ink); }
           </div>
         </div>
 
-        <details class="tech"><summary><svg class="i"><use href="#i-chev"/></svg>How this decision was made <span>— for analysts and auditors: before random selection, services called, verification</span></summary></details>
+        
         <div class="history">
           <div><time>14 Nov · 10:42</time>Version 1 lodged → Orange, scan the goods</div>
           <div><time>14 Nov · 11:05</time>Version 2 lodged: exporter name corrected → Orange, scan the goods</div>
@@ -956,8 +953,8 @@ table.words td:last-child { color: var(--ink); }
               <div class="opt3 on"><span class="rad"></span><div><b>Under-valuation (price)</b><span class="code">VAL.001</span><span class="tagsug">Best match</span><span class="sev">High</span><span class="d">The declared price is lower than the real price.</span></div></div>
               <div class="opt3"><span class="rad"></span><div><b>Other valuation finding</b><span class="code">VAL.010</span></div></div>
               <div class="opt3"><span class="rad"></span><div><b>Administrative correction, no finding</b><span class="d">A typing error, a unit, a clerical fix. Needs a justification.</span></div></div>
-              <p style="margin-top:6px !important;font-weight:600;color:var(--i)">How do you know the real value?</p>
-              <div class="chips"><span class="chip on"><svg class="i"><use href="#i-doc"/></svg>Another invoice found</span><span class="chip">Price list</span><span class="chip">Market price</span><span class="chip">Other</span></div>
+              <p style="margin-top:6px !important;font-weight:600;color:var(--i)">Basis of the real value (WTO valuation method)</p>
+              <div class="chips"><span class="chip on"><svg class="i"><use href="#i-doc"/></svg>Transaction value (another invoice)</span><span class="chip">Identical goods</span><span class="chip">Similar goods</span><span class="chip">Other method</span></div>
             </div>
             <div class="cp-foot"><button class="btn sec sm">Cancel</button><button class="btn pri sm">Confirm correction and finding</button></div>
           </div>
@@ -1025,7 +1022,7 @@ table.words td:last-child { color: var(--ink); }
               <div class="fld"><div class="lab">Declared value <em>*</em><span class="lock">from line 1</span><span class="unl">Unlock</span></div><div class="in2 ro">12,600.00</div></div>
               <div class="fld"><div class="lab">Currency <em>*</em><span class="lock">from declaration</span><span class="unl">Unlock</span></div><div class="in2 ro">USD</div></div>
               <div class="fld"><div class="lab">Estimated correct value <em>*</em></div><div class="in2 act">31,500.00</div><div class="hint2">The value you believe is right.</div></div>
-              <div class="fld" style="grid-column:1 / -1"><div class="lab">Basis of estimate <em>*</em></div><div class="chips"><span class="chip on"><svg class="i"><use href="#i-doc"/></svg>Another invoice found</span><span class="chip">Price list</span><span class="chip">Market price</span><span class="chip">Other</span></div><div class="pend"><i></i>I don't have this; the risk office will complete it</div></div>
+              <div class="fld" style="grid-column:1 / -1"><div class="lab">Basis of estimate <em>*</em></div><div class="chips"><span class="chip on"><svg class="i"><use href="#i-doc"/></svg>Transaction value (another invoice)</span><span class="chip">Identical goods</span><span class="chip">Similar goods</span><span class="chip">Other method</span></div><div class="pend"><i></i>I don't have this; the risk office will complete it</div></div>
             </div>
             <div class="fld" style="margin-top:14px"><div class="lab">Observations <span class="muted" style="font-weight:400">optional</span></div><div class="ta" style="min-height:52px">Second invoice in container MSKU1234567: 7.50 USD per pair.</div></div>
             <div class="fld" style="margin-top:12px"><div class="lab">Severity</div><span class="sev" style="font-size:12.5px;padding:3px 10px">High (default)</span> <span class="btn ghost sm">Change, with a reason</span></div>
@@ -1082,9 +1079,9 @@ table.words td:last-child { color: var(--ink); }
           <div class="card">
             <div class="rsec">
               <h6>The points to check <span class="count">2 of 2 answered</span></h6>
-              <p class="help">Was each reason for this inspection right? Pre-answered from your findings; change if needed.</p>
-              <div class="pt"><span class="mk">1</span><div><b>New importer, low-value footwear</b><small>Suggested from finding 1</small></div><div class="seg"><span class="on">Confirmed</span><span>Not confirmed</span><span>Not checked</span></div></div>
-              <div class="pt"><span class="mk">2</span><div><b>Price unusually low (valuation service)</b><small>Suggested from findings 1 and 2</small></div><div class="seg"><span class="on">Confirmed</span><span>Not confirmed</span><span>Not checked</span></div></div>
+              <p class="help">Was each reason for this inspection right? Your own answer for each; related findings are shown.</p>
+              <div class="pt"><span class="mk">1</span><div><b>New importer, low-value footwear</b><small>Related: finding 1</small></div><div class="seg"><span class="on">Confirmed</span><span>Not confirmed</span><span>Not checked</span></div></div>
+              <div class="pt"><span class="mk">2</span><div><b>Price unusually low (valuation service)</b><small>Related: findings 1 and 2</small></div><div class="seg"><span class="on">Confirmed</span><span>Not confirmed</span><span>Not checked</span></div></div>
             </div>
             <div class="rsec">
               <h6>Findings <span class="count">3</span></h6>
@@ -1102,7 +1099,8 @@ table.words td:last-child { color: var(--ink); }
             <div class="rsec">
               <h6>How you inspected</h6>
               <div class="chips"><span class="chip on"><svg class="i"><use href="#i-doc"/></svg>Documents</span><span class="chip on"><svg class="i"><use href="#i-scan"/></svg>Scanner</span><span class="chip on"><svg class="i"><use href="#i-box"/></svg>Opened · full</span></div>
-              <div class="scan"><span><b>Scan result</b></span><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="seg"><span>Clear</span><span class="on">Suspicious</span><span>Not done</span></div><span class="muted" style="font-size:12.5px">Entered by hand. Scanners using the WCO Unified File Format can be connected by your administrator.</span></div></div>
+              <div class="scan"><span><b>Scan result</b></span><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="seg"><span>Clear</span><span class="on">Suspicious</span><span>Not done</span></div><span class="muted" style="font-size:12.5px">Entered by hand.</span></div></div>
+              <div class="scan"><span><b>On site</b></span><span>Declarant present, acknowledged · seal MSCU-SL-4412 broken, new seal PT-00918 applied · 2 samples taken (line 1)</span></div>
             </div>
             <div class="rsec">
               <h6>Documents attached to the declaration <span class="count">3 of 4 checked</span></h6>
@@ -1137,8 +1135,9 @@ table.words td:last-child { color: var(--ink); }
               <div class="row2"><span>Corrections</span><b>1 + 1 administrative</b></div>
               <div class="row2"><span>Intelligence signal</span><b>Repeat behaviour</b></div>
             </div>
-            <p class="signnote">Signing stores the report and its fingerprint. It cannot be changed afterwards: a correction creates a new version, and both are kept.</p>
+            <p class="signnote">Signing freezes everything above, and Portorium signs the report's fingerprint with its own key. It cannot be changed: a correction creates a new version, and both are kept.</p>
             <button class="btn pri">Sign and create the report</button>
+            <button class="btn sec" style="width:100%;justify-content:center;margin-top:8px">Keep open: awaiting an external result</button>
             <div class="speed"><svg class="i" style="width:15px;color:var(--ok)"><use href="#i-check"/></svg>Nothing left to review.</div>
           </aside>
         </div>
@@ -1161,6 +1160,7 @@ table.words td:last-child { color: var(--ink); }
           <div class="k">Importer</div><div>Harbourline Trading Ltd · IMP-HBL-042</div><div class="k">Declarant</div><div>Swift Brokers · DCL-117</div>
           <div class="k">Ordered</div><div>Orange · scanner inspection</div><div class="k">Performed</div><div>Documents, scanner (suspicious), opened · full</div>
           <div class="k">Started</div><div>14 Nov 2026, 10:58</div><div class="k">Finished</div><div>14 Nov 2026, 11:22</div>
+          <div class="k">On site</div><div>Declarant present, acknowledged</div><div class="k">Seals, samples</div><div>MSCU-SL-4412 broken, PT-00918 applied · 2 samples</div>
         </div>
         <div class="res"><b>Problem found</b><span class="num">Value found above declared: <b style="font-size:15px">+24,250.00 USD</b></span></div>
         <h6>Points to check</h6>
@@ -1169,8 +1169,8 @@ table.words td:last-child { color: var(--ink); }
         <table>
           <thead><tr><th>#</th><th>Finding</th><th>Line</th><th>Details</th><th class="r">Difference</th><th>Proposed by · decided by</th></tr></thead>
           <tbody>
-            <tr><td>1</td><td>Under-valuation (price)<br><span class="muted mono" style="font-size:11px">VAL.001</span></td><td>1</td><td>USD 12,600.00 declared, est. 31,500.00. Basis: another invoice found.</td><td class="r num">+18,900.00</td><td>Officer's correction</td></tr>
-            <tr><td>2</td><td>Under-valuation (price)<br><span class="muted mono" style="font-size:11px">VAL.001</span></td><td>2</td><td>USD 4,100.00 declared, est. 9,450.00. Basis: same invoice.</td><td class="r num">+5,350.00</td><td>Valuation service · confirmed by the officer</td></tr>
+            <tr><td>1</td><td>Under-valuation (price)<br><span class="muted mono" style="font-size:11px">VAL.001</span></td><td>1</td><td>USD 12,600.00 declared, est. 31,500.00. Basis: transaction value (another invoice found).</td><td class="r num">+18,900.00</td><td>Officer's correction</td></tr>
+            <tr><td>2</td><td>Under-valuation (price)<br><span class="muted mono" style="font-size:11px">VAL.001</span></td><td>2</td><td>USD 4,100.00 declared, est. 9,450.00. Basis: transaction value (same invoice).</td><td class="r num">+5,350.00</td><td>Valuation service · confirmed by the officer</td></tr>
             <tr><td>3</td><td>Counterfeit trademark<br><span class="muted mono" style="font-size:11px">IPR.001</span></td><td>1</td><td>200 pairs, brand logo without authorisation.</td><td class="r">—</td><td>AI assist · saved by the officer</td></tr>
           </tbody>
           <tfoot><tr><td></td><td>Total</td><td></td><td></td><td class="r num">+24,250.00</td><td></td></tr></tfoot>
@@ -1187,13 +1187,13 @@ table.words td:last-child { color: var(--ink); }
         <div class="note">Scanner image showed footwear consistent with lines 1–3, with an anomaly in container 2. On opening, a second invoice showed 7.50 USD per pair for line 1 and 5.25 for line 2 (3.00 and 2.28 declared); 200 pairs on line 1 carry a brand logo without authorisation. Line 3 matched. <span class="muted">(Drafted from the findings, approved by the officer.)</span></div>
         <h6>Intelligence signal</h6>
         <div class="intel"><svg class="i" style="width:18px;height:18px;stroke:#15171C;fill:none;stroke-width:1.7"><use href="#i-flag"/></svg><div><b>Sent to the risk office: repeat behaviour.</b> Second under-valuation by this importer in four days, same supplier; counterfeit goods mixed in.</div></div>
-        <div class="foot"><span>Generated by Portorium · findings list version 3 · English</span><span>Fingerprint 7c1e…9a42 · audit entry 4182</span></div>
+        <div class="foot"><span>Official language: English · findings list v3 · settings v2 · builder 0.2.0</span><span>Signed by Portorium · fingerprint 7c1e…9a42 · audit entry 4182</span></div>
       </div>
       <div class="rep-side">
-        <span class="b pri"><svg class="i"><use href="#i-print"/></svg>Print</span>
-        <span class="b"><svg class="i"><use href="#i-download"/></svg>Download PDF</span>
+        <span class="b pri"><svg class="i"><use href="#i-check"/></svg>Verify this report</span>
+        <span class="b"><svg class="i"><use href="#i-download"/></svg>Print or save as PDF</span>
         <span class="b"><svg class="i"><use href="#i-download"/></svg>Download data (JSON)</span>
-        <span class="b">Show in French</span>
+        <span class="b">Courtesy translation (French)</span>
         <p>The data file follows a published schema, with codes rather than words, so any system can read it in any language.</p>
         <p>Corrected later? The new version gets the next number (IR-000184-2-2); this one stays.</p>
       </div>
@@ -1247,7 +1247,7 @@ table.words td:last-child { color: var(--ink); }
             <div class="axis" aria-hidden="true"><span class="track"></span><span class="one"></span><span class="ci" style="left:47.5%;width:37.5%"></span><span class="pt" style="left:65%"></span>
               <span class="lab" style="left:25%">same as random</span><span class="lab" style="left:65%"><b style="color:var(--i)">2.6×</b></span><span class="lab" style="left:97%">4×</span></div>
             <div class="kpis">
-              <div class="kpi"><span>Out of 100 declarations it flags, a problem is found in about <b>34</b></span><span class="muted">probably 28 to 41</span></div>
+              <div class="kpi"><span>Out of 100 declarations it flags, a problem is found in about <b>34</b></span><span class="muted">probably 32 to 36</span></div>
               <div class="kpi"><span>It flags about <b>1 in 80</b> of the declarations it looks at</span><span class="muted">2,140 of 171,200</span></div>
               <div class="kpi"><span>Results were recorded for <b>96%</b> of them</span><span class="muted">2,054 of 2,140</span></div>
               <div class="kpi"><span>Random checks it could be compared with</span><span class="muted">212 inspected</span></div>
@@ -1264,8 +1264,8 @@ table.words td:last-child { color: var(--ink); }
 
   <!-- S7 -->
   <figure class="screen">
-    <figcaption class="screen-cap"><span class="kicker">Screen 7</span><h3>How your work is going: the officer's own view</h3>
-      <p>Each officer sees their own figures, live, in the spirit of a performance contract they may not have read. Indicators come in balanced pairs, as in the Cameroon customs contracts, so no figure can be pushed without its counterpart showing it. There are no targets in 0.2: the office's usual level and the officer's own months are the references. No colleague's name, no rank, nothing that depends on why a declaration was selected.</p></figcaption>
+    <figcaption class="screen-cap"><span class="kicker">Screen 7 · 0.3</span><h3>Preview for 0.3: the officer's own view of their work</h3>
+      <p><b>Deferred to 0.3 (plan revision 6, ADR 0012):</b> it needs allocation, a "goods presented" time, intervals on every figure and months of data, and in 0.2 "problems found" would act as a target on random checks. Each officer will see their own figures, live, in the spirit of a performance contract. Indicators come in balanced pairs, as in the Cameroon customs contracts, so no figure can be pushed without its counterpart showing it. There are no targets in 0.2: the office's usual level and the officer's own months are the references. No colleague's name, no rank, nothing that depends on why a declaration was selected.</p></figcaption>
     <div class="frame"><div class="ui">
       <div class="bar"><div class="brand"><i></i>Portorium</div>
         <nav class="nav"><a>Home</a><a>Declarations</a><a class="on">How my work is going</a></nav>
@@ -1349,7 +1349,7 @@ table.words td:last-child { color: var(--ink); }
       <tr><td>precision 0.34</td><td>Out of 100 declarations it flags, a problem is found in about 34.</td></tr>
       <tr><td>selectivity 0.0125</td><td>It flags about 1 in 80 of the declarations it looks at.</td></tr>
       <tr><td>insufficient data (n = 11 &lt; 30)</td><td>Not enough inspections yet: 11 of the 30 needed.</td></tr>
-      <tr><td>baseline outcome</td><td>(Auditors only) What the declaration would have got without random selection.</td></tr>
+      <tr><td>baseline outcome</td><td>(Never on an officer's screen) What the declaration would have got without random selection.</td></tr>
       <tr><td>random control group, selected</td><td>(Auditors and analysts only) Picked for a random check.</td></tr>
       <tr><td>rule version superseded</td><td>Replaced by version 4.</td></tr>
     </tbody>
@@ -1381,6 +1381,9 @@ table.words td:last-child { color: var(--ink); }
       <tr><td>Targets (P2)</td><td>Optional; not built in 0.2.</td></tr>
       <tr><td>"Problems found" (P3)</td><td>Shown to the officer, for context only.</td></tr>
       <tr><td>Guidance or blind checks (P4)</td><td>Reasons stay; every control type has a standard checklist; analysts watch random-check inspection quality.</td></tr>
+      <tr><td>Scope (revision 6)</td><td>0.2 records inspections well and keeps the AI; analysis features and the performance view move to 0.3.</td></tr>
+      <tr><td>Random checks (revision 6)</td><td>Not labelled, not blind: no reasons in lists, "start next" oldest first, no decision internals for officers, quality monitored (ADR 0013).</td></tr>
+      <tr><td>Reports (revision 6)</td><td>Frozen inputs, signed by Portorium, official language, re-verifiable; reason checks answered by the officer without suggestion; declarant, seals, samples; "awaiting an external result".</td></tr>
       <tr><td>Time (P5)</td><td>Active time recorded by Portorium; paused and idle time excluded; a note can be added.</td></tr>
     </tbody>
   </table></div>
