@@ -25,6 +25,7 @@ uv run pytest                    # tests, fails under 80% coverage
 uv run pytest tests/unit -q --no-cov   # fast loop on the kernel
 uv run portorium serve           # run the API (needs PORTORIUM_* settings, see .env.example)
 uv run portorium db upgrade      # apply migrations
+make dev                         # API and console locally, seeded, no Docker (see console/README.md)
 ```
 
 `make check` runs lint, format check, types and tests together. All four must pass before a change
@@ -44,6 +45,8 @@ src/portorium/
 ├── settings.py     every setting, validated at startup
 └── main.py         application factory
 migrations/         Alembic revisions
+console/            the web console (React, TypeScript, Vite), served by the API under /console/
+scripts/            development tools: the local runner, its seed, the console's OpenAPI export
 examples/plugins/   a reference signal provider
 docs/               architecture, plugin contract, rule language, decision policy, ADRs
 ```

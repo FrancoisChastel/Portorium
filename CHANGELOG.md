@@ -41,6 +41,22 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   English and French, with correction mappings, valuation estimates based on the methods of the WTO
   Valuation Agreement, and references that are marked to verify.
 
+- **Web console, first slice** (`console/`, ADR 0010). React 19, TypeScript and Vite, with a client
+  generated from the API's OpenAPI description, English and French message catalogues, and
+  self-hosted IBM Plex fonts. Screens: development sign-in; the findings list in force, by
+  category, with an accent-insensitive search and the detail of each finding type; the versions of
+  the findings list, the upload of a new version, and the review of a draft with what changed since
+  the version in force. Navigation follows the person's roles; the API still checks every request.
+- **Development sign-in route.** `POST /v1/dev/sign-in` signs a development token for a subject and
+  known roles. It exists only when `PORTORIUM_ENV=development` and `PORTORIUM_AUTH_MODE=dev`.
+- **The API serves the built console** under `/console/` when `PORTORIUM_CONSOLE_DIR` names the
+  build, with a strict content security policy, `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: no-referrer`. Unknown pages fall back to `index.html`.
+- **`make dev` and `make dev-reset`.** A local runner without Docker: generated secrets, signing key
+  and SQLite database in `.dev/`, migrations, a seeded findings list with a draft to review, the
+  API on port 18080 and the console's development server on port 5174.
+- **CI** builds, type-checks and tests the console, and fails when its generated client is stale.
+
 ### Changed
 
 - Tokens delegated to an assistant can also read the finding taxonomy (`outcomes:read`), within
