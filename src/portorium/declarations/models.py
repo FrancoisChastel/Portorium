@@ -9,12 +9,23 @@ for customs value.
 
 from __future__ import annotations
 
+import datetime as dt
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    AnyUrl,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    UrlConstraints,
+    model_validator,
+)
 
 CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
 CurrencyCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
@@ -30,12 +41,48 @@ Amount = Annotated[Decimal, Field(ge=0, max_digits=20, decimal_places=4)]
 
 MAX_LINE_ITEMS = 999
 MAX_VERSION = 2**31 - 1
+MAX_DOCUMENTS = 200
+MAX_REFERENCE_LENGTH = 2048
+
+DocumentNumber = Annotated[
+    str, StringConstraints(min_length=1, max_length=64, pattern=r"^[^\x00-\x1f\x7f-\x9f]*$")
+]
+"""As printed on the document, spaces and any script included, but no control characters."""
+Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+
+
+def _without_credentials(reference: AnyUrl) -> AnyUrl:
+    """A reference is copied into every snapshot and every plugin request; a secret must not be."""
+    if reference.username or reference.password:
+        raise ValueError("a reference must not contain a user name or password")
+    return reference
+
+
+DocumentReference = Annotated[
+    AnyUrl,
+    UrlConstraints(max_length=MAX_REFERENCE_LENGTH),
+    AfterValidator(_without_credentials),
+]
+"""Any absolute URI without credentials. Which schemes a deployment accepts is checked where a
+declaration enters the core (``PORTORIUM_DOCUMENT_REFERENCE_SCHEMES``), not here: the model has
+no settings, and a stored snapshot must stay valid whatever the deployment accepts later."""
 
 
 class Flow(StrEnum):
     IMPORT = "import"
     EXPORT = "export"
     TRANSIT = "transit"
+
+
+class DocumentKind(StrEnum):
+    """International kinds of document, closed: a national form is ``other``."""
+
+    INVOICE = "invoice"
+    PACKING_LIST = "packing_list"
+    TRANSPORT_DOCUMENT = "transport_document"
+    CERTIFICATE_OF_ORIGIN = "certificate_of_origin"
+    LICENCE = "licence"
+    OTHER = "other"
 
 
 class _Frozen(BaseModel):
@@ -61,6 +108,23 @@ class LineItem(_Frozen):
     unit: Annotated[str, StringConstraints(min_length=1, max_length=16)] | None = None
 
 
+class DeclarationDocument(_Frozen):
+    """A document lodged with the declaration, as the declaration system lists it.
+
+    The core keeps what identifies the document, not the file: ``reference``
+    says where the declaration system keeps it, and ``sha256`` lets whoever
+    fetches it check that it is the same file.
+    """
+
+    kind: DocumentKind
+    number: DocumentNumber
+    # ``dt.date``: in the class body, a field named ``date`` hides the type.
+    date: dt.date | None = None
+    issuer: ShortText | None = None
+    reference: DocumentReference | None = None
+    sha256: Sha256 | None = None
+
+
 class Declaration(_Frozen):
     """One version of a customs declaration, as lodged.
 
@@ -84,6 +148,8 @@ class Declaration(_Frozen):
     cif_value: Amount | None = None
     container_ids: list[Identifier] = Field(default_factory=list, max_length=500)
     line_items: list[LineItem] = Field(min_length=1, max_length=MAX_LINE_ITEMS)
+    documents: list[DeclarationDocument] = Field(default_factory=list, max_length=MAX_DOCUMENTS)
+    """Empty when the declaration system lists none, and in snapshots stored before 0.2."""
 
     @model_validator(mode="after")
     def _line_numbers_are_unique(self) -> Declaration:
