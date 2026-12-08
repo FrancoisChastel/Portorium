@@ -27,14 +27,17 @@ The core can decide but cannot yet learn from what inspections find.
   intervals
 - Rule sandbox: replay a draft rule over past declarations before it is submitted
 - Rule overlap, redundancy and pruning suggestions
-- Custom aggregations as catalogue features
+- Aggregations over lines inside rules, built so they can later become shared catalogue entries
+  (ADR 0008)
 - Plugin signals as rule features, with the signal's provenance recorded
 - Assistant protocol: one streaming event format shared by every assistant plugin
 - Adapters and manifests for the first ecosystem plugins (see `docs/plugins.md`)
+- A web console for these features: decisions, outcome capture, rule performance, the sandbox,
+  plugins and assistants (ADR 0010)
 
 ## 0.3 — operating it
 
-- Web console: verifier worklist and declaration view, rule workshop, policy and audit screens
+- More of the console: verifier worklist, visual rule workshop, policy editor and audit browser
 - Declaration-system connectors, starting with ASYCUDA World
 - Helm chart and a production deployment guide
 - Intelligence notes that brief the verifier at inspection time
