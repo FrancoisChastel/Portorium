@@ -25,7 +25,9 @@ from portorium.db import utcnow
 from portorium.decisions.binding import DECISION_CREATED, ENTITY, bound_facts
 from portorium.decisions.engine import DecisionResult, decide
 from portorium.decisions.orm import Decision
+from portorium.decisions.policy_orm import PolicyVersion
 from portorium.decisions.policy_service import active_policy, document_of
+from portorium.decisions.reasons import Reason, reasons_for
 from portorium.declarations.models import Declaration
 from portorium.errors import DeclarationConflict, NoActivePolicy, NotFound
 from portorium.plugins.client import PluginCall, fetch_signals
@@ -74,6 +76,24 @@ class DecisionOut(BaseModel):
     requested_by: str
 
 
+class DecisionInstruction(BaseModel):
+    """The officer view: the outcome as an instruction, why, and which services failed.
+
+    It holds nothing that depends on the random draw: no baseline, no basis, no draw, and no
+    reason's recommendation (ADR 0013).
+    """
+
+    id: str
+    declaration_id: str
+    declaration_version: int
+    decided_at: datetime
+    channel: str
+    control_type: str
+    reasons: list[Reason]
+    services_unavailable: list[str]
+    """Plugins whose call did not succeed, so the officer knows what was not checked."""
+
+
 @dataclass(frozen=True, slots=True)
 class DecisionRuntime:
     """What a decision needs besides the database: the seed, the plugin
@@ -108,6 +128,26 @@ def list_for_declaration(session: Session, declaration_id: str, limit: int) -> l
         .limit(limit)
     )
     return list(session.execute(statement).scalars())
+
+
+def instruction(session: Session, decision: Decision) -> DecisionInstruction:
+    """The officer view, computed from the stored result and the stored policy version."""
+    policy = session.get(PolicyVersion, decision.policy_version)
+    if policy is None:
+        # Without its vocabulary the reasons cannot be filtered; show nothing rather than guess.
+        raise LookupError(f"decision {decision.id} names a missing policy version")
+    result = DecisionResult.model_validate(decision.result)
+    calls = [PluginCall.model_validate(call) for call in decision.plugin_calls]
+    return DecisionInstruction(
+        id=decision.id,
+        declaration_id=decision.declaration_id,
+        declaration_version=decision.declaration_version,
+        decided_at=decision.decided_at,
+        channel=decision.channel,
+        control_type=decision.control_type,
+        reasons=reasons_for(result.rule_hits, result.signals, document_of(policy)),
+        services_unavailable=sorted({call.plugin_id for call in calls if call.status != "ok"}),
+    )
 
 
 def _replayed(existing: Decision, declaration: Declaration) -> Decision:

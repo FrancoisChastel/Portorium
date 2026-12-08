@@ -15,6 +15,7 @@ class Permission(StrEnum):
     DECISIONS_CREATE = "decisions:create"
     DECISIONS_READ = "decisions:read"
     DECISIONS_INSPECT = "decisions:inspect"
+    DECISIONS_INSTRUCT = "decisions:instruct"
     DECISIONS_VERIFY = "decisions:verify"
     RULES_READ = "rules:read"
     RULES_WRITE = "rules:write"
@@ -40,7 +41,7 @@ ROLE_PERMISSIONS: Mapping[str, frozenset[Permission]] = MappingProxyType(
         "verifier": frozenset(
             {
                 _P.DECISIONS_READ,
-                _P.DECISIONS_INSPECT,
+                _P.DECISIONS_INSTRUCT,
                 _P.PLUGINS_READ,
                 _P.PLUGINS_USE,
                 _P.OUTCOMES_READ,
@@ -107,10 +108,20 @@ ROLE_PERMISSIONS: Mapping[str, frozenset[Permission]] = MappingProxyType(
 """``decisions:read`` shows a decision's outcome; ``decisions:inspect`` also shows
 how it was reached. The integrator, which can submit any declaration it likes,
 has only the first, so it cannot probe the rules or the random control group.
+``decisions:instruct`` gives officers their own view: the outcome, the reasons and
+the services that failed, but nothing that tells a random check apart (ADR 0013).
+It takes precedence over ``decisions:inspect``, whatever other roles an officer holds.
 ``outcomes:read`` reads the finding taxonomy, the vocabulary of inspection outcomes."""
 
 DELEGATED_PERMISSIONS: frozenset[Permission] = frozenset(
-    {_P.DECISIONS_READ, _P.DECISIONS_INSPECT, _P.RULES_READ, _P.POLICIES_READ, _P.OUTCOMES_READ}
+    {
+        _P.DECISIONS_READ,
+        _P.DECISIONS_INSPECT,
+        _P.DECISIONS_INSTRUCT,
+        _P.RULES_READ,
+        _P.POLICIES_READ,
+        _P.OUTCOMES_READ,
+    }
 )
 """The most a token delegated to a plugin can do, whatever the user's roles."""
 
