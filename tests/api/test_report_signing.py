@@ -129,6 +129,7 @@ def _findings(*findings: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 NOT_PERFORMED = {"result": "not_performed", "reason": "goods_unavailable", "note": "Gone."}
+INCONCLUSIVE = {"result": "inconclusive", "reason": "analysis_inconclusive", "note": "No answer."}
 BLOCKERS: dict[str, list[dict[str, Any]]] = {
     "finding_conflict": _findings(
         {"type": "VAL.001", "line_no": 1, "fields": FILLED},
@@ -145,9 +146,13 @@ BLOCKERS: dict[str, list[dict[str, Any]]] = {
         {"kind": "details_updated", "control_performed": "physical", "scope": "partial"},
         {"kind": "details_updated", "control_performed": "documentary"},
     ],
-    "not_performed_with_findings": [
+    "not_performed_with_evidence": [
         *_findings({"type": "VAL.001", "line_no": 1, "fields": FILLED}),
         {"kind": "outcome_declared", "outcome": NOT_PERFORMED},
+    ],
+    "inconclusive_with_infraction": [
+        *_findings({"type": "VAL.001", "line_no": 1, "fields": FILLED}),
+        {"kind": "outcome_declared", "outcome": INCONCLUSIVE},
     ],
 }
 
@@ -188,29 +193,28 @@ def test_only_the_owner_signs_an_open_inspection_they_have_seen_to_the_end(
     assert error(while_paused)["code"] == "inspection_not_open"
 
 
+def _not_checked(client: TestClient, inspection: dict[str, Any]) -> dict[str, Any]:
+    """Every reason answered ``not_checked``, and no control performed."""
+    for check in inspection["draft"]["reason_checks"]:
+        answer = {"kind": "reason_checked", "reason": check["reason"], "answer": "not_checked"}
+        inspection = write(client, inspection, answer)
+    return write(client, inspection, {"kind": "details_updated", "control_performed": "none"})
+
+
 @pytest.mark.parametrize(
-    ("outcome", "findings", "result"),
-    [
-        (None, [{"type": "VAL.001", "line_no": 1, "fields": FILLED}], "irregularity"),
-        (
-            {"result": "inconclusive", "reason": "analysis_inconclusive", "note": "No answer."},
-            [{"type": "VAL.001", "line_no": 1, "fields": FILLED}],
-            "inconclusive",
-        ),
-        (NOT_PERFORMED, [], "not_performed"),
-    ],
+    ("outcome", "result"),
+    [(None, "irregularity"), (INCONCLUSIVE, "inconclusive"), (NOT_PERFORMED, "not_performed")],
     ids=["derived", "inconclusive", "not-performed"],
 )
 def test_the_result_is_derived_or_declared(
-    client: TestClient,
-    inspection: dict[str, Any],
-    outcome: dict[str, Any] | None,
-    findings: list[dict[str, Any]],
-    result: str,
+    client: TestClient, inspection: dict[str, Any], outcome: dict[str, Any] | None, result: str
 ) -> None:
-    prepared = ready(client, inspection)
-    if findings:
-        prepared = write(client, prepared, {"kind": "findings_added", "findings": findings})
+    if outcome is None:
+        prepared = ready(client, inspection)
+        finding = {"type": "VAL.001", "line_no": 1, "fields": FILLED}
+        prepared = write(client, prepared, {"kind": "findings_added", "findings": [finding]})
+    else:
+        prepared = _not_checked(client, inspection)
     prepared = write(client, prepared, {"kind": "outcome_declared", "outcome": outcome})
 
     report = signed(client, prepared)
@@ -219,6 +223,37 @@ def test_the_result_is_derived_or_declared(
         result,
         outcome is not None,
     )
+
+
+def test_not_performed_with_an_administrative_correction_and_confirmed_reasons_is_refused(
+    client: TestClient, inspection: dict[str, Any]
+) -> None:
+    """The reviewer's probe: evidence of an inspection on one declared not performed."""
+    draft = ready(client, inspection)
+    events: list[dict[str, Any]] = [
+        {
+            "kind": "correction_recorded",
+            "path": "line.customs_value",
+            "line_no": 1,
+            "found": "2600",
+        },
+        {
+            "kind": "correction_resolved",
+            "correction_id": "C1",
+            "resolution": "administrative",
+            "justification": "Keyed wrongly.",
+        },
+        {"kind": "outcome_declared", "outcome": NOT_PERFORMED},
+    ]
+    for event in events:
+        draft = write(client, draft, event)
+
+    refused = sign(client, draft)
+
+    assert refused.status_code == 409
+    (problem,) = error(refused)["details"]
+    reasons = [check["reason"] for check in draft["draft"]["reason_checks"]]
+    assert (problem["code"], problem["about"]) == ("not_performed_with_evidence", ["C1", *reasons])
 
 
 def test_a_signed_declaration_is_corrected_by_revision_not_by_a_new_inspection(

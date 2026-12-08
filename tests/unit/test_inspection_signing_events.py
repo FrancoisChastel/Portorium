@@ -3,6 +3,7 @@ event of a revision."""
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import timedelta
 from typing import Any
 
@@ -12,10 +13,22 @@ from pydantic import ValidationError
 from portorium.errors import InspectionNotOpen, InvalidRequest, NotOwner
 from portorium.inspections.checks import blockers
 from portorium.inspections.clock import active_time
+from portorium.inspections.commands import Context
 from portorium.inspections.events import OpenedAsRevision, Paused, Signed
 from portorium.inspections.state import Revises
+from portorium.outcomes.taxonomy import TaxonomyDocument
 from portorium.reports.frozen import DRAFT_FIELDS
-from tests.inspection_drafts import OTHER_OFFICER, T0, Draft, context, opened, write
+from tests.factories import finding_field, finding_type, taxonomy_payload, text
+from tests.inspection_drafts import (
+    OTHER_OFFICER,
+    RULE_REASON,
+    SIGNAL_REASON,
+    T0,
+    Draft,
+    context,
+    opened,
+    write,
+)
 from tests.report_inputs import UNDERVALUED, complete
 
 NOT_PERFORMED = {"result": "not_performed", "reason": "goods_unavailable", "note": "Gone."}
@@ -55,16 +68,110 @@ def test_a_declared_outcome_needs_a_reason_of_its_result_and_a_note(
         write(Draft.opened(), {"kind": "outcome_declared", "outcome": outcome})
 
 
-def test_not_performed_with_findings_blocks_signing() -> None:
+def _not_performed_draft() -> Draft:
+    """Reasons not checked, nothing ticked, the control performed given: nothing else blocks."""
+    draft = Draft.opened()
+    for reason in (RULE_REASON, SIGNAL_REASON):
+        write(draft, {"kind": "reason_checked", "reason": reason, "answer": "not_checked"})
+    write(draft, {"kind": "details_updated", "control_performed": "none"})
+    return write(draft, {"kind": "outcome_declared", "outcome": NOT_PERFORMED})
+
+
+def _problem(draft: Draft, code: str) -> list[str]:
+    on = context()
+    found = blockers(draft.state, on.snapshot, on.taxonomy, on.settings)
+    return next((problem.about for problem in found if problem.code == code), [])
+
+
+EVIDENCE: list[tuple[str, list[dict[str, Any]], list[str]]] = [
+    ("a-finding", [{"kind": "findings_added", "findings": [UNDERVALUED]}], ["F1"]),
+    (
+        "an-administrative-correction",
+        [
+            {
+                "kind": "correction_recorded",
+                "path": "line.customs_value",
+                "line_no": 1,
+                "found": "2",
+            },
+            {
+                "kind": "correction_resolved",
+                "correction_id": "C1",
+                "resolution": "administrative",
+                "justification": "Keyed in wrongly by the broker.",
+            },
+        ],
+        ["C1"],
+    ),
+    (
+        "a-confirmed-reason",
+        [{"kind": "reason_checked", "reason": RULE_REASON, "answer": "confirmed"}],
+        [RULE_REASON],
+    ),
+    (
+        "a-reason-not-confirmed",
+        [{"kind": "reason_checked", "reason": SIGNAL_REASON, "answer": "not_confirmed"}],
+        [SIGNAL_REASON],
+    ),
+    ("a-ticked-item", [{"kind": "checklist_ticked", "item": "seals", "ticked": True}], ["seals"]),
+]
+
+
+def test_an_inspection_not_performed_with_nothing_found_or_checked_signs() -> None:
+    assert _codes(_not_performed_draft()) == []
+
+
+@pytest.mark.parametrize(
+    ("events", "about"), [case[1:] for case in EVIDENCE], ids=[case[0] for case in EVIDENCE]
+)
+def test_an_inspection_not_performed_carries_no_evidence(
+    events: list[dict[str, Any]], about: list[str]
+) -> None:
+    draft = _not_performed_draft()
+    for event in events:
+        write(draft, event)
+
+    assert _codes(draft) == ["not_performed_with_evidence"]
+    assert _problem(draft, "not_performed_with_evidence") == about
+
+
+def _with_observation_type() -> Context:
+    """The test taxonomy, and a finding type that is not an infraction."""
+    payload = taxonomy_payload()
+    observed = finding_type(
+        "QTY.009",
+        infraction=False,
+        severity="low",
+        fields=[finding_field()],
+        summary=text("{comment}", "{comment}"),
+        correctable_from=[],
+        conflicts=[],
+    )
+    return dataclasses.replace(
+        context(),
+        taxonomy=TaxonomyDocument.model_validate(
+            payload | {"types": [*payload["types"], observed]}
+        ),
+    )
+
+
+def test_a_declared_inconclusive_cannot_hide_an_infraction() -> None:
+    on = _with_observation_type()
     draft = complete(Draft.opened())
-    write(draft, {"kind": "findings_added", "findings": [UNDERVALUED]})
+    inconclusive = {"result": "inconclusive", "reason": "insufficient_evidence", "note": "Unsure."}
+    write(draft, {"kind": "outcome_declared", "outcome": inconclusive}, on)
+    write(
+        draft,
+        {"kind": "findings_added", "findings": [{"type": "QTY.009", "fields": {"comment": "x"}}]},
+        on,
+    )
+    kept = [p.code for p in blockers(draft.state, on.snapshot, on.taxonomy, on.settings)]
+    write(draft, {"kind": "findings_added", "findings": [UNDERVALUED]}, on)
 
-    write(draft, {"kind": "outcome_declared", "outcome": NOT_PERFORMED})
-    blocked = _codes(draft)
-    write(draft, {"kind": "finding_removed", "finding_id": "F1"})
+    found = blockers(draft.state, on.snapshot, on.taxonomy, on.settings)
 
-    assert blocked == ["not_performed_with_findings"]
-    assert _codes(draft) == []
+    assert kept == []
+    assert [(p.code, p.about) for p in found] == [("inconclusive_with_infraction", ["F2"])]
 
 
 def test_signing_closes_the_draft_stops_its_clock_and_names_the_report() -> None:
