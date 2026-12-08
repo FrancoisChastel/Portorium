@@ -117,6 +117,11 @@ def finding_field(name: str = "comment", **overrides: Any) -> dict[str, Any]:
     return base | overrides
 
 
+def line_field(required: bool = True) -> dict[str, Any]:
+    """The one field that makes a finding type line-level."""
+    return finding_field("line_no", type="line", required=required, label=text("Line", "Article"))
+
+
 def correction(field: str, direction: str = "any", **prefill: str) -> dict[str, Any]:
     return {"field": field, "direction": direction, "prefill": prefill}
 
@@ -134,7 +139,7 @@ def finding_type(code: str = "VAL.001", **overrides: Any) -> dict[str, Any]:
         "infraction": True,
         "severity": "high",
         "fields": [
-            finding_field("line_no", type="line", required=True, label=text("Line", "Article")),
+            line_field(),
             finding_field(
                 "declared_value",
                 type="amount",
@@ -187,6 +192,7 @@ def undeclared_goods(code: str = "QTY.003", **overrides: Any) -> dict[str, Any]:
         label=text("Undeclared goods", "Marchandises non déclarées"),
         description=text("Goods found but not declared.", "Marchandises trouvées non déclarées."),
         fields=[
+            line_field(required=False),
             finding_field(
                 "quantity", type="number", required=True, label=text("Quantity", "Quantité")
             ),
@@ -195,7 +201,7 @@ def undeclared_goods(code: str = "QTY.003", **overrides: Any) -> dict[str, Any]:
         ],
         summary=text("{quantity} {unit} undeclared", "{quantity} {unit} non déclarés"),
         keywords={"en": ["concealment"], "fr": ["dissimulation"]},
-        correctable_from=[correction("line.added")],
+        correctable_from=[correction("line.added", line_no="$line_no")],
         wco_ref=None,
     )
     return base | overrides
@@ -217,7 +223,11 @@ def taxonomy_payload(**overrides: Any) -> dict[str, Any]:
         "VAL.002",
         label=text("Overvaluation", "Surévaluation"),
         conflicts=["VAL.001"],
-        correctable_from=[correction("line.customs_value", "decrease", declared_value="$declared")],
+        correctable_from=[
+            correction(
+                "line.customs_value", "decrease", line_no="$line_no", declared_value="$declared"
+            )
+        ],
     )
     base: dict[str, Any] = {
         "languages": ["en", "fr"],

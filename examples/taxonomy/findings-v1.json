@@ -342,8 +342,8 @@
         "fr": "Sous-évaluation (prix)"
       },
       "description": {
-        "en": "Declared price is below verifiable market value or below segment reference for the goods.",
-        "fr": "Le prix déclaré est inférieur à la valeur de marché vérifiable ou à la valeur de référence du segment pour ces marchandises."
+        "en": "The declared value is below the customs value established for the goods, for example from another invoice or from the value of identical or similar goods.",
+        "fr": "La valeur déclarée est inférieure à la valeur en douane établie pour ces marchandises, par exemple d'après une autre facture ou d'après la valeur de marchandises identiques ou similaires."
       },
       "infraction": true,
       "severity": "high",
@@ -389,16 +389,60 @@
         },
         {
           "name": "basis_of_estimate",
-          "type": "text",
+          "type": "enum",
           "required": true,
           "label": {
             "en": "Basis of estimate",
             "fr": "Fondement de l'estimation"
           },
           "hint": {
-            "en": "How did you arrive at this estimate?",
-            "fr": "Comment avez-vous établi cette estimation ?"
-          }
+            "en": "The valuation method the estimate follows.",
+            "fr": "La méthode d'évaluation sur laquelle repose l'estimation."
+          },
+          "options": [
+            {
+              "value": "transaction_value",
+              "label": {
+                "en": "Transaction value (Article 1), for example from another invoice found",
+                "fr": "Valeur transactionnelle (article 1), par exemple d'après une autre facture découverte"
+              }
+            },
+            {
+              "value": "identical_goods",
+              "label": {
+                "en": "Transaction value of identical goods (Article 2)",
+                "fr": "Valeur transactionnelle de marchandises identiques (article 2)"
+              }
+            },
+            {
+              "value": "similar_goods",
+              "label": {
+                "en": "Transaction value of similar goods (Article 3)",
+                "fr": "Valeur transactionnelle de marchandises similaires (article 3)"
+              }
+            },
+            {
+              "value": "deductive",
+              "label": {
+                "en": "Deductive value (Article 5)",
+                "fr": "Valeur déductive (article 5)"
+              }
+            },
+            {
+              "value": "computed",
+              "label": {
+                "en": "Computed value (Article 6)",
+                "fr": "Valeur calculée (article 6)"
+              }
+            },
+            {
+              "value": "fallback",
+              "label": {
+                "en": "Fallback method, reasonable means (Article 7)",
+                "fr": "Méthode du dernier recours, moyens raisonnables (article 7)"
+              }
+            }
+          ]
         },
         {
           "name": "reference_invoices",
@@ -431,13 +475,13 @@
           "undervaluation",
           "under-invoicing",
           "low price",
-          "price below market"
+          "low declared value"
         ],
         "fr": [
           "sous-évaluation",
           "minoration de valeur",
           "sous-facturation",
-          "prix anormalement bas"
+          "valeur déclarée trop basse"
         ]
       },
       "correctable_from": [
@@ -464,12 +508,21 @@
         "fr": "Surévaluation"
       },
       "description": {
-        "en": "Declared value above market level. Often used for capital flight, money laundering, or to circumvent quota.",
-        "fr": "Valeur déclarée supérieure au niveau du marché. Souvent liée à la fuite de capitaux, au blanchiment ou au contournement de contingents."
+        "en": "The declared value is above the customs value established for the goods. Often used for capital flight, money laundering, or to circumvent quota.",
+        "fr": "La valeur déclarée est supérieure à la valeur en douane établie pour ces marchandises. Souvent liée à la fuite de capitaux, au blanchiment ou au contournement de contingents."
       },
       "infraction": true,
       "severity": "high",
       "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
         {
           "name": "declared_value",
           "type": "amount",
@@ -490,12 +543,60 @@
         },
         {
           "name": "basis_of_estimate",
-          "type": "text",
+          "type": "enum",
           "required": true,
           "label": {
             "en": "Basis of estimate",
             "fr": "Fondement de l'estimation"
-          }
+          },
+          "hint": {
+            "en": "The valuation method the estimate follows.",
+            "fr": "La méthode d'évaluation sur laquelle repose l'estimation."
+          },
+          "options": [
+            {
+              "value": "transaction_value",
+              "label": {
+                "en": "Transaction value (Article 1), for example from another invoice found",
+                "fr": "Valeur transactionnelle (article 1), par exemple d'après une autre facture découverte"
+              }
+            },
+            {
+              "value": "identical_goods",
+              "label": {
+                "en": "Transaction value of identical goods (Article 2)",
+                "fr": "Valeur transactionnelle de marchandises identiques (article 2)"
+              }
+            },
+            {
+              "value": "similar_goods",
+              "label": {
+                "en": "Transaction value of similar goods (Article 3)",
+                "fr": "Valeur transactionnelle de marchandises similaires (article 3)"
+              }
+            },
+            {
+              "value": "deductive",
+              "label": {
+                "en": "Deductive value (Article 5)",
+                "fr": "Valeur déductive (article 5)"
+              }
+            },
+            {
+              "value": "computed",
+              "label": {
+                "en": "Computed value (Article 6)",
+                "fr": "Valeur calculée (article 6)"
+              }
+            },
+            {
+              "value": "fallback",
+              "label": {
+                "en": "Fallback method, reasonable means (Article 7)",
+                "fr": "Méthode du dernier recours, moyens raisonnables (article 7)"
+              }
+            }
+          ]
         },
         {
           "name": "reference_invoices",
@@ -529,8 +630,8 @@
         "VAL.001"
       ],
       "summary": {
-        "en": "{declared_value} declared, est. {estimated_correct_value}",
-        "fr": "Valeur déclarée {declared_value}, valeur estimée {estimated_correct_value}"
+        "en": "Line {line_no}: {declared_value} declared, est. {estimated_correct_value}",
+        "fr": "Article {line_no} : valeur déclarée {declared_value}, valeur estimée {estimated_correct_value}"
       },
       "keywords": {
         "en": [
@@ -551,6 +652,7 @@
           "field": "line.customs_value",
           "direction": "decrease",
           "prefill": {
+            "line_no": "$line_no",
             "declared_value": "$declared",
             "estimated_correct_value": "$found"
           }
@@ -754,7 +856,7 @@
       "conflicts": [],
       "summary": {
         "en": "{freight_or_insurance} mis-declared by {discrepancy_amount}",
-        "fr": "Mauvaise déclaration ({freight_or_insurance}) : écart de {discrepancy_amount}"
+        "fr": "Mauvaise déclaration ({freight_or_insurance}), écart : {discrepancy_amount}"
       },
       "keywords": {
         "en": [
@@ -801,12 +903,49 @@
         },
         {
           "name": "alternative_method_used",
-          "type": "string",
+          "type": "enum",
           "required": true,
           "label": {
             "en": "Alternative valuation method used",
             "fr": "Méthode d'évaluation de substitution utilisée"
-          }
+          },
+          "options": [
+            {
+              "value": "identical_goods",
+              "label": {
+                "en": "Transaction value of identical goods (Article 2)",
+                "fr": "Valeur transactionnelle de marchandises identiques (article 2)"
+              }
+            },
+            {
+              "value": "similar_goods",
+              "label": {
+                "en": "Transaction value of similar goods (Article 3)",
+                "fr": "Valeur transactionnelle de marchandises similaires (article 3)"
+              }
+            },
+            {
+              "value": "deductive",
+              "label": {
+                "en": "Deductive value (Article 5)",
+                "fr": "Valeur déductive (article 5)"
+              }
+            },
+            {
+              "value": "computed",
+              "label": {
+                "en": "Computed value (Article 6)",
+                "fr": "Valeur calculée (article 6)"
+              }
+            },
+            {
+              "value": "fallback",
+              "label": {
+                "en": "Fallback method, reasonable means (Article 7)",
+                "fr": "Méthode du dernier recours, moyens raisonnables (article 7)"
+              }
+            }
+          ]
         },
         {
           "name": "comment",
@@ -820,8 +959,8 @@
       ],
       "conflicts": [],
       "summary": {
-        "en": "Related-party — alternative method used.",
-        "fr": "Parties liées — méthode de substitution appliquée."
+        "en": "Related-party influence — valued by {alternative_method_used}",
+        "fr": "Influence du lien entre parties — méthode appliquée : {alternative_method_used}"
       },
       "keywords": {
         "en": [
@@ -868,12 +1007,28 @@
         },
         {
           "name": "genuine_invoice_obtained",
-          "type": "string",
+          "type": "enum",
           "required": false,
           "label": {
             "en": "Genuine invoice obtained?",
             "fr": "Facture authentique obtenue ?"
-          }
+          },
+          "options": [
+            {
+              "value": "yes",
+              "label": {
+                "en": "Yes",
+                "fr": "Oui"
+              }
+            },
+            {
+              "value": "no",
+              "label": {
+                "en": "No",
+                "fr": "Non"
+              }
+            }
+          ]
         },
         {
           "name": "comment",
@@ -1106,6 +1261,15 @@
       "severity": "high",
       "fields": [
         {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
           "name": "declared_hs",
           "type": "string",
           "required": true,
@@ -1146,8 +1310,8 @@
         "CLA.002"
       ],
       "summary": {
-        "en": "{declared_hs} → {correct_hs} (duty impact ~{duty_impact_estimate})",
-        "fr": "{declared_hs} → {correct_hs} (incidence sur les droits ~{duty_impact_estimate})"
+        "en": "Line {line_no}: {declared_hs} → {correct_hs} (duty impact ~{duty_impact_estimate})",
+        "fr": "Article {line_no} : {declared_hs} → {correct_hs} (incidence sur les droits ~{duty_impact_estimate})"
       },
       "keywords": {
         "en": [
@@ -1168,6 +1332,7 @@
           "field": "line.hs_code",
           "direction": "any",
           "prefill": {
+            "line_no": "$line_no",
             "declared_hs": "$declared",
             "correct_hs": "$found"
           }
@@ -1192,6 +1357,15 @@
       "infraction": true,
       "severity": "low",
       "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
         {
           "name": "declared_hs",
           "type": "string",
@@ -1233,8 +1407,8 @@
         "CLA.001"
       ],
       "summary": {
-        "en": "{declared_hs} → {correct_hs}",
-        "fr": "{declared_hs} → {correct_hs}"
+        "en": "Line {line_no}: {declared_hs} → {correct_hs}",
+        "fr": "Article {line_no} : {declared_hs} → {correct_hs}"
       },
       "keywords": {
         "en": [
@@ -1255,6 +1429,7 @@
           "field": "line.hs_code",
           "direction": "any",
           "prefill": {
+            "line_no": "$line_no",
             "declared_hs": "$declared",
             "correct_hs": "$found"
           }
@@ -1279,6 +1454,15 @@
       "infraction": true,
       "severity": "low",
       "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
         {
           "name": "declared_subheading",
           "type": "string",
@@ -1318,8 +1502,8 @@
       ],
       "conflicts": [],
       "summary": {
-        "en": "Sub-heading {declared_subheading} → {correct_subheading}",
-        "fr": "Sous-position {declared_subheading} → {correct_subheading}"
+        "en": "Line {line_no}: sub-heading {declared_subheading} → {correct_subheading}",
+        "fr": "Article {line_no} : sous-position {declared_subheading} → {correct_subheading}"
       },
       "keywords": {
         "en": [
@@ -1340,6 +1524,7 @@
           "field": "line.hs_code",
           "direction": "any",
           "prefill": {
+            "line_no": "$line_no",
             "declared_subheading": "$declared",
             "correct_subheading": "$found"
           }
@@ -1364,6 +1549,15 @@
       "infraction": true,
       "severity": "high",
       "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
         {
           "name": "declared_hs",
           "type": "string",
@@ -1403,8 +1597,8 @@
       ],
       "conflicts": [],
       "summary": {
-        "en": "{declared_hs} ≠ goods inspected ({observed_description})",
-        "fr": "{declared_hs} ≠ marchandises vérifiées ({observed_description})"
+        "en": "Line {line_no}: {declared_hs} ≠ goods inspected ({observed_description})",
+        "fr": "Article {line_no} : {declared_hs} ≠ marchandises vérifiées ({observed_description})"
       },
       "keywords": {
         "en": [
@@ -1555,6 +1749,19 @@
       "severity": "high",
       "fields": [
         {
+          "name": "line_no",
+          "type": "line",
+          "required": false,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          },
+          "hint": {
+            "en": "Leave it empty when the origin of the whole declaration is wrong.",
+            "fr": "Laissez ce champ vide si l'origine de toute la déclaration est erronée."
+          }
+        },
+        {
           "name": "declared_origin",
           "type": "string",
           "required": true,
@@ -1613,6 +1820,15 @@
       "correctable_from": [
         {
           "field": "line.origin_country",
+          "direction": "any",
+          "prefill": {
+            "line_no": "$line_no",
+            "declared_origin": "$declared",
+            "suspected_actual_origin": "$found"
+          }
+        },
+        {
+          "field": "declaration.origin_country",
           "direction": "any",
           "prefill": {
             "declared_origin": "$declared",
@@ -1964,6 +2180,15 @@
       "severity": "medium",
       "fields": [
         {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
           "name": "declared_quantity",
           "type": "number",
           "required": true,
@@ -2036,7 +2261,7 @@
               "value": "box",
               "label": {
                 "en": "boxes",
-                "fr": "boîtes"
+                "fr": "cartons"
               }
             }
           ]
@@ -2055,8 +2280,8 @@
         "QTY.002"
       ],
       "summary": {
-        "en": "{actual_quantity} {unit} found, {declared_quantity} declared",
-        "fr": "Quantité constatée {actual_quantity} {unit}, quantité déclarée {declared_quantity}"
+        "en": "Line {line_no}: {actual_quantity} {unit} found, {declared_quantity} declared",
+        "fr": "Article {line_no} : quantité constatée {actual_quantity} {unit}, quantité déclarée {declared_quantity}"
       },
       "keywords": {
         "en": [
@@ -2077,6 +2302,7 @@
           "field": "line.quantity",
           "direction": "decrease",
           "prefill": {
+            "line_no": "$line_no",
             "declared_quantity": "$declared",
             "actual_quantity": "$found"
           }
@@ -2102,6 +2328,15 @@
       "severity": "high",
       "fields": [
         {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
           "name": "declared_quantity",
           "type": "number",
           "required": true,
@@ -2174,7 +2409,7 @@
               "value": "box",
               "label": {
                 "en": "boxes",
-                "fr": "boîtes"
+                "fr": "cartons"
               }
             }
           ]
@@ -2193,8 +2428,8 @@
         "QTY.001"
       ],
       "summary": {
-        "en": "{actual_quantity} {unit} found, {declared_quantity} declared",
-        "fr": "Quantité constatée {actual_quantity} {unit}, quantité déclarée {declared_quantity}"
+        "en": "Line {line_no}: {actual_quantity} {unit} found, {declared_quantity} declared",
+        "fr": "Article {line_no} : quantité constatée {actual_quantity} {unit}, quantité déclarée {declared_quantity}"
       },
       "keywords": {
         "en": [
@@ -2215,6 +2450,7 @@
           "field": "line.quantity",
           "direction": "increase",
           "prefill": {
+            "line_no": "$line_no",
             "declared_quantity": "$declared",
             "actual_quantity": "$found"
           }
@@ -2239,6 +2475,19 @@
       "infraction": true,
       "severity": "high",
       "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": false,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          },
+          "hint": {
+            "en": "The line added for these goods, if one was.",
+            "fr": "L'article ajouté pour ces marchandises, le cas échéant."
+          }
+        },
         {
           "name": "undeclared_description",
           "type": "text",
@@ -2308,7 +2557,9 @@
         {
           "field": "line.added",
           "direction": "any",
-          "prefill": {}
+          "prefill": {
+            "line_no": "$line_no"
+          }
         }
       ],
       "wco_ref": {
@@ -2330,6 +2581,15 @@
       "infraction": true,
       "severity": "medium",
       "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
         {
           "name": "declared_description",
           "type": "text",
@@ -2360,8 +2620,8 @@
       ],
       "conflicts": [],
       "summary": {
-        "en": "Declared \"{declared_description}\" / observed \"{observed_description}\"",
-        "fr": "Déclaré « {declared_description} » / constaté « {observed_description} »"
+        "en": "Line {line_no}: declared \"{declared_description}\" / observed \"{observed_description}\"",
+        "fr": "Article {line_no} : déclaré « {declared_description} » / constaté « {observed_description} »"
       },
       "keywords": {
         "en": [
@@ -2382,6 +2642,7 @@
           "field": "line.description",
           "direction": "any",
           "prefill": {
+            "line_no": "$line_no",
             "declared_description": "$declared",
             "observed_description": "$found"
           }
@@ -2407,124 +2668,31 @@
       "severity": "low",
       "fields": [
         {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
           "name": "declared_unit",
-          "type": "enum",
+          "type": "string",
           "required": true,
           "label": {
             "en": "Declared unit",
             "fr": "Unité déclarée"
-          },
-          "options": [
-            {
-              "value": "pcs",
-              "label": {
-                "en": "pieces",
-                "fr": "pièces"
-              }
-            },
-            {
-              "value": "kg",
-              "label": {
-                "en": "kg",
-                "fr": "kg"
-              }
-            },
-            {
-              "value": "L",
-              "label": {
-                "en": "litres",
-                "fr": "litres"
-              }
-            },
-            {
-              "value": "m",
-              "label": {
-                "en": "metres",
-                "fr": "mètres"
-              }
-            },
-            {
-              "value": "pair",
-              "label": {
-                "en": "pairs",
-                "fr": "paires"
-              }
-            },
-            {
-              "value": "set",
-              "label": {
-                "en": "sets",
-                "fr": "jeux"
-              }
-            },
-            {
-              "value": "box",
-              "label": {
-                "en": "boxes",
-                "fr": "boîtes"
-              }
-            }
-          ]
+          }
         },
         {
           "name": "correct_unit",
-          "type": "enum",
+          "type": "string",
           "required": true,
           "label": {
             "en": "Correct unit",
             "fr": "Unité correcte"
-          },
-          "options": [
-            {
-              "value": "pcs",
-              "label": {
-                "en": "pieces",
-                "fr": "pièces"
-              }
-            },
-            {
-              "value": "kg",
-              "label": {
-                "en": "kg",
-                "fr": "kg"
-              }
-            },
-            {
-              "value": "L",
-              "label": {
-                "en": "litres",
-                "fr": "litres"
-              }
-            },
-            {
-              "value": "m",
-              "label": {
-                "en": "metres",
-                "fr": "mètres"
-              }
-            },
-            {
-              "value": "pair",
-              "label": {
-                "en": "pairs",
-                "fr": "paires"
-              }
-            },
-            {
-              "value": "set",
-              "label": {
-                "en": "sets",
-                "fr": "jeux"
-              }
-            },
-            {
-              "value": "box",
-              "label": {
-                "en": "boxes",
-                "fr": "boîtes"
-              }
-            }
-          ]
+          }
         },
         {
           "name": "comment",
@@ -2538,8 +2706,8 @@
       ],
       "conflicts": [],
       "summary": {
-        "en": "{declared_unit} → {correct_unit}",
-        "fr": "{declared_unit} → {correct_unit}"
+        "en": "Line {line_no}: {declared_unit} → {correct_unit}",
+        "fr": "Article {line_no} : {declared_unit} → {correct_unit}"
       },
       "keywords": {
         "en": [
@@ -2560,6 +2728,7 @@
           "field": "line.unit",
           "direction": "any",
           "prefill": {
+            "line_no": "$line_no",
             "declared_unit": "$declared",
             "correct_unit": "$found"
           }
@@ -3449,6 +3618,10 @@
           "label": {
             "en": "Rights holder",
             "fr": "Titulaire du droit"
+          },
+          "hint": {
+            "en": "Name the holder of the right, or write that it is unknown.",
+            "fr": "Nommez le titulaire du droit, ou indiquez qu'il est inconnu."
           }
         },
         {
@@ -3516,6 +3689,10 @@
           "label": {
             "en": "Rights holder",
             "fr": "Titulaire du droit"
+          },
+          "hint": {
+            "en": "Name the holder of the right, or write that it is unknown.",
+            "fr": "Nommez le titulaire du droit, ou indiquez qu'il est inconnu."
           }
         },
         {
@@ -3531,7 +3708,7 @@
       "conflicts": [],
       "summary": {
         "en": "Pirated copy of {work_infringed}",
-        "fr": "Copie pirate de {work_infringed}"
+        "fr": "Copie pirate : {work_infringed}"
       },
       "keywords": {
         "en": [
@@ -3879,7 +4056,7 @@
               "value": "box",
               "label": {
                 "en": "boxes",
-                "fr": "boîtes"
+                "fr": "cartons"
               }
             }
           ]
@@ -3906,7 +4083,7 @@
       "conflicts": [],
       "summary": {
         "en": "{quantity} {unit} of {substance_suspected}",
-        "fr": "{quantity} {unit} de {substance_suspected}"
+        "fr": "{substance_suspected} : {quantity} {unit}"
       },
       "keywords": {
         "en": [
@@ -4091,7 +4268,7 @@
               "value": "box",
               "label": {
                 "en": "boxes",
-                "fr": "boîtes"
+                "fr": "cartons"
               }
             }
           ]
@@ -4109,7 +4286,7 @@
       "conflicts": [],
       "summary": {
         "en": "{quantity} {unit} of {substance_suspected}",
-        "fr": "{quantity} {unit} de {substance_suspected}"
+        "fr": "{substance_suspected} : {quantity} {unit}"
       },
       "keywords": {
         "en": [
@@ -4256,7 +4433,7 @@
       "conflicts": [],
       "summary": {
         "en": "{currency} {amount} above threshold {threshold}",
-        "fr": "{currency} {amount} au-delà du seuil de {threshold}"
+        "fr": "{amount} {currency}, au-delà du seuil de déclaration ({threshold})"
       },
       "keywords": {
         "en": [
@@ -5435,8 +5612,8 @@
       ],
       "conflicts": [],
       "summary": {
-        "en": "Volume {observed_volume} vs baseline {baseline_volume}",
-        "fr": "Volume {observed_volume} contre {baseline_volume} en référence"
+        "en": "Volume {observed_volume} against a baseline of {baseline_volume} over {baseline_window}",
+        "fr": "Volume observé : {observed_volume} ; volume de référence sur {baseline_window} : {baseline_volume}"
       },
       "keywords": {
         "en": [

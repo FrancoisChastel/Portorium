@@ -37,8 +37,20 @@ What changed from the prototype:
   the currency of the cash found is a plain text field.
 - **Corrections pre-fill only from the correction itself**: the declared value, the value found and
   the line number. The prototype's canned "basis of estimate" sentence is gone.
+- **Twelve types record the line they are about** in a `line_no` field: `VAL.001`, `VAL.002`,
+  `CLA.001` to `CLA.004`, `ORG.001` and `QTY.001` to `QTY.005`. Every correction on a line fills
+  it, and their summaries name it. For `ORG.001` and `QTY.003` the line is optional.
 - **A line found but not declared proposes undeclared goods** (`QTY.003`), which the prototype could
-  not do.
+  not do, and a false origin (`ORG.001`) is also proposed when the declaration's own origin is
+  corrected.
+- **A valuation estimate names its method.** The basis of an estimate (`VAL.001`, `VAL.002`) and
+  the method used instead of the transaction value (`VAL.006`) are chosen from the methods of the
+  WTO Valuation Agreement, from the transaction value (Article 1) to the fallback method
+  (Article 7). Descriptions no longer refer to a "market price", which is not a basis of customs
+  value.
+- **Yes/no questions are choices**, such as whether a genuine invoice was obtained (`VAL.007`).
+- **Fields that a correction fills are never lists of options.** The declared and correct units of
+  `QTY.005` are text, since a declaration's unit need not be one of a fixed list.
 - **Keywords were written for this file** from each type's label and description.
 
 ## The references are unverified

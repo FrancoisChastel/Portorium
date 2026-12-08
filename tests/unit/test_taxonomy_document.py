@@ -5,10 +5,9 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from portorium.outcomes.taxonomy import CORRECTABLE_PATHS, NUMERIC_PATHS, TaxonomyDocument
+from portorium.outcomes.taxonomy import MAX_REPORTED_PROBLEMS, TaxonomyDocument
 from tests.factories import (
     category,
-    correction,
     finding_field,
     finding_type,
     taxonomy,
@@ -31,6 +30,13 @@ def _enum(name: str = "unit", options: list[dict[str, Any]] | None = None) -> di
 def _one_type(**overrides: Any) -> dict[str, Any]:
     """A document whose only type is ``finding_type`` with ``overrides``."""
     return taxonomy_payload(types=[finding_type(**overrides)])
+
+
+def _plain_type(code: str) -> dict[str, Any]:
+    """A type with no field, no correction and no line."""
+    return finding_type(
+        code, fields=[], correctable_from=[], summary=text("Found", "Constaté"), keywords={}
+    )
 
 
 def _refused(payload: dict[str, Any], fragment: str) -> None:
@@ -56,9 +62,7 @@ def test_optional_parts_of_a_type_have_empty_defaults() -> None:
     minimal = finding_type()
     for key in ("fields", "conflicts", "keywords", "correctable_from", "wco_ref"):
         del minimal[key]
-    minimal["summary"] = text(
-        "Undervaluation on line {line_no}", "Sous-évaluation, article {line_no}"
-    )
+    minimal["summary"] = text("Undervaluation", "Sous-évaluation")
 
     (kind,) = taxonomy(types=[minimal]).types
 
@@ -66,37 +70,11 @@ def test_optional_parts_of_a_type_have_empty_defaults() -> None:
     assert (kind.correctable_from, kind.wco_ref) == ([], None)
 
 
-def test_line_number_placeholder_needs_no_field() -> None:
-    fields = [finding_field()]
-    summary = text(
-        "Problem on line {line_no}: {comment}", "Problème, article {line_no} : {comment}"
-    )
-
-    document = taxonomy(types=[finding_type(fields=fields, summary=summary, correctable_from=[])])
-
-    assert document.types[0].summary["en"] == "Problem on line {line_no}: {comment}"
-
-
 @pytest.mark.parametrize("keywords", [{}, {"en": []}, {"fr": ["prix"]}])
 def test_keywords_may_be_empty_or_cover_only_some_languages(keywords: dict[str, Any]) -> None:
     document = taxonomy(types=[finding_type(keywords=keywords)])
 
     assert document.types[0].keywords == keywords
-
-
-@pytest.mark.parametrize("path", sorted(CORRECTABLE_PATHS))
-def test_any_direction_is_accepted_on_every_correctable_path(path: str) -> None:
-    document = taxonomy(types=[finding_type(correctable_from=[correction(path)])])
-
-    assert document.types[0].correctable_from[0].field == path
-
-
-@pytest.mark.parametrize("direction", ["increase", "decrease"])
-@pytest.mark.parametrize("path", sorted(NUMERIC_PATHS))
-def test_numeric_paths_can_increase_or_decrease(path: str, direction: str) -> None:
-    document = taxonomy(types=[finding_type(correctable_from=[correction(path, direction)])])
-
-    assert document.types[0].correctable_from[0].direction == direction
 
 
 def test_document_is_frozen() -> None:
@@ -113,14 +91,14 @@ def test_document_is_frozen() -> None:
     ("payload", "fragment"),
     [
         (taxonomy_payload(languages=[]), "at least 1 item"),
-        (taxonomy_payload(languages=["eng", "fr"]), "pattern"),
-        (taxonomy_payload(languages=["EN", "fr"]), "pattern"),
         (taxonomy_payload(categories=[]), "at least 1 item"),
         (taxonomy_payload(types=[]), "at least 1 item"),
         (taxonomy_payload(categories=[category("val")]), "pattern"),
         (taxonomy_payload(categories=[category("VALUES")]), "pattern"),
         (_one_type(code="VAL.1"), "pattern"),
         (_one_type(code="VAL-001"), "pattern"),
+        (_one_type(code="VAL.\u0660\u0660\u0661"), "pattern"),
+        (_one_type(code="VAL.\uff10\uff10\uff11"), "pattern"),
         (_one_type(severity="critical"), "'none', 'low', 'medium' or 'high'"),
         (_one_type(fields=[finding_field("Comment")]), "pattern"),
         (_one_type(fields=[finding_field("comment", type="boolean")]), "'line' or 'text'"),
@@ -131,14 +109,14 @@ def test_document_is_frozen() -> None:
     ],
     ids=[
         "no-language",
-        "three-letter-language",
-        "upper-case-language",
         "no-category",
         "no-type",
         "lower-case-category",
         "long-category",
         "short-type-number",
         "type-separator",
+        "arabic-indic-digits",
+        "full-width-digits",
         "unknown-severity",
         "field-name-case",
         "unknown-field-type",
@@ -183,8 +161,14 @@ def test_malformed_document_is_refused(payload: dict[str, Any], fragment: str) -
             ),
             "field 'unit': option 'kg' is listed twice",
         ),
+        (
+            taxonomy_payload(
+                types=[finding_type(conflicts=["VAL.002", "VAL.002"]), _plain_type("VAL.002")]
+            ),
+            "type VAL.001: it lists the conflict VAL.002 twice",
+        ),
     ],
-    ids=["language", "category", "type", "field", "option"],
+    ids=["language", "category", "type", "field", "option", "conflict"],
 )
 def test_duplicates_are_refused(payload: dict[str, Any], fragment: str) -> None:
     _refused(payload, fragment)
@@ -216,6 +200,26 @@ def test_type_cannot_conflict_with_itself() -> None:
     _refused(_one_type(conflicts=["VAL.001"]), "type VAL.001: it cannot conflict with itself")
 
 
+def test_conflicts_must_be_listed_on_both_types() -> None:
+    one_sided = taxonomy_payload(
+        types=[finding_type(conflicts=["VAL.002"]), _plain_type("VAL.002")]
+    )
+
+    _refused(one_sided, "type VAL.001 conflicts with VAL.002, but VAL.002 does not list VAL.001")
+
+
+def test_symmetric_conflicts_are_accepted() -> None:
+    document = taxonomy()
+
+    assert [kind.conflicts for kind in document.types] == [["VAL.002"], ["VAL.001"], []]
+
+
+def test_type_codes_take_ascii_digits_only() -> None:
+    accepted = taxonomy(types=[_plain_type("VAL.909")])
+
+    assert accepted.types[0].code == "VAL.909"
+
+
 @pytest.mark.parametrize(
     ("summary", "fragment"),
     [
@@ -233,77 +237,8 @@ def test_type_cannot_conflict_with_itself() -> None:
     ],
     ids=["unknown-en", "unknown-fr", "unclosed", "unopened", "empty"],
 )
-def test_summary_may_only_name_the_types_fields_or_the_line(
-    summary: dict[str, str], fragment: str
-) -> None:
+def test_summary_may_only_name_the_types_fields(summary: dict[str, str], fragment: str) -> None:
     _refused(_one_type(summary=summary), fragment)
-
-
-def test_prefill_may_only_fill_the_types_own_fields() -> None:
-    mapping = correction("line.customs_value", "increase", price="$found")
-
-    _refused(
-        _one_type(correctable_from=[mapping]),
-        "type VAL.001: prefill names 'price', which is not one of its fields",
-    )
-
-
-@pytest.mark.parametrize(
-    ("mapping", "fragment"),
-    [
-        (correction("line.weight"), "'line.customs_value'"),
-        (correction("declaration.currency"), "'line.customs_value'"),
-        (correction("line.customs_value", "up"), "'increase', 'decrease' or 'any'"),
-        (
-            correction("line.customs_value", "increase", found_value="$corrected"),
-            "'\\$declared', '\\$found' or '\\$line_no'",
-        ),
-        (correction("line.customs_value", "increase", Value="$found"), "pattern"),
-    ],
-    ids=["unknown-line-path", "unknown-header-path", "unknown-direction", "unknown-source", "key"],
-)
-def test_malformed_correction_mapping_is_refused(mapping: dict[str, Any], fragment: str) -> None:
-    _refused(_one_type(correctable_from=[mapping]), fragment)
-
-
-@pytest.mark.parametrize("direction", ["increase", "decrease"])
-@pytest.mark.parametrize(
-    "path",
-    sorted(set(CORRECTABLE_PATHS) - NUMERIC_PATHS),
-)
-def test_only_a_numeric_path_can_increase_or_decrease(path: str, direction: str) -> None:
-    _refused(
-        _one_type(correctable_from=[correction(path, direction)]),
-        f"'{direction}' needs a numeric path, and {path} is not one",
-    )
-
-
-def test_correctable_paths_are_the_canonical_declaration_fields() -> None:
-    assert set(CORRECTABLE_PATHS) == {
-        "line.customs_value",
-        "line.hs_code",
-        "line.origin_country",
-        "line.quantity",
-        "line.unit",
-        "line.description",
-        "line.gross_weight_kg",
-        "line.added",
-        "line.removed",
-        "declaration.origin_country",
-        "declaration.regime_code",
-        "declaration.importer",
-        "declaration.exporter",
-        "declaration.declarant",
-        "declaration.fob_value",
-        "declaration.cif_value",
-    }
-    assert set(NUMERIC_PATHS) == {
-        "line.customs_value",
-        "line.quantity",
-        "line.gross_weight_kg",
-        "declaration.fob_value",
-        "declaration.cif_value",
-    }
 
 
 # --- fields --------------------------------------------------------------------------
@@ -335,12 +270,6 @@ def _codes(prefix: str, count: int) -> list[str]:
     return [f"{prefix}{letters[i // 26]}{letters[i % 26]}" for i in range(count)]
 
 
-def _plain_type(code: str) -> dict[str, Any]:
-    return finding_type(
-        code, fields=[], correctable_from=[], summary=text("Found", "Constaté"), keywords={}
-    )
-
-
 def test_up_to_32_categories_are_accepted_and_33_refused() -> None:
     categories = [category(code) for code in _codes("C", 33)]
     types = [_plain_type("CAA.001")]
@@ -370,3 +299,25 @@ def test_up_to_40_fields_per_type_are_accepted_and_41_refused() -> None:
 
     assert len(accepted.types[0].fields) == 40
     _refused(_one_type(fields=fields, summary=summary, correctable_from=[]), "at most 40 items")
+
+
+def test_at_most_twenty_problems_are_reported_and_the_rest_are_counted() -> None:
+    self_conflicting = [
+        finding_type(
+            f"VAL.{number:03d}",
+            fields=[],
+            correctable_from=[],
+            conflicts=[f"VAL.{number:03d}"],
+            summary=text("Found", "Constaté"),
+        )
+        for number in range(30)
+    ]
+    payload = taxonomy_payload(types=self_conflicting)
+    payload["categories"][0]["label"] = {"en": "Valuation"}
+
+    with pytest.raises(ValidationError) as refused:
+        TaxonomyDocument.model_validate(payload)
+
+    message = str(refused.value)
+    assert message.count("cannot conflict with itself") == MAX_REPORTED_PROBLEMS
+    assert "; and 11 more" in message
