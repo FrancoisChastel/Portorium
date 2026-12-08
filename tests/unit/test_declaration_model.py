@@ -90,3 +90,27 @@ def test_dominant_line_tie_is_broken_by_the_lowest_line_number() -> None:
     ]
 
     assert declaration(line_items=lines).dominant_line().line_no == 1
+
+
+def _digits(zero: int, value: str) -> str:
+    """The digits of ``value`` written in the script whose zero is the code point ``zero``."""
+    return "".join(chr(zero + int(digit)) for digit in value)
+
+
+@pytest.mark.parametrize(
+    "hs_code",
+    [
+        _digits(0x0660, "640399"),  # Arabic-Indic digits
+        _digits(0xFF10, "640399"),  # full-width digits
+        _digits(0x0966, "640399"),  # Devanagari digits
+    ],
+)
+def test_hs_code_accepts_only_ascii_digits(hs_code: str) -> None:
+    with pytest.raises(ValidationError):
+        declaration(line_items=[line(hs_code=hs_code)])
+
+
+def test_hs_code_of_ascii_digits_is_accepted() -> None:
+    accepted = declaration(line_items=[line(hs_code="640399")])
+
+    assert accepted.line_items[0].hs_code == "640399"

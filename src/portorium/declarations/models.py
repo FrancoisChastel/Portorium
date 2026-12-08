@@ -18,7 +18,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstrai
 
 CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
 CurrencyCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
-HsCode = Annotated[str, StringConstraints(pattern=r"^\d{6,12}$")]
+HsCode = Annotated[str, StringConstraints(pattern=r"^[0-9]{6,12}$")]
 Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._/:-]{0,63}$")]
 """Plain ASCII, no whitespace and no invisible characters.
 
