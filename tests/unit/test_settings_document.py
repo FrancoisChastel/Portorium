@@ -185,11 +185,13 @@ def test_at_most_sixty_four_control_types_are_configured() -> None:
 def test_every_section_can_be_shown() -> None:
     sections = list(SECTIONS)
 
-    document = settings(
-        control_types={
-            "physical": {"sections": sections, "physical_scopes": [item("full", "A", "B")]}
-        }
-    )
+    physical = {
+        "sections": sections,
+        "physical_scopes": [item("full", "A", "B")],
+        "checklist": [item("count", "Count", "Comptez")],
+    }
+
+    document = settings(control_types={"physical": physical})
 
     assert document.control_types["physical"].sections == [
         "documents",
@@ -199,6 +201,29 @@ def test_every_section_can_be_shown() -> None:
         "seals",
         "samples",
     ]
+
+
+@pytest.mark.parametrize(
+    "sections", [["documents"], ["scanner_result"], ["seals", "samples"], ["declarant_presence"]]
+)
+def test_a_control_type_that_shows_sections_needs_a_checklist(sections: list[str]) -> None:
+    _refused(
+        settings_payload(control_types={"scanner": {"sections": sections, "checklist": []}}),
+        "control type scanner: it shows sections, so it needs a checklist",
+    )
+
+
+def test_physical_examination_needs_a_checklist_as_well_as_a_scope() -> None:
+    payload = settings_payload()
+    payload["control_types"]["physical"]["checklist"] = []
+
+    _refused(payload, "control type physical: it shows sections, so it needs a checklist")
+
+
+def test_a_control_type_that_shows_no_section_needs_no_checklist() -> None:
+    document = settings(control_types={"none": {"sections": [], "checklist": []}})
+
+    assert document.control_types["none"].checklist == []
 
 
 def test_an_unknown_section_is_refused() -> None:

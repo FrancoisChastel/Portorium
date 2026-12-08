@@ -44,9 +44,10 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   enabled and the default, the official language in which reports are signed and printed, a
   localized name and instruction for each channel and control type, and for each control type the
   inspection sections it shows (documents, scanner result, physical examination with its scopes,
-  declarant presence, seals, samples) and a standard checklist. Every text must be in the default
-  and the report language and only in enabled languages; control and bidirectional characters are
-  refused. Codes are not checked against the policy. See `docs/settings.md`.
+  declarant presence, seals, samples) and a standard checklist, required whenever the control type
+  shows a section. Every text must be in the default and the report language and only in enabled
+  languages; control and bidirectional characters are refused. Codes are not checked against the
+  policy. See `docs/settings.md`.
 - **Settings lifecycle and API.** `POST /v1/settings`, `GET /v1/settings` (summaries with the
   document's hash and languages), `GET /v1/settings/active` (with the document's hash, the active
   policy's version and `warnings` for channels and control types the policy and the settings do

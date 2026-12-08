@@ -97,11 +97,14 @@ class ControlTypeSettings(_Frozen):
     physical_scopes: list[Item] = Field(default_factory=list, max_length=MAX_SCOPES)
     """How far a physical examination went; only with the physical examination section."""
     checklist: list[Item] = Field(default_factory=list, max_length=MAX_CHECKLIST_ITEMS)
-    """The standard steps of this kind of inspection, in order."""
+    """The standard steps of this kind of inspection, in order. Required when it shows a
+    section, so that an inspection given no reason is still guided (ADR 0013)."""
 
     def problems(self) -> Iterator[str]:
         for section in repeated(self.sections):
             yield f"section '{section}' is listed twice"
+        if self.sections and not self.checklist:
+            yield "it shows sections, so it needs a checklist"
         examined = PHYSICAL_EXAMINATION in self.sections
         if self.physical_scopes and not examined:
             yield f"physical scopes need the {PHYSICAL_EXAMINATION} section"

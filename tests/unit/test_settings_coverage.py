@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from portorium.configuration.coverage import CoverageWarning, coverage_warnings
-from tests.factories import policy, settings, settings_payload, wording
+from tests.factories import item, policy, settings, settings_payload, wording
 
 
 def _found(warnings: list[CoverageWarning]) -> list[tuple[str, str, str]]:
@@ -63,7 +63,10 @@ def test_control_type_of_the_policy_without_a_label_or_configuration_is_two_warn
 def test_label_and_configuration_for_a_control_type_the_policy_does_not_define() -> None:
     payload = settings_payload()
     payload["labels"]["control_types"]["x_ray"] = wording(("X-ray", "Rayons X"), ("A", "B"))
-    payload["control_types"]["x_ray"] = {"sections": ["scanner_result"]}
+    payload["control_types"]["x_ray"] = {
+        "sections": ["scanner_result"],
+        "checklist": [item("image", "Read the image", "Lisez l'image")],
+    }
 
     warnings = coverage_warnings(settings(**payload), policy())
 

@@ -117,14 +117,17 @@ For each control type, the settings say what its inspection shows:
 |---|---|
 | `sections` | The parts of the inspection form, in the order shown, each at most once: `documents` (the declaration's documents, checked off), `scanner_result` (the scan result, entered by hand in 0.2), `physical_examination` (with its scope), `declarant_presence` (whether the declarant was present, and their acknowledgement), `seals` (seals broken and applied), `samples` (samples taken). Default: none. |
 | `physical_scopes` | How far a physical examination went, for example full or partial unloading. Each is an `id` and a localized `label`. Required, with at least one scope, when `sections` has `physical_examination`; refused otherwise. At most 20. |
-| `checklist` | The standard checklist, in order. Each item is an `id` and a localized `label`. At most 50 items. Default: none. |
+| `checklist` | The standard checklist, in order. Each item is an `id` and a localized `label`. Required, with at least one item, when `sections` is not empty. At most 50 items. Default: none. |
 
 An `id` is a lower-case identifier, `^[a-z][a-z0-9_]{0,40}$`, unique among the scopes and among
 the checklist items of its control type. The same id may be used in two control types. Reports
 record ids, never the wording, so a report can be shown in any language the settings have.
 
-A control type such as `none`, which involves no inspection, can have no sections and no checklist:
-`{}` or `{"sections": [], "checklist": []}`.
+**A control type that shows any section must have a checklist,** so that every inspection has
+substance whether or not reasons were given (see
+[Why settings are approved](#why-settings-are-approved)). A control type such as `none`, which
+involves no inspection, shows no sections and needs no checklist: `{}` or
+`{"sections": [], "checklist": []}`.
 
 ## Validation
 
@@ -135,8 +138,9 @@ A document is refused, with a message that says where, when:
 - a text is not in the default language or the report language, or is in a language that is not
   enabled;
 - a text is empty, too long, or contains a control or bidirectional character;
-- a control type lists a section twice, has physical scopes without the `physical_examination`
-  section, has that section without a scope, or repeats a scope or checklist id;
+- a control type lists a section twice, shows sections without a checklist, has physical scopes
+  without the `physical_examination` section, has that section without a scope, or repeats a scope
+  or checklist id;
 - a limit is exceeded.
 
 As in the taxonomy, every problem is reported at once, up to 20, with a count of the others.
