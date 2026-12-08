@@ -66,6 +66,13 @@ a:hover {
   outline: none;
 }
 
+/* Headings that take the focus stay clear of the sticky app bar when scrolled to. */
+h1[tabindex='-1'],
+h2[tabindex='-1'],
+h3[tabindex='-1'] {
+  scroll-margin-top: calc(var(--bar-height) + 3.5rem);
+}
+
 code,
 kbd,
 .mono {

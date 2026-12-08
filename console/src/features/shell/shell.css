@@ -165,8 +165,14 @@
     margin: 0 calc(var(--space-3) * -1);
   }
 
+  /* Hidden from sight only: the button keeps its name and the person stays announced. */
   .me__text,
   .app-bar__sign-out-text {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

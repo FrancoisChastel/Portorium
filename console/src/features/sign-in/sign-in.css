@@ -112,6 +112,11 @@
   box-shadow: inset 4px 0 0 var(--color-ink);
 }
 
+.person:has(input:checked) .avatar {
+  background: var(--color-ink);
+  color: #fff;
+}
+
 .person:has(input:focus-visible) {
   outline: var(--focus-ring);
   outline-offset: -3px;
