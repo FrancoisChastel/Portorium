@@ -109,8 +109,11 @@ class PlatformKeys:
     def jwks(self) -> dict[str, list[dict[str, str]]]:
         return {"keys": [dict(self._jwk)]}
 
-    def issue_token(self, sub: str, aud: str, roles: Sequence[str], ttl: int) -> IssuedToken:
-        """Sign a token for one plugin (``aud``), valid for ``ttl`` seconds."""
+    def issue_token(
+        self, sub: str, aud: str, roles: Sequence[str], ttl: int, office: str | None = None
+    ) -> IssuedToken:
+        """Sign a token for one plugin (``aud``), valid for ``ttl`` seconds. A delegated token
+        carries the office of its user, if any, so it reaches no more than the user."""
         issued_at = datetime.now(UTC).replace(microsecond=0)
         expires_at = issued_at + timedelta(seconds=ttl)
         jti = str(uuid.uuid4())
@@ -123,6 +126,8 @@ class PlatformKeys:
             "exp": expires_at,
             "jti": jti,
         }
+        if office is not None:
+            claims["office"] = office
         token = jwt.encode(
             claims, self._private_key, algorithm=SIGNING_ALGORITHM, headers={"kid": self.kid}
         )

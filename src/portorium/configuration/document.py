@@ -27,6 +27,7 @@ from portorium.rules.models import Code
 __all__ = [
     "MAX_CHECKLIST_ITEMS",
     "MAX_CODES",
+    "MAX_INTELLIGENCE_CATEGORIES",
     "MAX_LANGUAGES",
     "MAX_SCOPES",
     "SECTIONS",
@@ -43,6 +44,7 @@ MAX_CODES = 64
 """Channels or control types labelled, and control types configured."""
 MAX_CHECKLIST_ITEMS = 50
 MAX_SCOPES = 20
+MAX_INTELLIGENCE_CATEGORIES = 50
 
 Section = Literal[
     "documents",
@@ -83,7 +85,7 @@ class Labels(_Frozen):
 
 
 class Item(_Frozen):
-    """A checklist item or a scope of physical examination."""
+    """A checklist item, a scope of physical examination or an intelligence category."""
 
     id: ItemId
     label: Label
@@ -124,6 +126,11 @@ class SettingsDocument(_Frozen):
     control_types: dict[Code, ControlTypeSettings] = Field(
         default_factory=dict, max_length=MAX_CODES
     )
+    intelligence_categories: list[Item] = Field(
+        default_factory=list, max_length=MAX_INTELLIGENCE_CATEGORIES
+    )
+    """What an intelligence signal recorded with an inspection can be about, in order. Without
+    any, inspections record no intelligence signal."""
 
     @model_validator(mode="after")
     def _document_is_consistent(self) -> SettingsDocument:
@@ -146,6 +153,8 @@ class SettingsDocument(_Frozen):
         for code, settings in self.control_types.items():
             for problem in settings.problems():
                 yield f"control type {code}: {problem}"
+        for category in repeated(item.id for item in self.intelligence_categories):
+            yield f"intelligence category '{category}' is listed twice"
 
     def _text_problems(self) -> Iterator[str]:
         """Every text is in the default and the report language, and only in enabled ones,
@@ -175,3 +184,5 @@ class SettingsDocument(_Frozen):
                 yield f"control type {code} scope {scope.id} label", scope.label
             for step in settings.checklist:
                 yield f"control type {code} checklist item {step.id} label", step.label
+        for category in self.intelligence_categories:
+            yield f"intelligence category {category.id} label", category.label

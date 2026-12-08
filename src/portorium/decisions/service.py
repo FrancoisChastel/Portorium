@@ -47,6 +47,8 @@ from portorium.rules.service import effective_rules
 from portorium.settings import Settings
 
 ENGINE_VERSION = package_version("portorium")
+STORED_JSON = ("declaration", "result", "evaluated_rules", "plugin_calls")
+"""The JSON columns of a decision, which its audit entry binds by hash."""
 logger = logging.getLogger(__name__)
 
 
@@ -306,10 +308,16 @@ def _store(
     unique constraint rejects this insert; that request's decision is the
     one that stands. The index rows are written after the audit entry, whose
     lock serialises decisions, so writers meet the shared rule set in order.
+
+    The JSON columns are read back before anything is derived from them: the
+    database may not keep every number as it came (PostgreSQL's JSONB turns
+    ``-0.0`` into ``0.0`` and ``1e+22`` into an integer), and the audit entry
+    must bind the hashes verification will compute from the stored row.
     """
     try:
         session.add(decision)
         session.flush()
+        session.refresh(decision, attribute_names=list(STORED_JSON))
         audit.append(
             session,
             decision.requested_by,

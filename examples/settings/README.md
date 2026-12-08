@@ -35,8 +35,12 @@ step of every scan.
 Every text exists in both languages. The French uses customs vocabulary: circuit vert, mainlevée,
 contrôle documentaire, visite physique, titre de transport, dépotage, scellés.
 
-Checklist items and scopes have identifiers such as `package_count` or `full_unloading`. Reports
-record those identifiers, not the wording, so a report can be shown in either language.
+- **Intelligence categories**, for the intelligence signal an officer can record with an
+  inspection: smuggling route, new modus operandi, suspicious trader, document fraud, and other.
+
+Checklist items, scopes and intelligence categories have identifiers such as `package_count`,
+`full_unloading` or `smuggling_route`. Reports record those identifiers, not the wording, so a
+report can be shown in either language.
 
 ## Load it
 

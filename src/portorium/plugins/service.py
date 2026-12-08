@@ -269,7 +269,9 @@ def issue_delegated_token(
         # A signal provider is called by the core and has no use for a user's token.
         raise Conflict("Tokens are delegated to assistants only.")
     ttl = settings.plugin_token_ttl_seconds
-    issued = keys.issue_token(principal.subject, plugin_id, sorted(principal.roles), ttl)
+    issued = keys.issue_token(
+        principal.subject, plugin_id, sorted(principal.roles), ttl, office=principal.office
+    )
     details = {"jti": issued.jti, "expires_at": issued.expires_at.isoformat()}
     audit.append(session, principal.subject, "plugin.token_issued", ENTITY, plugin_id, details)
     return issued

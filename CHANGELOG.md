@@ -125,6 +125,80 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **Amendments after a control channel.** A query lists the declarations with a version decided
   after an earlier version received a control channel, with both versions' channels, segments
   and selection, for analysts.
+- **Inspection drafts.** An officer opens an inspection of a declaration and records what it
+  found. The draft is the fold of an append-only, hash-chained log of events belonging to the
+  inspection, by a pure reducer; reading an inspection verifies the chain, checks that it ends at
+  the inspection's head and that its opening and take-overs are those the audit log recorded, and
+  folds it again. A declaration has at most one inspection being drafted. Opening records the
+  finding taxonomy, settings and policy in force, how it was opened, the reasons of the officer
+  view to check, the checklist of the control type and the findings signal providers proposed. See
+  `docs/inspections.md`.
+- **An inspection is of a declaration.** It is opened on the latest decided version, whose snapshot
+  corrections are read against, and follows the strictest control outcome among the versions so
+  far (highest channel rank, ties to the latest), whose instruction, reasons and checklist guide
+  it: amending never lowers the control. A version decided while it is open is reported as
+  `newer_version_decided`, without blocking signing.
+- **What a draft records.** Corrections to the declaration, ranked into candidate finding types by
+  the taxonomy's correction mappings (`candidates_for_correction`), then confirmed, replaced by
+  another type, or recorded as administrative with a justification of at least ten characters;
+  one live correction per path and line (409 `correction_exists`); adding a line proposes
+  undeclared goods and removing one needs a justification. Automatic findings, confirmed into a
+  pre-filled finding or rejected with a reason, either of which can be undone. Numbers and amounts
+  are bounded (20 digits, 4 decimals) before use and stored without exponent or trailing zero. Findings with their
+  type, field values checked against the type, line, severity, fields left for the risk office,
+  provenance (`correction`, `automatic`, `text_to_finding`, `officer`) and the officer's decision,
+  added in bulk. Reason checks, never pre-answered. Checklist ticks. The control performed and its
+  scope, the scan result, the declarant's presence and acknowledgement, seals, samples, documents
+  checked, observations and an intelligence signal in one of the settings' categories.
+- **Server checks.** `problems` and `blockers`, pure: conflicting finding types, required fields
+  missing unless left for the risk office, lines that do not exist, unresolved corrections,
+  undecided automatic findings, unanswered reasons, no control performed, a scope that does not fit
+  it, and, not blocking, unticked checklist items and a newer version decided.
+- **Ownership, time and status.** Only the owner writes; another officer takes over with a
+  written reason. Pausing, resuming and `pending_external` (a laboratory analysis, an origin
+  verification, a valuation query or another reason with a note, and an expected date) are
+  server-timed events, and a pure function computes active time from them. Every write carries
+  `expected_sequence` and is refused with 409 `inspection_changed` and the current sequence when
+  the inspection moved on. Only opening and taking over are audited; drafting never takes the audit
+  log's lock.
+- **Inspection API.** `POST /v1/inspections/next` ("start next": the oldest waiting declaration,
+  never the same one for two officers, under `FOR NO KEY UPDATE SKIP LOCKED`),
+  `POST /v1/decisions/{id}/inspection` (a declaration chosen by the officer, which needs a reason:
+  `declarant_present`, `urgent_cargo`, `supervisor_instruction` or `other` with a note; the audit
+  entry of the opening records `via` and the reason), `GET /v1/inspections` (`status=waiting`: one
+  item per declaration with a control outcome and no inspection, oldest first since its first
+  controlled version, without reasons; or the inspections in a status), `GET /v1/inspections/{id}`,
+  `GET` and `POST /v1/inspections/{id}/events`, and `…/take-over`, `…/pause`, `…/resume`,
+  `…/pending`. An inspection embeds the officer view of its controlling decision, never the full
+  one.
+- **Permission `outcomes:record`,** for `verifier` only and never in a delegated token: it opens,
+  takes over and writes inspections. `outcomes:read` now also reads inspections; a delegated token
+  reads them with the owner and actors withheld.
+- **Office claim.** Tokens may carry an office (`PORTORIUM_OIDC_OFFICE_CLAIM`, `office` by default;
+  `portorium dev-token --office`). An officer whose token names one opens inspections only of
+  declarations lodged there, does not find an inspection of another office, and lists and "start
+  next" are limited to it. A
+  token without the claim has no office restriction; one whose claim is not an office code is
+  refused. Delegated tokens carry their user's office.
+- **Proposed findings in the signal contract.** A signal provider may add an optional
+  `proposed_findings` list to its answer (type, pre-filled values, line, confidence, rationale),
+  additive within contract version 1. They are stored in the plugin-call record, outside the
+  decision result, so replay is unaffected and `plugin_calls_sha256` covers them; a call without
+  proposals is stored exactly as before. A malformed proposal is dropped, with a count and a reason
+  on the call record; the answer and its signals are kept. Pre-filled numbers stay within
+  plus or minus 10^15. See `docs/plugins.md`.
+- **Intelligence categories in the deployment settings.** An optional `intelligence_categories`
+  list, an id and a localized label each; an inspection's intelligence signal is about one of them.
+  The example settings have five, in English and French.
+- **Database migration 0005.** The tables `inspections` and `inspection_events`. On PostgreSQL,
+  triggers create an inspection open with no event, freeze what it was opened on, let it change
+  only by appending an event (its head moves forward to the last event stored), refuse any change
+  to a signed inspection, keep events chained, and refuse updating, deleting or truncating either
+  table; CHECK constraints hold with the triggers switched off. Partial indexes on `decisions`
+  serve the waiting list (one on the declaration's office on PostgreSQL). Grant the service's
+  database role `SELECT`, `INSERT` and `UPDATE` on `inspections`, `SELECT` and `INSERT` on
+  `inspection_events`, and `UPDATE (id)` on `decisions`, which opening an inspection needs to lock
+  a decision row; `docs/inspections.md` lists every grant inspections need.
 
 ### Changed
 
@@ -163,6 +237,15 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   the rate of its own segment, so an amendment into a segment with a lower rate can leave that
   version unselected, and that a declaration lodged under a new identifier gets a new draw.
   Deployments should refuse amendments after a channel is assigned. The behaviour is that of 0.1.
+
+### Fixed
+
+- **A decision's audit entry binds what the database stored.** Its JSON columns are read back,
+  in the same transaction, before the hashes of the audit entry and the index rows are derived
+  from them. An untampered decision whose plugin answered `-0.0` as a score, or whose plugin-call
+  record held a number PostgreSQL's JSONB stores differently (`1e+22`), verified as a mismatch.
+  Where plugin answers enter, scores and confidences turn `-0.0` into `0.0` and refuse non-finite
+  values.
 
 ## [0.1.0] - Unreleased
 

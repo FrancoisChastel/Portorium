@@ -180,7 +180,8 @@ an excess of the same goods.
   `QTY.002` but `QTY.002` does not list `QTY.001` is refused, rather than completed silently.
 - A type cannot conflict with itself, and cannot list the same conflict twice.
 
-Inspections, which check conflicts when a report is signed, come in a later step of 0.2.
+An inspection reports conflicting findings as a problem that blocks signing; see
+[inspections.md](inspections.md#problems-and-blockers).
 
 ## Summary templates
 
@@ -194,8 +195,9 @@ so a template never prints a stray `{`.
 During an inspection an officer corrects the declaration as they go: a line's value, its HS code,
 its origin; a line found that was not declared. The correction mappings are what lets such a
 correction propose the proper finding: the types whose `correctable_from` matches the corrected
-path and the direction of the change, with their fields pre-filled. Inspections themselves come in
-a later step of 0.2. The mappings are the administration's data, not code.
+path and the direction of the change, with their fields pre-filled (see
+[inspections.md](inspections.md#corrections)). The mappings are the administration's data, not
+code.
 
 | Key | Meaning |
 |---|---|

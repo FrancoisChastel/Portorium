@@ -271,5 +271,42 @@
         }
       ]
     }
-  }
+  },
+  "intelligence_categories": [
+    {
+      "id": "smuggling_route",
+      "label": {
+        "en": "Smuggling route",
+        "fr": "Filière de contrebande"
+      }
+    },
+    {
+      "id": "new_modus_operandi",
+      "label": {
+        "en": "New modus operandi",
+        "fr": "Nouveau mode opératoire"
+      }
+    },
+    {
+      "id": "suspicious_trader",
+      "label": {
+        "en": "Suspicious trader",
+        "fr": "Opérateur suspect"
+      }
+    },
+    {
+      "id": "document_fraud",
+      "label": {
+        "en": "Document fraud",
+        "fr": "Fraude documentaire"
+      }
+    },
+    {
+      "id": "other",
+      "label": {
+        "en": "Other",
+        "fr": "Autre"
+      }
+    }
+  ]
 }

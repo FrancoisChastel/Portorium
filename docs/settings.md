@@ -19,6 +19,7 @@ localized text are shared with the finding taxonomy, in
 - [Languages](#languages)
 - [Labels](#labels)
 - [Control types](#control-types)
+- [Intelligence categories](#intelligence-categories)
 - [Validation](#validation)
 - [Settings and the policy](#settings-and-the-policy)
 - [Lifecycle of a settings version](#lifecycle-of-a-settings-version)
@@ -77,6 +78,7 @@ A small but complete example: two languages, one channel and one control type.
 | `labels.channels` | For each channel code, its `name` and `instruction`. Default: none. |
 | `labels.control_types` | For each control-type code, its `name` and `instruction`. Default: none. |
 | `control_types` | For each control-type code, what its inspection shows. See [Control types](#control-types). Default: none. |
+| `intelligence_categories` | What an intelligence signal recorded with an inspection can be about. See [Intelligence categories](#intelligence-categories). Default: none. |
 
 Channel and control-type codes follow the policy's pattern, `^[a-z][a-z0-9_]{0,31}$`. Unknown keys
 are refused everywhere in the document.
@@ -129,6 +131,23 @@ substance whether or not reasons were given (see
 involves no inspection, shows no sections and needs no checklist: `{}` or
 `{"sections": [], "checklist": []}`.
 
+## Intelligence categories
+
+An officer can record an intelligence signal with an inspection: a category and a note
+([inspections.md](inspections.md#reason-checks-checklist-and-details)). The categories are the
+administration's, in order, each an `id` and a localized `label`:
+
+```json
+"intelligence_categories": [
+  {"id": "smuggling_route", "label": {"en": "Smuggling route", "fr": "Filière de contrebande"}},
+  {"id": "other", "label": {"en": "Other", "fr": "Autre"}}
+]
+```
+
+An inspection's signal must be about one of the categories of the settings in force when it was
+opened. Settings without categories mean no intelligence signal is recorded. Ids follow the rule
+of checklist ids, are unique, and reports record them, not the wording. At most 50.
+
 ## Validation
 
 A document is refused, with a message that says where, when:
@@ -142,6 +161,7 @@ A document is refused, with a message that says where, when:
 - a control type lists a section twice, shows sections without a checklist, has physical scopes
   without the `physical_examination` section, has that section without a scope, or repeats a scope
   or checklist id;
+- an intelligence category id is listed twice;
 - a limit is exceeded.
 
 As in the taxonomy, every problem is reported at once, up to 20, with a count of the others.
@@ -153,10 +173,11 @@ Errors in the form of a value are reported first, on their own.
 | Channels labelled, control types labelled, control types configured | 64 each |
 | Checklist items per control type | 50 |
 | Physical scopes per control type | 20 |
+| Intelligence categories | 50 |
 | Name, scope label, checklist label | 200 characters |
 | Instruction | 2,000 characters |
 | Code | 32 characters |
-| Checklist or scope id | 41 characters |
+| Checklist, scope or intelligence category id | 41 characters |
 
 ## Settings and the policy
 

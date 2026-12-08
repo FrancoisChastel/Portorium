@@ -15,6 +15,7 @@ EXPECTED = {
         P.PLUGINS_READ,
         P.PLUGINS_USE,
         P.OUTCOMES_READ,
+        P.OUTCOMES_RECORD,
         P.SETTINGS_READ,
     },
     "rule_author": {
@@ -173,3 +174,15 @@ def test_only_the_risk_admin_manages_settings_and_every_role_but_the_integrator_
 
     assert managers == approvers == {"risk_admin"}
     assert readers == set(EXPECTED) - {"integrator"}
+
+
+def test_only_the_verifier_records_outcomes_and_a_delegated_token_never_does() -> None:
+    recorders = {role for role, granted in EXPECTED.items() if P.OUTCOMES_RECORD in granted}
+    delegated = Principal(
+        subject="flo", roles=frozenset({"verifier"}), delegated_plugin="legal-assistant"
+    )
+
+    assert recorders == {"verifier"}
+    assert P.OUTCOMES_RECORD not in DELEGATED_PERMISSIONS
+    assert not delegated.has(P.OUTCOMES_RECORD)
+    assert delegated.has(P.OUTCOMES_READ)

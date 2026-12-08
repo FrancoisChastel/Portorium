@@ -343,3 +343,49 @@ def test_reported_problems_are_capped() -> None:
         SettingsDocument.model_validate(settings_payload(labels=labels))
 
     assert f"and {MAX_REPORTED_PROBLEMS} more" in str(refused.value)
+
+
+# --- intelligence categories ---------------------------------------------------------
+
+
+def test_intelligence_categories_are_optional_and_kept_in_order() -> None:
+    bare = SettingsDocument.model_validate(
+        {"languages": _languages(["en"]), "report_language": "en"}
+    )
+
+    assert bare.intelligence_categories == []
+    assert [item.id for item in settings().intelligence_categories] == [
+        "smuggling_route",
+        "document_fraud",
+        "other",
+    ]
+
+
+def test_an_intelligence_category_is_listed_once() -> None:
+    twice = [item("other", "Other", "Autre"), item("other", "Else", "Sinon")]
+
+    _refused(settings_payload(intelligence_categories=twice), "intelligence category 'other'")
+
+
+def test_an_intelligence_category_is_named_in_the_default_and_report_languages() -> None:
+    english_only = [{"id": "other", "label": {"en": "Other"}}]
+
+    _refused(
+        settings_payload(languages=_languages(["en", "fr"]), report_language="fr")
+        | {"intelligence_categories": english_only},
+        "intelligence category other label has no text in the report language 'fr'",
+    )
+
+
+@pytest.mark.parametrize("category", ["Other", "new-route", "", "a" * 42])
+def test_intelligence_category_ids_are_lower_case_identifiers(category: str) -> None:
+    _refused(
+        settings_payload(intelligence_categories=[item(category, "Other", "Autre")]),
+        "intelligence_categories",
+    )
+
+
+def test_at_most_fifty_intelligence_categories() -> None:
+    many = [item(f"category_{n}", f"C{n}", f"C{n}") for n in range(51)]
+
+    _refused(settings_payload(intelligence_categories=many), "intelligence_categories")

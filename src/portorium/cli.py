@@ -50,7 +50,7 @@ def _dev_token(args: argparse.Namespace) -> int:
     settings = _load_settings()
     roles = [role for part in args.roles.split(",") if (role := part.strip())]
     try:
-        token = issue_dev_token(settings, args.sub, roles, args.ttl)
+        token = issue_dev_token(settings, args.sub, roles, args.ttl, office=args.office)
     except ValueError as error:
         raise SystemExit(str(error)) from None
     sys.stdout.write(token + "\n")
@@ -108,6 +108,7 @@ def build_parser() -> argparse.ArgumentParser:
     token.add_argument("--sub", required=True, help="subject, e.g. alice")
     token.add_argument("--roles", required=True, help="comma-separated roles")
     token.add_argument("--ttl", type=int, default=3600, help="lifetime in seconds")
+    token.add_argument("--office", help="the office the token is scoped to, e.g. NBO")
     token.set_defaults(handler=_dev_token)
     _add_index_commands(commands)
     return parser

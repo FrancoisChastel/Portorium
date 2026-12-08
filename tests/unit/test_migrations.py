@@ -200,3 +200,45 @@ def test_postgresql_trigger_refuses_changes_to_the_audit_log(
 
     with engine.connect() as connection:
         assert connection.execute(text("SELECT actor FROM audit_log")).scalar_one() == "alice"
+
+
+@postgres_only
+def test_inspection_migration_can_be_rolled_back_and_applied_again_on_postgresql(
+    engine: Engine,
+) -> None:
+    from alembic import command
+
+    from tests.support import TEST_DATABASE_URL
+
+    assert TEST_DATABASE_URL is not None
+    functions = (
+        "SELECT count(*) FROM pg_proc WHERE proname IN ('portorium_inspection_created_open',"
+        " 'portorium_protect_inspection', 'portorium_chain_inspection_event')"
+    )
+    triggers = text(
+        "SELECT count(*) FROM pg_trigger"
+        " WHERE tgrelid = CAST(:table AS regclass) AND NOT tgisinternal"
+    )
+
+    def state() -> tuple[bool, int]:
+        with engine.connect() as connection:
+            return (
+                "inspections" in inspect(connection).get_table_names(),
+                connection.execute(text(functions)).scalar_one(),
+            )
+
+    try:
+        command.downgrade(alembic_config(TEST_DATABASE_URL), "0004")
+        rolled_back = state()
+    finally:
+        upgrade_to_head(TEST_DATABASE_URL)
+
+    with engine.connect() as connection:
+        counts = [
+            connection.execute(triggers, {"table": table}).scalar_one()
+            for table in ("inspections", "inspection_events")
+        ]
+    assert rolled_back == (False, 0)
+    assert state() == (True, 3)
+    assert counts == [4, 3]
+    assert _differences(engine) == []

@@ -20,6 +20,7 @@ from tests.support import (
     AUTHOR,
     PUBLIC_URL,
     VERIFIER,
+    bearer_at,
     data,
     enabled_plugin,
     error,
@@ -303,3 +304,19 @@ def test_token_service_refuses_a_delegated_caller_whatever_its_permissions(
         service.issue_delegated_token(
             session, "legal-assistant", delegated, context.keys, context.settings
         )
+
+
+def test_a_delegated_token_carries_the_office_of_its_user(client: TestClient) -> None:
+    enabled_plugin(client, **ASSISTANT)
+
+    scoped = client.post(
+        "/v1/plugins/legal-assistant/token", headers=bearer_at("NBO", "flo", "verifier")
+    )
+    unscoped = client.post("/v1/plugins/legal-assistant/token", headers=AUTHOR)
+
+    claims = [
+        jwt.decode(data(response)["token"], options={"verify_signature": False})
+        for response in (scoped, unscoped)
+    ]
+    assert claims[0]["office"] == "NBO"
+    assert "office" not in claims[1]

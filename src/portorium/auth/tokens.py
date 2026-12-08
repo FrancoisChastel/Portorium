@@ -16,10 +16,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import jwt
+from pydantic import TypeAdapter, ValidationError
 
 from portorium.auth.jwks import ThrottledJwks
 from portorium.auth.keys import SERVICE_SUBJECT, SIGNING_ALGORITHM, PlatformKeys
 from portorium.auth.principal import Principal
+from portorium.declarations.models import Identifier
 from portorium.errors import Unauthenticated
 from portorium.settings import Settings
 
@@ -55,6 +57,24 @@ def _claim_at(claims: dict[str, Any], dotted_path: str) -> object:
     return current
 
 
+_OFFICE = TypeAdapter(Identifier)
+OFFICE_CLAIM = "office"
+"""The claim a development or platform-issued token carries its office in."""
+
+
+def _office(value: object) -> str | None:
+    """The office a token is scoped to. Absent means no restriction, so a claim that is present
+    but cannot be read refuses the token rather than lifting the restriction."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise Unauthenticated()
+    try:
+        return _OFFICE.validate_python(value)
+    except ValidationError:
+        raise Unauthenticated() from None
+
+
 def _subject(claims: dict[str, Any]) -> str:
     """The identity separation of duties compares; it must fit where it is stored."""
     subject = claims.get("sub")
@@ -77,18 +97,22 @@ class _DevCheck:
             issuer=DEV_ISSUER,
             options={"require": ["exp", "iss", "sub"]},
         )
-        return Principal(_subject(claims), _string_list(claims.get("roles")))
+        return Principal(
+            _subject(claims),
+            _string_list(claims.get("roles")),
+            office=_office(claims.get(OFFICE_CLAIM)),
+        )
 
 
 class _OidcCheck:
     """The administration's identity provider: RS256 or ES256 against its JWKS."""
 
     def __init__(
-        self, issuer: str, audience: str, roles_claim: str, keys: SigningKeySource
+        self, issuer: str, audience: str, claims: tuple[str, str], keys: SigningKeySource
     ) -> None:
         self._issuer = issuer
         self._audience = audience
-        self._roles_claim = roles_claim
+        self._roles_claim, self._office_claim = claims
         self._keys = keys
 
     def __call__(self, token: str) -> Principal:
@@ -105,7 +129,11 @@ class _OidcCheck:
             audience=self._audience,
             options={"require": ["exp", "iss", "aud", "sub"]},
         )
-        return Principal(_subject(claims), _string_list(_claim_at(claims, self._roles_claim)))
+        return Principal(
+            _subject(claims),
+            _string_list(_claim_at(claims, self._roles_claim)),
+            office=_office(_claim_at(claims, self._office_claim)),
+        )
 
 
 def _user_check(
@@ -130,9 +158,8 @@ def _user_check(
             raise ValueError("PORTORIUM_OIDC_JWKS_URL is required when PORTORIUM_AUTH_MODE=oidc")
         provider = jwt.PyJWKClient(settings.oidc_jwks_url, timeout=_JWKS_TIMEOUT_SECONDS)
         jwks_client = ThrottledJwks(provider)
-    return _OidcCheck(
-        settings.oidc_issuer, settings.oidc_audience, settings.oidc_roles_claim, jwks_client
-    )
+    claims = (settings.oidc_roles_claim, settings.oidc_office_claim)
+    return _OidcCheck(settings.oidc_issuer, settings.oidc_audience, claims, jwks_client)
 
 
 class TokenVerifier:
@@ -171,11 +198,23 @@ class TokenVerifier:
         if subject == SERVICE_SUBJECT:
             # Service tokens identify the core to a plugin; they open nothing here.
             raise Unauthenticated()
-        return Principal(subject, _string_list(claims.get("roles")), delegated_plugin=audience)
+        return Principal(
+            subject,
+            _string_list(claims.get("roles")),
+            delegated_plugin=audience,
+            office=_office(claims.get(OFFICE_CLAIM)),
+        )
 
 
-def issue_dev_token(settings: Settings, subject: str, roles: Sequence[str], ttl: int) -> str:
-    """Sign a development token. Refused unless development sign-in is configured."""
+def issue_dev_token(
+    settings: Settings,
+    subject: str,
+    roles: Sequence[str],
+    ttl: int,
+    office: str | None = None,
+) -> str:
+    """Sign a development token, scoped to ``office`` when given. Refused unless development
+    sign-in is configured."""
     secret = settings.dev_auth_secret
     if settings.auth_mode != "dev" or secret is None:
         raise ValueError("Development tokens are only available when PORTORIUM_AUTH_MODE=dev")
@@ -187,4 +226,6 @@ def issue_dev_token(settings: Settings, subject: str, roles: Sequence[str], ttl:
         "iat": issued_at,
         "exp": issued_at + timedelta(seconds=ttl),
     }
+    if office is not None:
+        claims[OFFICE_CLAIM] = office
     return jwt.encode(claims, secret.get_secret_value(), algorithm=DEV_ALGORITHM)

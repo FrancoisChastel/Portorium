@@ -13,18 +13,27 @@ import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    ValidationError,
+    model_serializer,
+)
 
 from portorium.declarations.models import Declaration
 from portorium.plugins.contract import (
     SIGNALS_PATH,
     PluginKind,
     PluginManifest,
+    ProposedFinding,
     SignalRequest,
     SignalResponse,
+    checked_proposals,
 )
 
 logger = logging.getLogger(__name__)
@@ -50,6 +59,29 @@ class PluginCall(BaseModel):
     error: str | None = None
     dropped_signals: list[str] = Field(default_factory=list)
     """Signals the plugin returned without having declared them in its manifest."""
+    proposed_findings: list[ProposedFinding] = Field(default_factory=list)
+    """Findings the plugin proposed with its answer, for the inspection. Outside the decision
+    result, so they play no part in replay; ``plugin_calls_sha256`` in the audit entry covers
+    them. A record stored before they existed has none."""
+    proposals_dropped: int = 0
+    """Proposals that did not match the contract; the answer was kept without them."""
+    proposals_problem: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _without_empty_proposals(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A call without proposals is stored exactly as before proposals existed."""
+        stored: dict[str, Any] = handler(self)
+        for key, empty in _PROPOSAL_KEYS.items():
+            if stored.get(key) == empty:
+                stored.pop(key, None)
+        return stored
+
+
+_PROPOSAL_KEYS: dict[str, object] = {
+    "proposed_findings": [],
+    "proposals_dropped": 0,
+    "proposals_problem": None,
+}
 
 
 class _Failure(Exception):
@@ -151,7 +183,15 @@ def _call(
         for signal in answer.signals
         if signal.name in manifest.signals
     }
-    return signals, record("ok", model_version=answer.model_version, dropped_signals=dropped)
+    proposals = checked_proposals(answer.proposed_findings)
+    return signals, record(
+        "ok",
+        model_version=answer.model_version,
+        dropped_signals=dropped,
+        proposed_findings=proposals.kept,
+        proposals_dropped=proposals.dropped,
+        proposals_problem=proposals.problem,
+    )
 
 
 def _timed_out(manifest: PluginManifest, started: float) -> tuple[dict[str, float], PluginCall]:

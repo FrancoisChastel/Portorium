@@ -15,19 +15,43 @@ Three kinds exist:
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    AnyHttpUrl,
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StrictFloat,
+    StrictInt,
+    StrictStr,
+    StringConstraints,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
 
-from portorium.declarations.models import Declaration
+from portorium.declarations.models import MAX_LINE_ITEMS, Declaration
 
 CONTRACT_VERSION: Literal["1"] = "1"
 SIGNALS_PATH = "/v1/signals"
 
 PluginId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{1,62}$")]
 SignalLocalName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,62}$")]
-Score = Annotated[float, Field(ge=0.0, le=1.0)]
+MAX_PREFILLED_NUMBER = 10**15
+"""Pre-filled numbers stay within this, where every float a JSON store keeps is still exact."""
+
+
+def _unsigned_zero(value: float) -> float:
+    """``-0.0`` is ``0.0``: the two compare equal, and a JSON store may keep only one."""
+    return value + 0.0
+
+
+Score = Annotated[float, Field(ge=0.0, le=1.0, allow_inf_nan=False), AfterValidator(_unsigned_zero)]
 
 
 class PluginKind(StrEnum):
@@ -91,6 +115,40 @@ class Signal(BaseModel):
     explanations: list[Explanation] = Field(default_factory=list, max_length=20)
 
 
+MAX_PROPOSED_FINDINGS = 20
+_PRINTABLE = r"^[\x21-\x7E]{1,%d}$"
+ProposedType = Annotated[str, StringConstraints(pattern=_PRINTABLE % 32)]
+"""Printable ASCII; whether it names a finding type is checked when an inspection opens."""
+ProposedField = Annotated[str, StringConstraints(pattern=_PRINTABLE % 64)]
+ProposedValue = (
+    Annotated[StrictStr, StringConstraints(max_length=2000)]
+    | Annotated[StrictInt, Field(ge=-MAX_PREFILLED_NUMBER, le=MAX_PREFILLED_NUMBER)]
+    | Annotated[
+        StrictFloat,
+        Field(ge=-MAX_PREFILLED_NUMBER, le=MAX_PREFILLED_NUMBER, allow_inf_nan=False),
+        AfterValidator(_unsigned_zero),
+    ]
+)
+"""A string, or a number within plus or minus ``MAX_PREFILLED_NUMBER``."""
+
+
+class ProposedFinding(BaseModel):
+    """A finding a signal provider proposes for the inspection of this declaration.
+
+    It is advice: an officer confirms or rejects it when the declaration is inspected. The type
+    and the pre-filled values are checked against the finding taxonomy in force then; what does
+    not fit is dropped and recorded (``docs/inspections.md``).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    type: ProposedType
+    prefill: dict[ProposedField, ProposedValue] = Field(default_factory=dict, max_length=40)
+    line_no: int | None = Field(default=None, ge=1, le=MAX_LINE_ITEMS)
+    confidence: Score | None = None
+    rationale: Annotated[str, StringConstraints(max_length=1000)] = ""
+
+
 class SignalResponse(BaseModel):
     """Returned by a signal provider. Unknown fields are ignored, so a plugin
     can add information without breaking older cores."""
@@ -100,3 +158,45 @@ class SignalResponse(BaseModel):
     contract_version: Literal["1"] = CONTRACT_VERSION
     model_version: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     signals: list[Signal] = Field(max_length=32)
+    proposed_findings: JsonValue = None
+    """Optional, added within contract version 1: a list of ``ProposedFinding``. They are advice,
+    checked one by one by ``checked_proposals``: one that does not match is dropped, never the
+    answer."""
+
+
+_PROPOSAL: TypeAdapter[ProposedFinding] = TypeAdapter(ProposedFinding)
+
+
+@dataclass(frozen=True, slots=True)
+class CheckedProposals:
+    kept: list[ProposedFinding]
+    dropped: int = 0
+    problem: str | None = None
+
+
+def checked_proposals(proposed: JsonValue) -> CheckedProposals:
+    """The proposals of an answer that match the contract, at most ``MAX_PROPOSED_FINDINGS``,
+    and how many were dropped and why."""
+    if proposed is None:
+        return CheckedProposals([])
+    if not isinstance(proposed, list):
+        return CheckedProposals([], 1, "proposed_findings is not a list.")
+    kept: list[ProposedFinding] = []
+    for item in proposed:
+        try:
+            kept.append(_PROPOSAL.validate_python(item))
+        except ValidationError:
+            continue
+    malformed = len(proposed) - len(kept)
+    if malformed:
+        noun = "finding did" if malformed == 1 else "findings did"
+        return CheckedProposals(
+            kept[:MAX_PROPOSED_FINDINGS],
+            malformed + max(len(kept) - MAX_PROPOSED_FINDINGS, 0),
+            f"{malformed} proposed {noun} not match the contract.",
+        )
+    if len(kept) > MAX_PROPOSED_FINDINGS:
+        excess = len(kept) - MAX_PROPOSED_FINDINGS
+        problem = f"At most {MAX_PROPOSED_FINDINGS} proposed findings are kept."
+        return CheckedProposals(kept[:MAX_PROPOSED_FINDINGS], excess, problem)
+    return CheckedProposals(kept)
