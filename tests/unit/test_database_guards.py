@@ -203,6 +203,10 @@ _TAXONOMY_STATUSES = ("superseded", "active", "rejected", "draft")
 """Seeded in this order, so a version number names its status."""
 
 
+def _taxonomy_version(status: str) -> int:
+    return _TAXONOMY_STATUSES.index(status) + 1
+
+
 @pytest.fixture
 def taxonomies(engine: Engine) -> Engine:
     with Session(engine) as session:
@@ -211,12 +215,13 @@ def taxonomies(engine: Engine) -> Engine:
     return engine
 
 
-def _document_update(version: int) -> tuple[str, dict[str, Any]]:
-    edited = taxonomy_payload(languages=["en", "fr", "pt"])
-    statement = (
-        "UPDATE taxonomy_versions SET document = CAST(:document AS jsonb) WHERE version = :version"
-    )
-    return statement, {"document": json.dumps(edited), "version": version}
+def _update(engine: Engine, assignment: str, status: str, **parameters: Any) -> str:
+    statement = f"UPDATE taxonomy_versions SET {assignment} WHERE version = :version"  # noqa: S608
+    return _refused(engine, statement, version=_taxonomy_version(status), **parameters)
+
+
+_EDITED = json.dumps(taxonomy_payload(languages=["en", "fr", "pt"]))
+_NEW_DOCUMENT = "document = CAST(:document AS jsonb)"
 
 
 @pytest.mark.parametrize(
@@ -236,27 +241,58 @@ def test_taxonomy_versions_cannot_be_removed(taxonomies: Engine, statement: str)
     assert count == len(_TAXONOMY_STATUSES)
 
 
-@pytest.mark.parametrize("status", ["superseded", "active", "rejected"])
-def test_taxonomy_document_is_frozen_once_it_has_left_draft(
-    taxonomies: Engine, status: str
+@pytest.mark.parametrize("status", _TAXONOMY_STATUSES)
+def test_taxonomy_document_never_changes_even_in_draft(taxonomies: Engine, status: str) -> None:
+    assert "document" in _update(taxonomies, _NEW_DOCUMENT, status, document=_EDITED)
+
+
+@pytest.mark.parametrize(("status", "to"), [("active", "superseded"), ("draft", "active")])
+def test_taxonomy_document_cannot_change_with_a_status_change(
+    taxonomies: Engine, status: str, to: str
 ) -> None:
-    statement, parameters = _document_update(_TAXONOMY_STATUSES.index(status) + 1)
+    assignment = f"status = '{to}', {_NEW_DOCUMENT}"
 
-    assert "frozen" in _refused(taxonomies, statement, **parameters)
-
-
-def test_taxonomy_document_can_change_while_it_is_a_draft(taxonomies: Engine) -> None:
-    statement, parameters = _document_update(_TAXONOMY_STATUSES.index("draft") + 1)
-
-    assert _accepted(taxonomies, statement, **parameters) == 1
+    assert "document" in _update(taxonomies, assignment, status, document=_EDITED)
 
 
-def test_taxonomy_version_that_has_left_draft_cannot_return_to_it(taxonomies: Engine) -> None:
-    message = _refused(
-        taxonomies, "UPDATE taxonomy_versions SET status = 'draft' WHERE version = 2"
-    )
+@pytest.mark.parametrize(
+    ("status", "to"),
+    [
+        ("rejected", "active"),
+        ("superseded", "active"),
+        ("active", "draft"),
+        ("rejected", "draft"),
+        ("superseded", "draft"),
+        ("active", "rejected"),
+        ("draft", "superseded"),
+        ("superseded", "rejected"),
+        ("draft", "retired"),
+    ],
+)
+def test_taxonomy_status_moves_only_forward_along_the_lifecycle(
+    taxonomies: Engine, status: str, to: str
+) -> None:
+    message = _update(taxonomies, f"status = '{to}'", status)
 
-    assert "draft" in message
+    assert f"status cannot change from {status} to {to}" in message
+
+
+@pytest.mark.parametrize(
+    ("status", "assignment"),
+    [
+        ("active", "reviewed_by = 'mallory'"),
+        ("active", "review_comment = 'rewritten'"),
+        ("rejected", "review_comment = NULL"),
+        ("superseded", "reviewed_at = now()"),
+        ("draft", "reviewed_by = 'early', reviewed_at = now()"),
+        ("active", "status = 'superseded', reviewed_by = 'mallory'"),
+    ],
+    ids=["approver", "comment", "erased-comment", "time", "draft-without-review", "on-supersede"],
+)
+def test_taxonomy_review_is_recorded_once_and_never_rewritten(
+    taxonomies: Engine, status: str, assignment: str
+) -> None:
+    assert "review" in _update(taxonomies, assignment, status)
 
 
 @pytest.mark.parametrize(
@@ -265,19 +301,29 @@ def test_taxonomy_version_that_has_left_draft_cannot_return_to_it(taxonomies: En
 def test_identity_and_author_of_a_taxonomy_version_never_change(
     taxonomies: Engine, assignment: str
 ) -> None:
-    statement = f"UPDATE taxonomy_versions SET {assignment} WHERE status = 'draft'"  # noqa: S608
-
-    assert "identity" in _refused(taxonomies, statement)
+    assert "identity" in _update(taxonomies, assignment, "draft")
 
 
-def test_taxonomy_lifecycle_columns_can_still_change(taxonomies: Engine) -> None:
+def test_taxonomy_lifecycle_moves_are_accepted(taxonomies: Engine) -> None:
     supersede = "UPDATE taxonomy_versions SET status = 'superseded' WHERE status = 'active'"
     approve = (
         "UPDATE taxonomy_versions SET status = 'active', reviewed_by = 'other',"
         " reviewed_at = now(), review_comment = 'ok' WHERE status = 'draft'"
     )
-    unchanged = "UPDATE taxonomy_versions SET document = document WHERE status = 'active'"
+    unchanged = "UPDATE taxonomy_versions SET document = document, status = status"
 
     assert _accepted(taxonomies, supersede) == 1
     assert _accepted(taxonomies, approve) == 1
-    assert _accepted(taxonomies, unchanged) == 1
+    assert _accepted(taxonomies, unchanged) == len(_TAXONOMY_STATUSES)
+
+
+def test_taxonomy_draft_can_be_rejected_with_its_review(engine: Engine) -> None:
+    with Session(engine) as session:
+        session.add(taxonomy_row("draft"))
+        session.commit()
+    reject = (
+        "UPDATE taxonomy_versions SET status = 'rejected', reviewed_by = 'other',"
+        " reviewed_at = now(), review_comment = 'no'"
+    )
+
+    assert _accepted(engine, reject) == 1

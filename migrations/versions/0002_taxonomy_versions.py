@@ -20,22 +20,33 @@ _SUBJECT = sa.String(256)
 _ACTIVE = sa.text("status = 'active'")
 
 # PostgreSQL triggers, as in 0001: the database refuses what the application
-# never does. A taxonomy version is never removed, its author never changes, and
-# its document is frozen once it has left draft. A role that owns the table can
-# still remove the triggers; see SECURITY.md.
+# never does. A taxonomy version is never removed. Its identity, author and
+# document never change, not even in draft, since there is no route that edits a
+# draft. Its status only moves forward (draft to active or rejected, active to
+# superseded), and its review is written once, by the move out of draft. A role
+# that owns the table can still remove the triggers; see SECURITY.md.
 
 _PROTECT_TAXONOMY_VERSION = """
 CREATE FUNCTION portorium_protect_taxonomy_version() RETURNS trigger AS $$
+DECLARE
+    reviewed boolean := OLD.status = 'draft' AND NEW.status IN ('active', 'rejected');
 BEGIN
-    IF (NEW.version, NEW.created_by, NEW.created_at)
-       IS DISTINCT FROM (OLD.version, OLD.created_by, OLD.created_at) THEN
-        RAISE EXCEPTION 'taxonomy_versions: the identity and author of a version cannot change';
+    IF (NEW.version, NEW.document, NEW.created_by, NEW.created_at)
+       IS DISTINCT FROM (OLD.version, OLD.document, OLD.created_by, OLD.created_at) THEN
+        RAISE EXCEPTION
+            'taxonomy_versions: the identity, document and author of a version cannot change';
     END IF;
-    IF OLD.status <> 'draft' AND NEW.status = 'draft' THEN
-        RAISE EXCEPTION 'taxonomy_versions: a version that has left draft cannot return to it';
+    IF NEW.status IS DISTINCT FROM OLD.status
+       AND NOT reviewed
+       AND NOT (OLD.status = 'active' AND NEW.status = 'superseded') THEN
+        RAISE EXCEPTION 'taxonomy_versions: status cannot change from % to %',
+            OLD.status, NEW.status;
     END IF;
-    IF OLD.status <> 'draft' AND NEW.document IS DISTINCT FROM OLD.document THEN
-        RAISE EXCEPTION 'taxonomy_versions: the document is frozen once it leaves draft';
+    IF (NEW.reviewed_by, NEW.reviewed_at, NEW.review_comment)
+       IS DISTINCT FROM (OLD.reviewed_by, OLD.reviewed_at, OLD.review_comment)
+       AND NOT reviewed THEN
+        RAISE EXCEPTION
+            'taxonomy_versions: a review is recorded once, when a draft is approved or rejected';
     END IF;
     RETURN NEW;
 END;

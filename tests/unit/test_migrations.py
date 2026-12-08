@@ -85,6 +85,42 @@ def test_migration_on_postgresql_produces_exactly_the_mapped_schema(engine: Engi
 
 
 @postgres_only
+def test_taxonomy_migration_can_be_rolled_back_and_applied_again_on_postgresql(
+    engine: Engine,
+) -> None:
+    from alembic import command
+
+    from tests.support import TEST_DATABASE_URL
+
+    assert TEST_DATABASE_URL is not None
+    function = "SELECT count(*) FROM pg_proc WHERE proname = 'portorium_protect_taxonomy_version'"
+    triggers = (
+        "SELECT count(*) FROM pg_trigger"
+        " WHERE tgrelid = 'taxonomy_versions'::regclass AND NOT tgisinternal"
+    )
+
+    try:
+        command.downgrade(alembic_config(TEST_DATABASE_URL), "0001")
+        with engine.connect() as connection:
+            rolled_back = (
+                "taxonomy_versions" in inspect(connection).get_table_names(),
+                connection.execute(text(function)).scalar_one(),
+            )
+    finally:
+        upgrade_to_head(TEST_DATABASE_URL)
+
+    with engine.connect() as connection:
+        reapplied = (
+            "taxonomy_versions" in inspect(connection).get_table_names(),
+            connection.execute(text(function)).scalar_one(),
+            connection.execute(text(triggers)).scalar_one(),
+        )
+    assert rolled_back == (False, 0)
+    assert reapplied == (True, 1, 3)
+    assert _differences(engine) == []
+
+
+@postgres_only
 @pytest.mark.parametrize(
     "statement",
     [

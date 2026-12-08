@@ -254,9 +254,18 @@ def policy_row(status: str) -> Any:
 
 
 def taxonomy_row(status: str) -> Any:
+    """A taxonomy version row; one that has left draft carries its review, as the service
+    writes it."""
     from portorium.db import utcnow
     from portorium.outcomes.taxonomy_orm import TaxonomyVersion
 
+    reviewed = status != "draft"
     return TaxonomyVersion(
-        document=taxonomy_payload(), status=status, created_by="admin", created_at=utcnow()
+        document=taxonomy_payload(),
+        status=status,
+        created_by="admin",
+        created_at=utcnow(),
+        reviewed_by="reviewer" if reviewed else None,
+        reviewed_at=utcnow() if reviewed else None,
+        review_comment="reviewed" if reviewed else None,
     )
