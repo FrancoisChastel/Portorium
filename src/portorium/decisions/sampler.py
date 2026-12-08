@@ -5,8 +5,11 @@ The draw is ``HMAC-SHA256(seed, declaration_id)`` mapped to ``[0, 1)``:
 * reproducible — anyone holding the seed can recompute a past draw;
 * unpredictable — without the seed, a trader cannot tell whether a
   declaration will be selected, nor resubmit until it is not;
-* stable across amendments — the draw depends on the declaration id only, so
-  amending a selected declaration does not un-select it.
+* the same for every version — the draw depends on the declaration id only, so
+  amending or resubmitting gives no second draw. Each version is compared with
+  the rate of its own segment, though: an amendment into a segment with a lower
+  rate can leave that version unselected. Statistics keep the declaration in
+  the control group at its first selected version (``portorium.index``).
 
 The seed is a secret. Decisions record its public identifier (``seed_id``),
 never the seed itself.
