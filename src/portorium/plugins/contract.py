@@ -15,6 +15,7 @@ Three kinds exist:
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -24,10 +25,13 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    JsonValue,
     StrictFloat,
     StrictInt,
     StrictStr,
     StringConstraints,
+    TypeAdapter,
+    ValidationError,
     model_validator,
 )
 
@@ -154,7 +158,45 @@ class SignalResponse(BaseModel):
     contract_version: Literal["1"] = CONTRACT_VERSION
     model_version: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     signals: list[Signal] = Field(max_length=32)
-    proposed_findings: list[ProposedFinding] = Field(
-        default_factory=list, max_length=MAX_PROPOSED_FINDINGS
-    )
-    """Optional, added within contract version 1."""
+    proposed_findings: JsonValue = None
+    """Optional, added within contract version 1: a list of ``ProposedFinding``. They are advice,
+    checked one by one by ``checked_proposals``: one that does not match is dropped, never the
+    answer."""
+
+
+_PROPOSAL: TypeAdapter[ProposedFinding] = TypeAdapter(ProposedFinding)
+
+
+@dataclass(frozen=True, slots=True)
+class CheckedProposals:
+    kept: list[ProposedFinding]
+    dropped: int = 0
+    problem: str | None = None
+
+
+def checked_proposals(proposed: JsonValue) -> CheckedProposals:
+    """The proposals of an answer that match the contract, at most ``MAX_PROPOSED_FINDINGS``,
+    and how many were dropped and why."""
+    if proposed is None:
+        return CheckedProposals([])
+    if not isinstance(proposed, list):
+        return CheckedProposals([], 1, "proposed_findings is not a list.")
+    kept: list[ProposedFinding] = []
+    for item in proposed:
+        try:
+            kept.append(_PROPOSAL.validate_python(item))
+        except ValidationError:
+            continue
+    malformed = len(proposed) - len(kept)
+    if malformed:
+        noun = "finding did" if malformed == 1 else "findings did"
+        return CheckedProposals(
+            kept[:MAX_PROPOSED_FINDINGS],
+            malformed + max(len(kept) - MAX_PROPOSED_FINDINGS, 0),
+            f"{malformed} proposed {noun} not match the contract.",
+        )
+    if len(kept) > MAX_PROPOSED_FINDINGS:
+        excess = len(kept) - MAX_PROPOSED_FINDINGS
+        problem = f"At most {MAX_PROPOSED_FINDINGS} proposed findings are kept."
+        return CheckedProposals(kept[:MAX_PROPOSED_FINDINGS], excess, problem)
+    return CheckedProposals(kept)

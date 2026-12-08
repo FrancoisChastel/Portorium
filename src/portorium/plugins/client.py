@@ -33,6 +33,7 @@ from portorium.plugins.contract import (
     ProposedFinding,
     SignalRequest,
     SignalResponse,
+    checked_proposals,
 )
 
 logger = logging.getLogger(__name__)
@@ -62,14 +63,25 @@ class PluginCall(BaseModel):
     """Findings the plugin proposed with its answer, for the inspection. Outside the decision
     result, so they play no part in replay; ``plugin_calls_sha256`` in the audit entry covers
     them. A record stored before they existed has none."""
+    proposals_dropped: int = 0
+    """Proposals that did not match the contract; the answer was kept without them."""
+    proposals_problem: str | None = None
 
     @model_serializer(mode="wrap")
     def _without_empty_proposals(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         """A call without proposals is stored exactly as before proposals existed."""
         stored: dict[str, Any] = handler(self)
-        if not self.proposed_findings:
-            stored.pop("proposed_findings", None)
+        for key, empty in _PROPOSAL_KEYS.items():
+            if stored.get(key) == empty:
+                stored.pop(key, None)
         return stored
+
+
+_PROPOSAL_KEYS: dict[str, object] = {
+    "proposed_findings": [],
+    "proposals_dropped": 0,
+    "proposals_problem": None,
+}
 
 
 class _Failure(Exception):
@@ -171,11 +183,14 @@ def _call(
         for signal in answer.signals
         if signal.name in manifest.signals
     }
+    proposals = checked_proposals(answer.proposed_findings)
     return signals, record(
         "ok",
         model_version=answer.model_version,
         dropped_signals=dropped,
-        proposed_findings=answer.proposed_findings,
+        proposed_findings=proposals.kept,
+        proposals_dropped=proposals.dropped,
+        proposals_problem=proposals.problem,
     )
 
 

@@ -13,7 +13,7 @@ import httpx
 import pytest
 
 from portorium.plugins.client import PluginCall, fetch_signals
-from portorium.plugins.contract import PluginManifest, ProposedFinding, SignalResponse
+from portorium.plugins.contract import PluginManifest, ProposedFinding
 from tests.factories import declaration
 from tests.support import manifest_payload
 
@@ -30,11 +30,15 @@ def _answer(**extra: Any) -> dict[str, Any]:
     return {"model_version": "m-1", "signals": [{"name": "p_fraud", "score": 0.5}], **extra}
 
 
-def _call(body: Any) -> PluginCall:
+def _signals_and_call(body: Any) -> tuple[dict[str, float], PluginCall]:
     manifest = PluginManifest.model_validate(manifest_payload())
     http = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=body)))
-    _, (call,) = fetch_signals([manifest], declaration(), "req-1", lambda _: "token", http)
-    return call
+    signals, (call,) = fetch_signals([manifest], declaration(), "req-1", lambda _: "token", http)
+    return signals, call
+
+
+def _call(body: Any) -> PluginCall:
+    return _signals_and_call(body)[1]
 
 
 def test_proposed_findings_are_kept_in_the_call_record() -> None:
@@ -89,42 +93,59 @@ def test_a_proposal_needs_only_a_type() -> None:
     )
 
 
+MALFORMED = [
+    ("confidence-above-one", PROPOSAL | {"confidence": 1.5}),
+    ("confidence-not-a-number", PROPOSAL | {"confidence": "high"}),
+    ("line-zero", PROPOSAL | {"line_no": 0}),
+    ("type-with-space", PROPOSAL | {"type": "VAL 001"}),
+    ("empty-type", PROPOSAL | {"type": ""}),
+    ("no-type", {"prefill": {}}),
+    ("key-with-space", PROPOSAL | {"prefill": {"has space": "x"}}),
+    ("list-value", PROPOSAL | {"prefill": {"found_value": [1]}}),
+    ("boolean-value", PROPOSAL | {"prefill": {"found_value": True}}),
+    ("number-above-bound", PROPOSAL | {"prefill": {"found_value": 1e16}}),
+    ("integer-below-bound", PROPOSAL | {"prefill": {"found_value": -(10**15) - 1}}),
+    ("long-rationale", PROPOSAL | {"rationale": "x" * 1001}),
+    ("not-an-object", "VAL.001"),
+]
+
+
+@pytest.mark.parametrize("proposal", [case[1] for case in MALFORMED], ids=[c[0] for c in MALFORMED])
+def test_a_malformed_proposal_is_dropped_and_the_answer_kept(proposal: Any) -> None:
+    signals, call = _signals_and_call(_answer(proposed_findings=[proposal, PROPOSAL]))
+
+    assert (call.status, signals) == ("ok", {"ml-scorer.p_fraud": 0.5})
+    assert [item.type for item in call.proposed_findings] == ["VAL.001"]
+    stored = call.model_dump(mode="json")
+    assert (stored["proposals_dropped"], stored["proposals_problem"]) == (
+        1,
+        "1 proposed finding did not match the contract.",
+    )
+
+
 @pytest.mark.parametrize(
-    "proposal",
+    ("proposed", "dropped", "problem"),
     [
-        PROPOSAL | {"confidence": 1.5},
-        PROPOSAL | {"line_no": 0},
-        PROPOSAL | {"type": "VAL 001"},
-        PROPOSAL | {"type": ""},
-        PROPOSAL | {"prefill": {"has space": "x"}},
-        PROPOSAL | {"prefill": {"found_value": [1]}},
-        PROPOSAL | {"prefill": {"found_value": True}},
-        PROPOSAL | {"rationale": "x" * 1001},
+        ("all of them", 1, "proposed_findings is not a list."),
+        ({"type": "VAL.001"}, 1, "proposed_findings is not a list."),
+        ([PROPOSAL] * 21, 1, "At most 20 proposed findings are kept."),
     ],
-    ids=[
-        "confidence-above-one",
-        "line-zero",
-        "type-with-space",
-        "empty-type",
-        "key-with-space",
-        "list-value",
-        "boolean-value",
-        "long-rationale",
-    ],
+    ids=["string", "object", "too-many"],
 )
-def test_a_malformed_proposal_makes_the_answer_invalid(proposal: dict[str, Any]) -> None:
-    call = _call(_answer(proposed_findings=[proposal]))
+def test_proposals_that_are_not_a_list_or_too_many_are_dropped(
+    proposed: Any, dropped: int, problem: str
+) -> None:
+    signals, call = _signals_and_call(_answer(proposed_findings=proposed))
 
-    assert call.status == "invalid_response"
-    assert call.proposed_findings == []
+    assert (call.status, signals) == ("ok", {"ml-scorer.p_fraud": 0.5})
+    assert len(call.proposed_findings) == (20 if dropped == 1 and len(proposed) == 21 else 0)
+    assert (call.proposals_dropped, call.proposals_problem) == (dropped, problem)
 
 
-def test_at_most_twenty_proposals_are_accepted() -> None:
-    assert SignalResponse.model_validate(_answer(proposed_findings=[PROPOSAL] * 20))
+def test_twenty_proposals_are_all_kept() -> None:
+    call = _call(_answer(proposed_findings=[PROPOSAL] * 20))
 
-    call = _call(_answer(proposed_findings=[PROPOSAL] * 21))
-
-    assert call.status == "invalid_response"
+    assert (len(call.proposed_findings), call.proposals_dropped) == (20, 0)
 
 
 def test_the_decision_index_reads_calls_narrowly_and_ignores_proposals() -> None:

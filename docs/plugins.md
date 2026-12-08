@@ -110,7 +110,8 @@ The plugin answers:
 Rules for the answer:
 
 - `score` is between 0 and 1. Higher means more reason to control. It is not a probability unless
-  the plugin says so in its own documentation.
+  the plugin says so in its own documentation. `-0.0` is read as `0.0`, and `NaN` or an infinity
+  does not match the contract.
 - A plugin may only return signals it declared in its manifest. Others are dropped and noted on the
   decision.
 - Unknown fields are ignored, so a plugin can add information without breaking an older core.
@@ -148,14 +149,16 @@ older core ignores the field, and a plugin that does not send it changes nothing
 | Field | Rule |
 |---|---|
 | `type` | Required. A finding type code of the administration's finding taxonomy ([outcomes.md](outcomes.md)), for example `VAL.001`: 1 to 32 printable ASCII characters |
-| `prefill` | Optional. Values for the type's fields, by field name: at most 40, names of 1 to 64 printable ASCII characters, values a string of at most 2,000 characters or a number. The line goes in `line_no`, not here |
+| `prefill` | Optional. Values for the type's fields, by field name: at most 40, names of 1 to 64 printable ASCII characters, values a string of at most 2,000 characters or a number between -10^15 and 10^15 (`true` is not a number). Send larger or more precise numbers as strings, such as `"35000.50"`. The line goes in `line_no`, not here |
 | `line_no` | Optional. The declaration line the finding is about, 1 to 999, for a line-level type |
-| `confidence` | Optional. Between 0 and 1 |
+| `confidence` | Optional. Between 0 and 1; `-0.0` is read as `0.0` |
 | `rationale` | Optional. Why the plugin proposes it, at most 1,000 characters |
 
-At most 20 proposals are accepted per answer. An answer whose proposals break these rules does
-not match the contract: the call is recorded as `invalid_response`, and its signals are not used
-either, as for any other invalid answer.
+Proposals are advice, so they never cost the answer its signals. Each proposal is checked on its
+own: one that breaks these rules is dropped and the others are kept, and so is the answer. At most
+20 are kept. The call record then says how many were dropped and why, in `proposals_dropped` and
+`proposals_problem` (for example `"1 proposed finding did not match the contract."`); both are
+absent when nothing was dropped. A `proposed_findings` that is not a list is dropped as one.
 
 What the core does with them:
 
