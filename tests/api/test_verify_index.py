@@ -371,3 +371,22 @@ def test_index_of_an_unreadable_result_cannot_be_recomputed(
     assert {"field": "index.inputs", "stored": "unreadable", "recomputed": None} in verification[
         "differences"
     ]
+
+
+def test_index_of_a_decision_whose_policy_is_unreadable_cannot_be_recomputed(
+    client: TestClient, plugin_hosts: FakePluginHosts, db: Session
+) -> None:
+    created = _flagged(client, plugin_hosts)
+    with tampering(db):
+        db.execute(
+            update(PolicyVersion)
+            .where(PolicyVersion.version == created["policy_version"])
+            .values(document={"channels": "not a list"})
+        )
+
+    verification = _verify(client, created["id"])
+
+    assert verification["status"] == "mismatch"
+    assert {"field": "index.inputs", "stored": "unreadable", "recomputed": None} in verification[
+        "differences"
+    ]

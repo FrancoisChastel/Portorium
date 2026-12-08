@@ -285,17 +285,25 @@ Properties:
 
 - **Reproducible.** Anyone who holds the seed can recompute a past draw.
 - **Unpredictable.** Without the seed, nobody can tell whether a declaration will be selected.
-- **Stable across amendments.** The draw depends on the declaration identifier only, not on its
-  version or content, and resubmitting does not give a second chance. Each version is compared
+- **One draw per declaration.** The draw depends on the declaration identifier only, not on its
+  version or content, so resubmitting or amending gives no second draw. Each version is compared
   with the rate of its own segment under the policy it is decided with: an amendment that keeps
-  the segment and the rate keeps the selection, but one that moves the declaration to a segment
-  with another rate, or a new policy with another rate, can change it. Statistics count each
-  declaration once, at one version; see the decision index in `architecture.md`.
+  the segment and the rate keeps the selection, but one into a segment with a lower rate, or
+  decided under a policy with a lower rate, can leave that version unselected.
 - **Independent of every other layer.** The draw is computed for every declaration, whether or not a
   rule fired or a signal was high. Nothing filters declarations before the draw.
 
 The seed must be at least 32 bytes. It is a secret: a decision records the seed's public identifier
 (`seed_id`), never the seed.
+
+**What an amendment can still do.** In statistics, selection is sticky: a declaration selected at
+any version stays in the control group, counted once at its first selected version (see "The
+decision index" in `architecture.md`), so amendments do not bias the control group. The decision
+itself is not sticky. An amendment into a segment with a lower rate can unselect the new version
+and lower its channel, and a declaration lodged again under a new identifier gets a fresh draw.
+Deployments should refuse amendments after a channel has been assigned, in the declaration
+system. The core lists the declarations amended after a control channel, for analysts. Making
+selection sticky in the engine would change how decisions are made and needs an ADR.
 
 ### Segments and rates
 

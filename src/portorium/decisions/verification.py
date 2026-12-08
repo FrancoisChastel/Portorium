@@ -5,7 +5,7 @@ Three independent checks:
 * **binding** — the row, its policy and its rule versions still match the
   hashes written to the audit log when they were created;
 * **index** — the decision's rows in the decision index are exactly those
-  its stored result gives, so statistics count what was decided;
+  its stored result gives, by the derivation version its fact records;
 * **replay** — the pure engine, run again on the stored snapshot, rule
   versions, signals and policy version, gives the stored result. Today's
   rules, plugins and policy play no part.

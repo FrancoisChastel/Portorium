@@ -73,27 +73,34 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **Decision index.** Every decision now writes, in the transaction that stores it, narrow
   append-only rows that statistics can query: a fact row (declaration and version, `decided_at`,
   policy version, rule set, the draw's segment, rate and selection, baseline and final channel and
-  control type, basis layer), one row per rule hit, and one row per score received, signal
-  expected but not received, or plugin call that gave neither, with the call's status and whether
-  a threshold was met. Sets of rule versions evaluated together are stored once in `rule_sets`.
-  See "The decision index" in `docs/architecture.md`.
-- **Database migration 0004.** The tables `rule_sets`, `decision_facts`, `decision_rule_hits`,
-  `decision_signal_scores`, `daily_count_days`, `daily_decision_counts` and
-  `daily_rule_hit_counts`. On PostgreSQL, triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` on all
-  seven. **The upgrade backfills the index of every decision already stored**, in batches of
-  1,000, within the migration's transaction. On a shared development machine with PostgreSQL 17 on
-  the same host it indexed 50,000 decisions in 4 to 6 seconds and 200,000 in 45 seconds, between
-  4,500 and 13,000 decisions a second depending on load: plan for one to four minutes per million
-  decisions. Stop the service while it runs: a decision that an older version writes during the
-  backfill gets no index rows, and verification then reports it as a mismatch.
-- **Control-group unit.** The control group counts each declaration once, at the version that was
-  inspected or else at the highest version decided by `as_of`, and with that version's segment,
-  rate and selection.
-- **Daily counts.** `portorium index aggregate --through YYYY-MM-DD` counts decisions (by policy
-  version, rule set, segment, selection, channel and control type) and rule hits (with the hits
-  the random draw also selected) for every closed UTC day not counted yet. A day closes ten
-  minutes after midnight UTC, is counted once and never changed, and the command is safe to run
-  again. Statistics take `as_of` and give the same figures whether or not days were counted.
+  control type, basis layer, `index_version`), one row per rule hit, and one row per score
+  received, signal expected but not received, or plugin call that gave neither, with the call's
+  status and whether the score meets any of the policy's thresholds on that signal. Sets of rule
+  versions evaluated together are stored once in `rule_sets`. Foreign keys tie every row to its
+  decision. If writing the index fails, the decision is not stored. See "The decision index" in
+  `docs/architecture.md`.
+- **Database migration 0004.** The tables `rule_sets`, `decision_facts`, `decision_rule_hits` and
+  `decision_signal_scores`. On PostgreSQL, triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` on
+  all four. **The upgrade indexes every decision already stored**, in batches of 1,000, then
+  builds the secondary indexes. On a shared development machine with PostgreSQL 17 on the same
+  host it indexed 50,000 decisions in 6 to 7 seconds and 200,000 in 30 seconds, about 6,500 to
+  8,500 decisions a second: plan for two to three minutes per million decisions. Before
+  upgrading:
+  - **stop every instance of the previous version, and run none after the upgrade**: a decision
+    that an older instance writes gets no index rows, and verification reports it as a mismatch;
+  - the migration runs in **one transaction**; a stored decision that cannot be read stops it,
+    with a message naming the decision, and nothing is changed;
+  - grant the service's database role `SELECT` and `INSERT` on the four new tables.
+- **`portorium index backfill`.** Indexes every stored decision that has no index rows, oldest
+  first, and prints how many it indexed. It repairs decisions written by an older instance during
+  or after the upgrade, and is safe to run again.
+- **Control-group unit.** A declaration is in the control group as of `as_of` if any of its
+  versions decided by then was selected. It counts once, at its first selected version, whose
+  segment and rate give its weight; its outcome is its latest inspection at any version, and a
+  member without one is non-response.
+- **Amendments after a control channel.** A query lists the declarations with a version decided
+  after an earlier version received a control channel, with both versions' channels, segments
+  and selection, for analysts.
 
 ### Changed
 
@@ -102,12 +109,14 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - `POST /v1/decisions/{id}/verify` makes a third check: a decision's rows in the decision index
   must be exactly those its stored result gives. A missing, extra or different row is a
   `mismatch`, with differences named `index.rule_set`, `index.decision_facts`,
-  `index.decision_rule_hits`, `index.decision_signal_scores`, or `index.inputs` when the decision's
-  policy cannot be read. A decision whose stored result was rewritten now also reports the index
-  rows that no longer match it.
+  `index.decision_rule_hits`, `index.decision_signal_scores`, or `index.inputs` when the decision
+  cannot be indexed. These names are stable. Each decision is checked against the derivation
+  version its fact records, and an index-only mismatch does not add `engine_version`. A decision
+  whose stored result was rewritten now also reports the index rows that no longer match it.
 - `docs/decision-policy.md` now states that an amendment keeps its draw but is selected against
-  the rate of its own segment, so it can change selection when it changes segment or rate. The
-  behaviour is that of 0.1.
+  the rate of its own segment, so an amendment into a segment with a lower rate can leave that
+  version unselected, and that a declaration lodged under a new identifier gets a new draw.
+  Deployments should refuse amendments after a channel is assigned. The behaviour is that of 0.1.
 
 ## [0.1.0] - Unreleased
 

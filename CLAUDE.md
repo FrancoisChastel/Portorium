@@ -37,7 +37,7 @@ src/portorium/
 ├── declarations/   canonical declaration model (the only shape the core reasons about)
 ├── rules/          expression language, feature catalogue, evaluator, lifecycle, API
 ├── decisions/      policy document, sampler, pure decision engine, stored decisions, API
-├── index/          decision index: rows per decision, control-group unit, daily counts
+├── index/          decision index: rows per decision, control-group unit, amendment flag
 ├── plugins/        contract (manifest, signal protocol), registry, HTTP client, API
 ├── audit/          hash-chained append-only log
 ├── outcomes/       finding taxonomy: document, validation, versions and API

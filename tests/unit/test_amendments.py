@@ -147,3 +147,7 @@ def test_nothing_is_listed_without_decisions(session: Session) -> None:
     store_policies(session)
 
     assert amended_after_control(session, _at(0)) == []
+
+
+def test_nothing_is_listed_before_any_policy_exists(session: Session) -> None:
+    assert amended_after_control(session, _at(0)) == []
