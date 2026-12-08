@@ -40,6 +40,7 @@ dev = [
   "pytest>=8.3",
   "pytest-cov>=6.0",
   "ruff>=0.9",
+  "statsmodels>=0.15.0",
 ]
 
 [build-system]
@@ -68,6 +69,11 @@ python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 files = ["src", "tests", "examples"]
+
+[[tool.mypy.overrides]]
+# Test-only references for the statistics: they ship no type information.
+module = ["scipy", "scipy.*", "statsmodels", "statsmodels.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
