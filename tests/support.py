@@ -57,6 +57,7 @@ def settings_values(**overrides: Any) -> dict[str, Any]:
         "plugin_allowed_hosts": [],
         "plugin_token_ttl_seconds": 900,
         "max_request_bytes": 1_000_000,
+        "document_reference_schemes": "https,urn",
     }
     return base | overrides
 
