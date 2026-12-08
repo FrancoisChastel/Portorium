@@ -17,3 +17,4 @@ To propose a decision, copy `0000-template.md`, give it the next number, and ope
 | [0008](0008-signals-and-aggregations-as-rule-inputs.md) | Plugin signals and aggregations over lines as rule inputs |
 | [0009](0009-assistant-protocol.md) | One streaming protocol for assistant plugins |
 | [0010](0010-console-in-the-core-repository.md) | A web console in the core repository, served by the API |
+| [0011](0011-settings-and-languages.md) | Display settings, control-type configuration and languages as audited data |

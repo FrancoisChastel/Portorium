@@ -426,6 +426,125 @@ table.words td:last-child { color: var(--ink); }
 .rep-side .b svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; }
 .rep-side p { margin: 6px 0 0; font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; color: #3B3E45; line-height: 1.5; }
 
+
+/* revision 3: inspection without chat */
+.ui .lang { display: inline-flex; border: 1px solid var(--r); font-size: 12.5px; font-weight: 600; }
+.ui .lang span { padding: 4px 8px; color: var(--m); }
+.ui .lang span.on { background: var(--i); color: #fff; }
+.ui .ins3 { display: grid; grid-template-columns: 1fr 470px; min-height: 720px; }
+.ui .ins3-left { padding: 16px 22px 24px; border-right: 1px solid var(--r); position: relative; }
+.ui .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--i); margin-bottom: 14px; }
+.ui .tabs span { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; font-size: 14.5px; color: var(--m); }
+.ui .tabs span.on { color: var(--i); font-weight: 600; box-shadow: inset 0 -3px 0 var(--i); }
+.ui .tabs .cnt { font-family: var(--mono); font-size: 11.5px; background: var(--s2); padding: 0 6px; border-radius: 999px; color: var(--i2); }
+.ui table.ed { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--s); border: 1px solid var(--r); }
+.ui table.ed th { text-align: left; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--m); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--i); background: var(--p); }
+.ui table.ed td { padding: 0; border-bottom: 1px solid var(--r); }
+.ui table.ed td .c { display: block; padding: 10px 10px; font-family: var(--mono); font-size: 13.5px; white-space: nowrap; }
+.ui table.ed td .c.txt { font-family: var(--sans); font-size: 14px; white-space: normal; }
+.ui table.ed td.r .c { text-align: right; }
+.ui table.ed td .c.edit { box-shadow: inset 0 0 0 1px transparent; }
+.ui table.ed td .c.focus { box-shadow: inset 0 0 0 2px var(--a); background: #EEF3FF; }
+.ui table.ed td .c.fixed { background: #EEF3FF; }
+.ui table.ed td .c s { color: var(--m); font-size: 12px; margin-right: 6px; }
+.ui table.ed td .c.flag { background: #FFF6E5; }
+.ui .corrpop { position: absolute; right: 22px; top: 176px; width: 470px; background: var(--s); border: 1px solid var(--i); box-shadow: 0 24px 48px -24px rgba(21, 23, 28, .55); z-index: 2; }
+.ui .corrpop::before { content: ""; position: absolute; top: -7px; right: 70px; width: 12px; height: 12px; background: var(--s); border-left: 1px solid var(--i); border-top: 1px solid var(--i); transform: rotate(45deg); }
+.ui .cp-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--r); }
+.ui .cp-head .label { display: block; margin-bottom: 4px; }
+.ui .cp-head b { font-family: var(--mono); font-size: 16px; }
+.ui .cp-head .diff { font-family: var(--mono); font-size: 12px; background: #FBE7DF; color: #9A3412; padding: 1px 6px; margin-left: 8px; }
+.ui .cp-body { padding: 12px 16px; display: grid; gap: 8px; }
+.ui .cp-body > p { font-size: 13.5px; color: var(--i2); }
+.ui .opt3 { display: grid; grid-template-columns: 20px 1fr; gap: 10px; padding: 10px 12px; border: 1px solid var(--r); font-size: 13.5px; }
+.ui .opt3.on { border: 2px solid var(--i); padding: 9px 11px; }
+.ui .opt3 .rad { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--m); margin-top: 1px; }
+.ui .opt3.on .rad { border: 5px solid var(--i); }
+.ui .opt3 b { font-size: 14.5px; }
+.ui .opt3 .code { font-family: var(--mono); font-size: 11.5px; color: var(--m); margin-left: 6px; }
+.ui .opt3 span.d { display: block; color: var(--m); font-size: 12.5px; margin-top: 2px; }
+.ui .tagsug { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #F1EEFF; color: #5B3CC4; margin-left: 6px; }
+.ui .sev { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #FBE7DF; color: #9A3412; margin-left: 4px; }
+.ui .cp-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--r); }
+.ui .ins3-right { background: #F6F5F0; padding: 16px 18px 20px; display: grid; gap: 14px; align-content: start; }
+.ui .grp-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.ui .grp-h b { font-size: 15px; }
+.ui .grp-h span { font-size: 12.5px; color: var(--m); }
+.ui .aic { background: #FBFCFF; border: 1.5px dashed #7C8FE0; padding: 12px 14px; }
+.ui .aic .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ui .aic .conf { margin-left: auto; font-family: var(--mono); font-size: 12px; color: #5B3CC4; }
+.ui .aic b { display: block; font-size: 15px; margin: 6px 0 2px; }
+.ui .aic .d { font-size: 13.5px; color: var(--i2); }
+.ui .aic .acts { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+.ui .aic .acts small { color: var(--m); font-size: 12px; }
+.ui .fcard { background: var(--s); border: 1px solid var(--r); border-left: 4px solid #C2410C; padding: 11px 13px; }
+.ui .fcard .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ui .fcard .code { font-family: var(--mono); font-size: 11.5px; color: var(--m); }
+.ui .fcard b { display: block; font-size: 15px; margin: 5px 0 2px; }
+.ui .fcard .sum { font-family: var(--mono); font-size: 12.5px; color: var(--i2); }
+.ui .assist { background: var(--s); border: 1px solid #C9BFF5; padding: 12px 14px; }
+.ui .assist .hd { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--i2); margin-bottom: 8px; }
+.ui .assist .hd b { color: #5B3CC4; }
+.ui .assist .box { border: 1px solid var(--r); background: var(--p); padding: 10px 12px; font-size: 14px; min-height: 48px; }
+.ui .assist .row3 { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.ui .assist .row3 small { color: var(--m); font-size: 12px; }
+.ui .btn.ai { background: #5B3CC4; color: #fff; border: 1px solid #5B3CC4; }
+.ui .cand { border: 1px solid var(--r); padding: 10px 12px; background: var(--s); }
+.ui .cand .top { display: flex; align-items: center; gap: 8px; }
+.ui .cand .top .conf { margin-left: auto; font-family: var(--mono); font-size: 12px; color: #5B3CC4; }
+.ui .cand .m { font-size: 12.5px; color: var(--i2); margin: 6px 0 8px; }
+.ui .cand .m mark { background: var(--hl); padding: 0 2px; }
+.ui .alts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--m); }
+.ui .alts span.a { border: 1px solid var(--r); background: var(--s); padding: 2px 8px; color: var(--i2); }
+.ui .addtile { border: 1.5px dashed #C9C6BB; padding: 10px 12px; display: grid; gap: 8px; }
+.ui .addtile .r1 { display: flex; gap: 8px; }
+.ui .addtile .r2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--m); }
+.ui .addtile .r2 span.a { border: 1px solid var(--r); background: var(--s); padding: 3px 9px; color: var(--i2); font-size: 12.5px; }
+
+/* finding form (builder), tablet */
+.ui .bld { display: grid; grid-template-columns: 1fr 290px; gap: 0; }
+.ui .bld-main { padding: 18px 20px 0; }
+.ui .bc { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--m); margin-bottom: 14px; }
+.ui .bc b { background: #EEF3FF; color: #1E40AF; padding: 2px 8px; font-weight: 600; }
+.ui .fg { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+.ui .fld .lab { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+.ui .fld .lab em { color: #C2410C; font-style: normal; }
+.ui .fld .lock { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 500; color: var(--i2); border: 1px solid var(--r); padding: 1px 7px; border-radius: 999px; }
+.ui .fld .unl { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--a); }
+.ui .fld .in2 { height: 44px; display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--r); background: var(--s); font-family: var(--mono); font-size: 15px; }
+.ui .fld .in2.ro { background: var(--s2); color: var(--i2); }
+.ui .fld .in2.act { border: 1.5px solid var(--i); }
+.ui .fld .hint2 { font-size: 12px; color: var(--m); margin-top: 4px; }
+.ui .fld .pend { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--i2); margin-top: 6px; }
+.ui .fld .pend i { width: 16px; height: 16px; border: 1.5px solid var(--m); display: inline-block; }
+.ui .bld-foot { display: flex; align-items: center; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--r); margin-top: 16px; }
+.ui .bld-foot .sp { flex: 1; }
+.ui .bld-side { background: #F6F5F0; border-left: 1px solid var(--r); padding: 18px 16px; }
+.ui .bld-side .label { display: block; margin-bottom: 8px; }
+.ui .prev { background: var(--s); border: 1px solid var(--r); border-left: 4px solid #C2410C; padding: 12px 14px; }
+.ui .prev b { display: block; font-size: 15px; }
+.ui .prev .sum { font-family: var(--mono); font-size: 12.5px; color: var(--i2); margin-top: 6px; }
+
+/* validate and close */
+.ui .strip { display: grid; grid-template-columns: repeat(6, 1fr); border: 1px solid var(--r); background: var(--s); margin-top: 16px; }
+.ui .strip div { padding: 12px 14px; border-left: 1px solid var(--r); }
+.ui .strip div:first-child { border-left: 0; }
+.ui .strip b { display: block; font-family: var(--mono); font-size: 18px; margin-top: 2px; }
+.ui .strip .ok b { color: var(--ok); }
+.ui .strip .bad b { color: #9A3412; }
+.ui .rej { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 10px 12px; margin-top: 8px; background: var(--s2); font-size: 13.5px; color: var(--i2); }
+.ui .rej b { color: var(--i); font-weight: 600; }
+.ui .crow { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 10px 0; border-top: 1px solid var(--r); font-size: 14px; align-items: start; }
+.ui .crow .v { font-family: var(--mono); font-size: 13px; color: var(--i2); }
+.ui .crow .why { font-size: 13px; color: var(--i2); margin-top: 3px; }
+.ui .adm { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--s2); color: var(--i2); }
+.ui .docs { display: grid; gap: 0; }
+.ui .dline { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; padding: 9px 0; border-top: 1px solid var(--r); font-size: 14px; align-items: center; }
+.ui .dline .ck { width: 20px; height: 20px; border: 1.5px solid var(--m); display: grid; place-items: center; }
+.ui .dline .ck.on { background: var(--i); border-color: var(--i); color: #fff; }
+.ui .dline .mono { font-size: 12.5px; color: var(--m); }
+.ui .scan { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin-top: 10px; padding: 10px 12px; background: var(--s2); font-size: 13.5px; }
+
 /* S6 rule */
 .ui .rule-grid { display: grid; grid-template-columns: 1fr 440px; gap: 24px; margin-top: 20px; align-items: start; }
 .ui .sentence { padding: 20px 22px; }
@@ -492,9 +611,9 @@ table.words td:last-child { color: var(--ink); }
   <div>
     <div class="kicker">Portorium 0.2 · console · UX concept</div>
     <h1>The declaration at the centre,<br>in words everyone understands</h1>
-    <p class="lede">How the console should work before any of it is built: who uses it, the principles every screen follows, how it is organised, and six key screens redrawn in the direction you chose, including the inspection done on the go. Nothing here is final until you have reviewed it.</p>
+    <p class="lede">How the console should work before any of it is built: who uses it, the principles every screen follows, how it is organised, and six key screens redrawn in the direction you chose. Revision 3 rebuilds the inspection on the prototype's findings approach, with no chat. Nothing here is final until you have reviewed it.</p>
   </div>
-  <div class="stamp"><b>For review · revision 2</b><br>8 December 2026<br>Direction A · verdicts C · colours A</div>
+  <div class="stamp"><b>For review · revision 3</b><br>8 December 2026<br>Direction A · verdicts C · colours A</div>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -558,7 +677,7 @@ table.words td:last-child { color: var(--ink); }
     <li><div><b>Plain words first, codes second</b><p>Short sentences and everyday words. Codes, identifiers and field names stay available, smaller, for those who need them.</p></div><span class="eg">Not <code>importer.age_months &lt; 6</code> but <i>registered 3 months ago; the rule looks for less than 6</i>.</span></li>
     <li><div><b>Never rely on colour alone</b><p>Channel colour always comes with the channel name and an instruction; results come with an icon and a word. It also works in print and for colour-blind users.</p></div></li>
     <li><div><b>One screen, one main action</b><p>Each screen has a single dark button for the thing you came to do. Everything else is secondary.</p></div></li>
-    <li><div><b>Capture as you go, sign once</b><p>Findings are added during the inspection: from the officer's own corrections, from services' suggestions, from the assistant, or from the WCO-aligned list. The end is one review, and the report writes itself.</p></div></li>
+    <li><div><b>Correct, confirm, describe, then validate</b><p>Findings come from correcting the declaration, from confirming automatic findings, from one sentence in AI assist, or from the findings list. The last step is one review, and the report writes itself.</p></div></li>
     <li><div><b>Numbers as honest sentences</b><p>The verdict first, then the range in words, then the count it rests on. Below the minimum, say so instead of showing a number.</p></div><span class="eg"><i>Finds problems 2.6 times more often than random checks — probably between 1.9 and 3.4 times.</i></span></li>
     <li><div><b>Technical detail on request</b><p>Before random selection, draw values, services called, replay: all one click away under "How this decision was made", open by default only for auditors.</p></div></li>
     <li><div><b>Protect what we measure</b><p>Random checks are how every statistic is measured. An officer should inspect a randomly selected declaration exactly like any other, so the officer's screen does not say a declaration was picked at random. <a href="#q1">Your decision, Q1.</a></p></div></li>
@@ -604,7 +723,7 @@ table.words td:last-child { color: var(--ink); }
     <p>Highlighted steps are the screens drawn below.</p></div></div>
   <div class="journeys indent">
     <div class="journey"><h3>Officer<small>inspect and report</small></h3>
-      <ol class="steps"><li class="key">Home: results to record</li><li class="key"><span>Declaration: what to do and why</span></li><li class="key"><span>Inspect on the go: correct, accept suggestions, tell the assistant</span></li><li class="key"><span>Finish: review, add what is missing, comment, intelligence signal</span></li><li class="key"><span>Sign: the report is created</span></li></ol></div>
+      <ol class="steps"><li class="key">Home: results to record</li><li class="key"><span>Declaration: what to do and why</span></li><li class="key"><span>Inspect: correct values, confirm or reject automatic findings, describe the rest</span></li><li class="key"><span>Validate and close: review, add what is missing, observations, intelligence signal</span></li><li class="key"><span>Sign: the report is created</span></li></ol></div>
     <div class="journey"><h3>Analyst<small>improve a weak rule</small></h3>
       <ol class="steps"><li>Home: rules to review</li><li class="key"><span>Rule: "can't tell yet"</span></li><li><span>Open flagged declarations</span></li><li><span>New version</span></li><li><span>Try it on past declarations</span></li><li><span>Submit for approval</span></li></ol></div>
     <div class="journey"><h3>Approver<small>check a change</small></h3>
@@ -747,167 +866,217 @@ table.words td:last-child { color: var(--ink); }
 
   <!-- S3 -->
   <figure class="screen">
-    <figcaption class="screen-cap"><span class="kicker">Screen 3</span><h3>Inspecting, on the go: findings add themselves</h3>
-      <p>The inspection mode, on a tablet in the inspection area. The officer corrects what they see: change a value and the matching finding is added. Services' suggestions arrive in the findings column with Add or Dismiss. The assistant takes a typed or dictated sentence and turns it into a correction or a finding. Everything is saved as you go; nothing is final until it is signed.</p></figcaption>
-    <div class="frame" style="width:max-content;max-width:100%"><div class="ui tab-land">
+    <figcaption class="screen-cap"><span class="kicker">Screen 3</span><h3>Inspecting: correct, confirm, describe</h3>
+      <p>The inspection works on a tablet or a desktop, and is built on the prototype's approach. On the left, the declaration can be edited: correcting a value opens a panel that proposes the matching finding, or an administrative correction that needs a justification. On the right, the findings: automatic ones from AI services to confirm or reject, the officer's own, and the AI assist box that turns one sentence into a proposed, pre-filled finding. There is no chat.</p></figcaption>
+    <div class="frame"><div class="ui">
       <div class="ibar">
         <span class="back"><svg class="i"><use href="#i-chev"/></svg>Back</span>
         <div class="t"><b>Inspecting D-2026-000184</b><span><span class="ch c1">Orange</span>· scan the goods · Harbourline Trading Ltd</span></div>
-        <span class="timer"><svg class="i" style="width:16px"><use href="#i-clock"/></svg>Started 10:58 · saved just now</span>
-        <button class="btn pri">Finish and review <svg class="i"><use href="#i-chev"/></svg></button>
+        <span class="timer"><span class="lang"><span class="on">EN</span><span>FR</span></span>&nbsp;&nbsp;<svg class="i" style="width:16px"><use href="#i-clock"/></svg>Started 10:58 · saved</span>
+        <button class="btn pri">Validate and close · 1 to review <svg class="i"><use href="#i-chev"/></svg></button>
       </div>
-      <div class="ins">
-        <div class="ins-left">
-          <h5>The goods as you find them</h5>
-          <p class="help">Tap a value to correct it. The matching finding is added for you.</p>
-          <div class="rstrip"><span><span class="mk sm">1</span>New importer, low-value footwear</span><span><span class="mk sm">2</span>Price unusually low (valuation service)</span></div>
-          <div class="lc">
-            <div class="lc-h"><span class="n">Line 1</span>Men's leather shoes <span class="mk sm">1</span><span class="mk sm">2</span></div>
-            <div class="lc-g">
-              <div class="f tap"><span class="label">HS code</span><span class="v">6403.99</span></div>
-              <div class="f tap"><span class="label">Origin</span><span class="v">CN</span></div>
-              <div class="f tap"><span class="label">Quantity</span><span class="v">4,200 pairs</span></div>
-              <div class="f tap"><span class="label">Weight</span><span class="v">8,690 kg</span></div>
-              <div class="f fixed"><span class="label">Value (USD)</span><span class="v"><s>12,600.00</s> <b>31,500.00</b></span><span class="by"><svg class="i" style="width:12px;height:12px"><use href="#i-pen"/></svg>Corrected · 11:09</span></div>
+      <div class="ins3">
+        <div class="ins3-left">
+          <div class="tabs"><span class="on">Goods <span class="cnt">3</span></span><span>Parties</span><span>Documents <span class="cnt">4</span></span><span>Scanner</span><span>What to check <span class="cnt">2</span></span></div>
+          <p class="muted" style="font-size:13.5px;margin-bottom:10px !important">Click or tap any value to correct it to what you found. Highlighted cells are where the reasons point.</p>
+          <table class="ed">
+            <thead><tr><th>#</th><th>Goods</th><th>HS code</th><th>Origin</th><th style="text-align:right">Quantity</th><th style="text-align:right">Weight</th><th style="text-align:right">Value (USD)</th></tr></thead>
+            <tbody>
+              <tr><td><span class="c">1</span></td><td><span class="c txt">Men's leather shoes</span></td><td><span class="c flag">6403.99</span></td><td><span class="c">CN</span></td><td class="r"><span class="c">4,200 pairs</span></td><td class="r"><span class="c">8,690 kg</span></td><td class="r"><span class="c focus"><s>12,600.00</s>31,500.00</span></td></tr>
+              <tr><td><span class="c">2</span></td><td><span class="c txt">Sports shoes, textile upper</span></td><td><span class="c flag">6402.19</span></td><td><span class="c">CN</span></td><td class="r"><span class="c">1,800 pairs</span></td><td class="r"><span class="c">3,050 kg</span></td><td class="r"><span class="c flag">4,100.00</span></td></tr>
+              <tr><td><span class="c">3</span></td><td><span class="c txt">Leather handbags</span></td><td><span class="c">4202.21</span></td><td><span class="c">VN</span></td><td class="r"><span class="c">600 pieces</span></td><td class="r"><span class="c">960 kg</span></td><td class="r"><span class="c">1,720.00</span></td></tr>
+            </tbody>
+          </table>
+          <div class="addline" style="margin-top:10px"><svg class="i"><use href="#i-plus"/></svg>Add goods found that are not declared</div>
+          <div class="corrpop">
+            <div class="cp-head"><span class="label">Correcting line 1 · value</span><b>12,600.00 → 31,500.00 USD</b><span class="diff">+150%</span></div>
+            <div class="cp-body">
+              <p>Which finding is this?</p>
+              <div class="opt3 on"><span class="rad"></span><div><b>Under-valuation (price)</b><span class="code">VAL.001</span><span class="tagsug">Best match</span><span class="sev">High</span><span class="d">The declared price is lower than the real price.</span></div></div>
+              <div class="opt3"><span class="rad"></span><div><b>Other valuation finding</b><span class="code">VAL.010</span></div></div>
+              <div class="opt3"><span class="rad"></span><div><b>Administrative correction, no finding</b><span class="d">A typing error, a unit, a clerical fix. Needs a justification.</span></div></div>
+              <p style="margin-top:6px !important;font-weight:600;color:var(--i)">How do you know the real value?</p>
+              <div class="chips"><span class="chip on"><svg class="i"><use href="#i-doc"/></svg>Another invoice found</span><span class="chip">Price list</span><span class="chip">Market price</span><span class="chip">Other</span></div>
             </div>
+            <div class="cp-foot"><button class="btn sec sm">Cancel</button><button class="btn pri sm">Confirm correction and finding</button></div>
           </div>
-          <div class="lc">
-            <div class="lc-h"><span class="n">Line 2</span>Sports shoes, textile upper <span class="mk sm">1</span><span class="mk sm">2</span></div>
-            <div class="lc-g">
-              <div class="f tap"><span class="label">HS code</span><span class="v">6402.19</span></div>
-              <div class="f tap"><span class="label">Origin</span><span class="v">CN</span></div>
-              <div class="f tap"><span class="label">Quantity</span><span class="v">1,800 pairs</span></div>
-              <div class="f tap"><span class="label">Weight</span><span class="v">3,050 kg</span></div>
-              <div class="f tap"><span class="label">Value (USD)</span><span class="v">4,100.00</span></div>
-            </div>
-          </div>
-          <div class="lc">
-            <div class="lc-h"><span class="n">Line 3</span>Leather handbags</div>
-            <div class="lc-g">
-              <div class="f tap"><span class="label">HS code</span><span class="v">4202.21</span></div>
-              <div class="f tap"><span class="label">Origin</span><span class="v">VN</span></div>
-              <div class="f tap"><span class="label">Quantity</span><span class="v">600 pieces</span></div>
-              <div class="f tap"><span class="label">Weight</span><span class="v">960 kg</span></div>
-              <div class="f tap"><span class="label">Value (USD)</span><span class="v">1,720.00</span></div>
-            </div>
-          </div>
-          <div class="addline"><svg class="i"><use href="#i-plus"/></svg>Add goods you found that are not declared</div>
         </div>
-        <div class="ins-right">
-          <h5>Findings <span>1 added · 1 suggested</span></h5>
-          <div class="fl">
-            <div class="fi">
-              <span class="srcb corr"><svg class="i"><use href="#i-pen"/></svg>From your correction</span>
-              <b>Undervaluation · line 1</b>
-              <span class="d">Declared 12,600.00 → found 31,500.00 USD (<strong>+18,900.00</strong>)</span>
-              <div class="ev"><svg class="i" style="width:15px;height:15px"><use href="#i-doc"/></svg>Evidence: another invoice found, 7.50 USD per pair</div>
-            </div>
-            <div class="fi sug">
-              <span class="srcb svc"><svg class="i"><use href="#i-spark"/></svg>Suggested by the valuation service</span>
-              <b>Undervaluation · line 2</b>
-              <span class="d">Price per pair is 71% below the usual for this footwear. Check the invoice for line 2.</span>
-              <div class="acts"><button class="btn pri sm"><svg class="i" style="width:15px"><use href="#i-plus"/></svg>Add</button><button class="btn sec sm">Dismiss</button></div>
-            </div>
-            <div class="chat">
-              <div class="bub me">second invoice in container MSKU1234567, 7.50 per pair for the leather shoes</div>
-              <div class="bub as"><span class="srcb ai"><svg class="i"><use href="#i-spark"/></svg>Assistant</span><br>I corrected <b>line 1</b> to <b>31,500.00 USD</b> (7.50 × 4,200 pairs) and added the invoice as evidence.<div class="done"><svg class="i" style="width:14px;height:14px;stroke-width:2.4"><use href="#i-check"/></svg>Applied by you · Undo</div></div>
+        <div class="ins3-right">
+          <div>
+            <div class="grp-h"><b>Automatic findings · to review</b><span>1</span></div>
+            <div class="aic">
+              <div class="top"><span class="srcb svc"><svg class="i"><use href="#i-spark"/></svg>Valuation service</span><span class="conf">confidence 82%</span></div>
+              <b>Under-valuation (price) · line 2</b>
+              <span class="d">Price per pair is 71% below the usual for leather and sports footwear from CN.</span>
+              <div class="acts"><button class="btn pri sm"><svg class="i" style="width:15px"><use href="#i-check"/></svg>Confirm</button><button class="btn sec sm">Reject…</button><small>Rejecting asks for a reason.</small></div>
             </div>
           </div>
-          <div class="askbar">
-            <div class="ask"><svg class="i"><use href="#i-spark"/></svg>Tell the assistant what you found…</div>
-            <div class="mic" aria-label="Dictate"><svg class="i"><use href="#i-mic"/></svg></div>
-            <div class="wco"><svg class="i"><use href="#i-search"/></svg>Add from the WCO findings list</div>
+          <div>
+            <div class="grp-h"><b>Your findings</b><span>2</span></div>
+            <div style="display:grid;gap:8px">
+              <div class="fcard"><div class="top"><span class="code">VAL.001</span><span class="srcb corr"><svg class="i"><use href="#i-pen"/></svg>From your correction</span></div><b>Under-valuation (price)</b><span class="sum">Line 1: USD 12,600.00 declared, est. 31,500.00</span></div>
+              <div class="fcard" style="border-left-color:#B45309"><div class="top"><span class="code">IPR.001</span><span class="srcb ai"><svg class="i"><use href="#i-spark"/></svg>From AI assist</span></div><b>Counterfeit trademark</b><span class="sum">Line 1: 200 pairs, brand logo without authorisation</span></div>
+            </div>
+          </div>
+          <div class="assist">
+            <div class="hd"><svg class="i" style="color:#5B3CC4"><use href="#i-spark"/></svg><span><b>AI assist</b> · Describe what you found. The closest finding is proposed and pre-filled.</span></div>
+            <div class="box">invoice and packing list give different weights for line 2</div>
+            <div class="row3"><button class="btn ai sm"><svg class="i" style="width:15px"><use href="#i-spark"/></svg>Suggest</button><small>⌘↵ to suggest · or dictate</small></div>
+            <div class="cand">
+              <div class="top"><span class="code mono" style="font-size:11.5px;color:var(--m)">PRC.002</span><b>Inconsistencies between documents</b><span class="conf">87%</span></div>
+              <p class="m">Matched: <mark>invoice</mark>, <mark>packing list</mark>, <mark>different</mark>. Will pre-fill 3 fields and keep your words as the observation.</p>
+              <button class="btn pri sm">Use this finding <svg class="i" style="width:15px"><use href="#i-chev"/></svg></button>
+              <div class="alts">Alternatives <span class="a">QTY.001 Quantity short · 35%</span></div>
+            </div>
+          </div>
+          <div class="addtile">
+            <div class="r1"><button class="btn sec sm"><svg class="i" style="width:15px"><use href="#i-plus"/></svg>Add a finding</button><button class="btn sec sm">Bulk add…</button></div>
+            <div class="r2">Often found with under-valuation: <span class="a">VAL.007 False invoice</span><span class="a">VAL.009 Split invoice</span></div>
           </div>
         </div>
       </div>
     </div></div>
-    <div class="notes"><div><b>Four ways in, one tap each</b>A correction adds its finding; a service's suggestion needs Add; the assistant needs one sentence; the WCO list needs three letters of search.</div>
-      <div><b>AI proposes, the officer decides</b>A suggestion stays dashed and purple until the officer adds it. The assistant's changes are shown, can be undone, and are recorded as applied by the officer.</div>
-      <div><b>Built for interruptions</b>Every change is saved as a draft on the server. The officer can put the tablet down, come back, or finish at a desk.</div></div>
+    <div class="notes"><div><b>Corrections find their finding</b>The panel proposes the finding that fits the field and the direction of the change (from the findings list's mappings). An administrative correction is always possible, and always needs a justification.</div>
+      <div><b>AI findings are confirmed or rejected</b>Automatic findings from services wait in their own group. Confirm opens them pre-filled; Reject asks why, which tells analysts how good each service is.</div>
+      <div><b>One sentence, not a chat</b>AI assist proposes the closest finding with its confidence, the words it matched and alternatives. Nothing is saved until the officer saves the form.</div></div>
+
+    <div style="height:28px"></div>
+    <div class="pair">
+      <div class="frame" style="width:max-content;max-width:100%"><div class="ui tab-land">
+        <div class="ibar"><span class="back"><svg class="i"><use href="#i-chev"/></svg>Findings</span><div class="t"><b>Add finding</b><span>D-2026-000184 · Harbourline Trading Ltd</span></div><span class="timer"><span class="lang"><span class="on">EN</span><span>FR</span></span></span></div>
+        <div class="bld">
+          <div class="bld-main">
+            <div class="bc">Category <svg class="i" style="width:14px"><use href="#i-chev"/></svg> Valuation <svg class="i" style="width:14px"><use href="#i-chev"/></svg> <b>Under-valuation (price) · VAL.001</b></div>
+            <div class="label" style="margin-bottom:10px">Required</div>
+            <div class="fg">
+              <div class="fld"><div class="lab">Affected line <em>*</em><span class="lock">from your correction</span></div><div class="in2 ro">Line 1 · Men's leather shoes</div></div>
+              <div class="fld"><div class="lab">Declared value <em>*</em><span class="lock">from line 1</span><span class="unl">Unlock</span></div><div class="in2 ro">12,600.00</div></div>
+              <div class="fld"><div class="lab">Currency <em>*</em><span class="lock">from declaration</span><span class="unl">Unlock</span></div><div class="in2 ro">USD</div></div>
+              <div class="fld"><div class="lab">Estimated correct value <em>*</em></div><div class="in2 act">31,500.00</div><div class="hint2">The value you believe is right.</div></div>
+              <div class="fld" style="grid-column:1 / -1"><div class="lab">Basis of estimate <em>*</em></div><div class="chips"><span class="chip on"><svg class="i"><use href="#i-doc"/></svg>Another invoice found</span><span class="chip">Price list</span><span class="chip">Market price</span><span class="chip">Other</span></div><div class="pend"><i></i>I don't have this; the risk office will complete it</div></div>
+            </div>
+            <div class="fld" style="margin-top:14px"><div class="lab">Observations <span class="muted" style="font-weight:400">optional</span></div><div class="ta" style="min-height:52px">Second invoice in container MSKU1234567: 7.50 USD per pair.</div></div>
+            <div class="fld" style="margin-top:12px"><div class="lab">Severity</div><span class="sev" style="font-size:12.5px;padding:3px 10px">High (default)</span> <span class="btn ghost sm">Change, with a reason</span></div>
+            <div class="bld-foot"><button class="btn sec sm">Back</button><span class="sp"></span><button class="btn sec sm">Save and add another</button><button class="btn pri sm">Save finding</button></div>
+          </div>
+          <aside class="bld-side"><span class="label">Live preview</span>
+            <div class="prev"><span class="mono" style="font-size:11.5px;color:var(--m)">#1 · VAL.001</span><b>Under-valuation (price)</b><span class="sev">High</span><div class="sum">Line 1: USD 12,600.00 declared, est. 31,500.00</div></div>
+            <p class="muted" style="font-size:12.5px;margin-top:12px !important">This sentence comes from the findings list's wording and goes into the report as it is.</p>
+          </aside>
+        </div>
+      </div></div>
+      <div class="notes" style="grid-template-columns:1fr;margin-top:0">
+        <div><b>The finding form, from the prototype</b>Category, then type, then fields. It opens directly at the fields when it comes from a correction, AI assist, an automatic finding or an "often found with" chip.</div>
+        <div><b>Pre-filled, never invented</b>Values taken from the declaration or the correction are locked with their source and can be unlocked. The estimate and its basis are always the officer's, with one-tap choices.</div>
+        <div><b>Nothing blocks the inspection</b>A required detail the officer cannot know can be left for the risk office to complete; the report says so.</div>
+      </div>
+    </div>
   </figure>
 
   <!-- S4 -->
   <figure class="screen">
-    <figcaption class="screen-cap"><span class="kicker">Screen 4</span><h3>Finish: review, add what is missing, sign</h3>
-      <p>The last step. Everything is filled in already: the points to check are pre-answered from the findings, the assistant has drafted the comment, and the report builds itself on the right. The officer confirms, adds anything they did not record on the go, optionally sends an intelligence signal, and signs.</p></figcaption>
+    <figcaption class="screen-cap"><span class="kicker">Screen 4</span><h3>Validate and close</h3>
+      <p>The last step, as in the prototype, completed. A summary, nothing left to review, the reasons for the inspection, the findings with their sources (including rejected suggestions and why), the corrections, how the inspection was performed, the documents checked, the observations drafted from the findings in one click, an optional intelligence signal, then Sign. The report builds itself on the right.</p></figcaption>
     <div class="frame"><div class="ui">
       <div class="bar"><div class="brand"><i></i>Portorium</div>
         <nav class="nav"><a>Home</a><a class="on">Declarations</a><a>Rules</a><a>Insights</a></nav>
         <div class="search"><svg class="i"><use href="#i-search"/></svg>Search a declaration number</div>
+        <span class="lang"><span class="on">EN</span><span>FR</span></span>
         <div class="me"><span class="av">MO</span><span>M. Okafor<small>Officer · OFF-01</small></span></div></div>
       <div class="main">
-        <div class="crumbs">Home › D-2026-000184 › <b>Finish the inspection</b></div>
-        <h4>Finish the inspection</h4>
-        <p class="sub">D-2026-000184 · Harbourline Trading Ltd · inspected 10:58 to 11:22 · 2 findings · ready to sign</p>
+        <div class="crumbs">Home › D-2026-000184 › <b>Validate and close</b></div>
+        <h4>Validate and close</h4>
+        <p class="sub">D-2026-000184 · Harbourline Trading Ltd · inspected 10:58 to 11:22</p>
+        <div class="strip">
+          <div><span class="label">Declared value</span><b>18,420.00</b></div>
+          <div class="bad"><span class="label">Found above declared</span><b>+24,250.00</b></div>
+          <div><span class="label">Findings</span><b>3</b></div>
+          <div class="ok"><span class="label">To review</span><b>0</b></div>
+          <div><span class="label">Rejected</span><b>1</b></div>
+          <div><span class="label">Time</span><b>24 min</b></div>
+        </div>
         <div class="revw">
           <div class="card">
             <div class="rsec">
               <h6>The points to check <span class="count">2 of 2 answered</span></h6>
               <p class="help">Was each reason for this inspection right? Pre-answered from your findings; change if needed.</p>
-              <div class="pt"><span class="mk">1</span><div><b>New importer, low-value footwear</b><small>Suggested from finding 1 (undervaluation of footwear)</small></div><div class="seg"><span class="on">Confirmed</span><span>Not confirmed</span><span>Not checked</span></div></div>
+              <div class="pt"><span class="mk">1</span><div><b>New importer, low-value footwear</b><small>Suggested from finding 1</small></div><div class="seg"><span class="on">Confirmed</span><span>Not confirmed</span><span>Not checked</span></div></div>
               <div class="pt"><span class="mk">2</span><div><b>Price unusually low (valuation service)</b><small>Suggested from findings 1 and 2</small></div><div class="seg"><span class="on">Confirmed</span><span>Not confirmed</span><span>Not checked</span></div></div>
             </div>
             <div class="rsec">
-              <h6>Findings <span class="count">2</span></h6>
-              <div class="frow"><div><b>1 · Undervaluation</b><span class="code">VAL · WCO valuation</span> · line 1<div class="badges"><span class="srcb corr"><svg class="i"><use href="#i-pen"/></svg>From your correction</span><span class="srcb ai"><svg class="i"><use href="#i-spark"/></svg>Evidence via the assistant</span></div><p class="muted" style="font-size:13.5px;margin-top:6px">Another invoice found: 7.50 USD per pair.</p></div>
-                <div class="amt">12,600.00 → 31,500.00<br><b>+18,900.00 USD</b></div></div>
-              <div class="frow"><div><b>2 · Undervaluation</b><span class="code">VAL · WCO valuation</span> · line 2<div class="badges"><span class="srcb svc"><svg class="i"><use href="#i-spark"/></svg>Suggested by the valuation service</span><span class="srcb you"><svg class="i"><use href="#i-check"/></svg>Added by you</span></div><p class="muted" style="font-size:13.5px;margin-top:6px">Same supplier price list: 5.25 USD per pair.</p></div>
-                <div class="amt">4,100.00 → 9,450.00<br><b>+5,350.00 USD</b></div></div>
-              <div class="tah">
-                <div class="in"><svg class="i"><use href="#i-plus"/></svg>Add a finding: <span style="font-family:var(--mono)">more</span><span class="caret"></span></div>
-                <div class="menu">
-                  <div class="opt"><div>Quantity: <mark>more</mark> goods than declared<small>Quantity or weight</small></div><span class="code">QTY</span></div>
-                  <div class="opt"><div>Goods found that are not declared<small>Quantity or weight · also: <mark>more</mark> lines</small></div><span class="code">QTY</span></div>
-                  <div class="opt"><div><mark>More</mark> than one invoice for the same goods<small>Documents</small></div><span class="code">PRC</span></div>
-                </div>
+              <h6>Findings <span class="count">3</span></h6>
+              <div class="frow"><div><b>1 · Under-valuation (price)</b><span class="code">VAL.001</span> · line 1<div class="badges"><span class="srcb corr"><svg class="i"><use href="#i-pen"/></svg>From your correction</span></div></div><div class="amt">12,600.00 → 31,500.00<br><b>+18,900.00</b></div></div>
+              <div class="frow"><div><b>2 · Under-valuation (price)</b><span class="code">VAL.001</span> · line 2<div class="badges"><span class="srcb svc"><svg class="i"><use href="#i-spark"/></svg>Valuation service</span><span class="srcb you"><svg class="i"><use href="#i-check"/></svg>Confirmed by you</span></div></div><div class="amt">4,100.00 → 9,450.00<br><b>+5,350.00</b></div></div>
+              <div class="frow"><div><b>3 · Counterfeit trademark</b><span class="code">IPR.001</span> · line 1<div class="badges"><span class="srcb ai"><svg class="i"><use href="#i-spark"/></svg>AI assist</span><span class="srcb you"><svg class="i"><use href="#i-check"/></svg>Saved by you</span></div></div><div class="amt">200 pairs</div></div>
+              <div class="rej"><span><b>Rejected:</b> Wrong HS code (apparent error), CLA.002, from the classification service. "Leather uppers confirmed on site; 6403 is right."</span><span class="btn ghost sm" style="height:auto">Reopen</span></div>
+              <div class="tah"><div class="in"><svg class="i"><use href="#i-plus"/></svg>Add a finding: search the findings list</div></div>
+            </div>
+            <div class="rsec">
+              <h6>Corrections to the declaration <span class="count">2</span></h6>
+              <div class="crow"><div><b>Line 1 · value</b><div class="v">12,600.00 → 31,500.00 USD</div></div><span class="srcb corr"><svg class="i"><use href="#i-pen"/></svg>Finding 1</span></div>
+              <div class="crow"><div><b>Exporter · name</b><div class="v">Guangzhou Stride Footwear Co. → Guangzhou Stride Footwear Co., Ltd</div><div class="why">Justification: "Full legal name, as on the invoice."</div></div><span class="adm">Administrative</span></div>
+            </div>
+            <div class="rsec">
+              <h6>How you inspected</h6>
+              <div class="chips"><span class="chip on"><svg class="i"><use href="#i-doc"/></svg>Documents</span><span class="chip on"><svg class="i"><use href="#i-scan"/></svg>Scanner</span><span class="chip on"><svg class="i"><use href="#i-box"/></svg>Opened · full</span></div>
+              <div class="scan"><span><b>Scan result</b></span><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="seg"><span>Clear</span><span class="on">Suspicious</span><span>Not done</span></div><span class="muted" style="font-size:12.5px">Entered by hand. Scanners using the WCO Unified File Format can be connected by your administrator.</span></div></div>
+            </div>
+            <div class="rsec">
+              <h6>Documents attached to the declaration <span class="count">3 of 4 checked</span></h6>
+              <div class="docs">
+                <div class="dline"><span class="ck on"><svg class="i" style="width:13px;height:13px;stroke-width:2.6"><use href="#i-check"/></svg></span><span>Commercial invoice <span class="mono">INV-HB-2611 · 2 Nov 2026</span></span><span class="muted" style="font-size:12.5px">checked</span></div>
+                <div class="dline"><span class="ck on"><svg class="i" style="width:13px;height:13px;stroke-width:2.6"><use href="#i-check"/></svg></span><span>Packing list <span class="mono">PL-2611</span></span><span class="muted" style="font-size:12.5px">checked · finding 2</span></div>
+                <div class="dline"><span class="ck on"><svg class="i" style="width:13px;height:13px;stroke-width:2.6"><use href="#i-check"/></svg></span><span>Bill of lading <span class="mono">MSCU7712045</span></span><span class="muted" style="font-size:12.5px">checked</span></div>
+                <div class="dline"><span class="ck"></span><span>Certificate of origin <span class="mono">CO-55190</span></span><span class="muted" style="font-size:12.5px">not checked</span></div>
               </div>
             </div>
             <div class="rsec">
-              <h6>Comment</h6>
-              <div class="drafted"><span class="srcb ai"><svg class="i"><use href="#i-spark"/></svg>Drafted by the assistant from your findings</span>Check it and edit as needed.</div>
-              <div class="ta2">Scanner image consistent with lines 1–3. On opening, a second invoice was found in container MSKU1234567 showing 7.50 USD per pair for line 1 and 5.25 USD per pair for line 2, against 3.00 and 2.28 declared. Line 3 matched.</div>
+              <h6>Observations</h6>
+              <div class="drafted"><span class="srcb ai"><svg class="i"><use href="#i-spark"/></svg>Drafted from your findings</span>One click; check it and edit as needed.</div>
+              <div class="ta2">Scanner image showed footwear consistent with lines 1–3, with an anomaly in container 2. On opening, a second invoice showed 7.50 USD per pair for line 1 and 5.25 for line 2 (3.00 and 2.28 declared); 200 pairs on line 1 carry a brand logo without authorisation. Line 3 matched.</div>
             </div>
             <div class="rsec">
               <div class="togrow"><span class="tog" aria-label="On"></span><div><h6 style="margin:0">Send an intelligence signal to the risk office</h6><p class="help" style="margin:0 !important">For something bigger than this declaration.</p></div></div>
               <div class="chips" style="margin-top:12px"><span class="chip on">Repeat behaviour</span><span class="chip">Possible network</span><span class="chip">New method</span><span class="chip">Other</span></div>
-              <div class="ta2" style="margin-top:10px">Second undervaluation by this importer in four days, same supplier. Suggest a rule on this supplier's footwear prices.</div>
-              <div class="hint"><svg class="i"><use href="#i-spark"/></svg><span>The assistant noticed: a problem was also found on this importer's declaration D-2026-000158 on 11 Nov.</span></div>
+              <div class="ta2" style="margin-top:10px">Second under-valuation by this importer in four days, same supplier; counterfeit goods mixed in.</div>
+              <div class="hint"><svg class="i"><use href="#i-spark"/></svg><span>A problem was also found on this importer's declaration D-2026-000158 on 11 Nov.</span></div>
             </div>
           </div>
           <aside class="card pv">
             <span class="label">The report · builds itself</span>
             <div class="mini">
               <h6>Inspection report · D-2026-000184</h6>
-              <p class="muted" style="font-size:12px;margin-bottom:8px">Version 2 · OFF-01 · M. Okafor</p>
+              <p class="muted" style="font-size:12px;margin-bottom:8px">Version 2 · OFF-01 · M. Okafor · English</p>
               <div class="row2"><span>Result</span><span class="pill bad" style="font-size:12px">Problem found</span></div>
               <div class="row2"><span>Points to check</span><b>2 confirmed</b></div>
-              <div class="row2"><span>Findings</span><b>2 · undervaluation</b></div>
-              <div class="row2"><span>Value found above declared</span><b class="num" style="color:#9A3412">+24,250.00 USD</b></div>
+              <div class="row2"><span>Findings</span><b>3 · 1 rejected</b></div>
+              <div class="row2"><span>Found above declared</span><b class="num" style="color:#9A3412">+24,250.00 USD</b></div>
+              <div class="row2"><span>Corrections</span><b>1 + 1 administrative</b></div>
               <div class="row2"><span>Intelligence signal</span><b>Repeat behaviour</b></div>
             </div>
             <p class="signnote">Signing stores the report and its fingerprint. It cannot be changed afterwards: a correction creates a new version, and both are kept.</p>
             <button class="btn pri">Sign and create the report</button>
-            <div class="speed"><svg class="i" style="width:15px"><use href="#i-clock"/></svg>Everything above was filled in for you; review takes under a minute.</div>
+            <div class="speed"><svg class="i" style="width:15px;color:var(--ok)"><use href="#i-check"/></svg>Nothing left to review.</div>
           </aside>
         </div>
       </div>
     </div></div>
-    <div class="notes"><div><b>Nothing to retype</b>Points to check, findings, amounts and the comment come from what happened during the inspection. The officer only reviews.</div>
-      <div><b>Missing something?</b>Search the WCO-aligned list by any word, in plain language; the code is shown, not required.</div>
-      <div><b>Each reason gets an answer</b>"Confirmed / not confirmed" tells analysts whether each rule's hypothesis held, which makes rule statistics sharper than one overall result.</div></div>
+    <div class="notes"><div><b>Nothing to retype</b>Every section is already filled from the inspection. The officer checks, adds a missing finding by search if needed, and signs.</div>
+      <div><b>Signing is blocked only by real gaps</b>An automatic finding not yet confirmed or rejected, or a required detail not filled and not left to the risk office.</div>
+      <div><b>Configured per administration</b>The ways of inspecting, the scan result and the documents list come from the settings; the scanner connection is off until an administrator turns it on.</div></div>
   </figure>
 
   <!-- S5 -->
   <figure class="screen">
     <figcaption class="screen-cap"><span class="kicker">Screen 5</span><h3>The structured report, created at signing</h3>
-      <p>Generated by Portorium from the recorded findings, in the layout of the findings list your administrator approved. Stored with a fingerprint in the audit log, printable, and downloadable as data for other systems. It names who proposed each finding and who accepted it.</p></figcaption>
+      <p>Generated by Portorium from what was recorded, using the findings list's own wording, in the language chosen (English or French). Stored with a fingerprint in the audit log, printable, and downloadable as data. It says who proposed each finding and who decided, including the suggestions that were rejected.</p></figcaption>
     <div class="frame"><div class="rep-wrap">
       <div class="ui paper">
         <div class="rh"><div><span class="label">Customs inspection report</span><h4>Declaration D-2026-000184</h4><p class="muted" style="margin-top:4px">Version 2 · Import · Office OFF-01</p></div>
           <div class="no">Report IR-000184-2-1<br>Signed 14 Nov 2026, 11:24<br>by M. Okafor, officer</div></div>
         <div class="kv">
           <div class="k">Importer</div><div>Harbourline Trading Ltd · IMP-HBL-042</div><div class="k">Declarant</div><div>Swift Brokers · DCL-117</div>
-          <div class="k">Ordered</div><div>Orange · scanner inspection</div><div class="k">Performed</div><div>Scanner, then opened · full</div>
+          <div class="k">Ordered</div><div>Orange · scanner inspection</div><div class="k">Performed</div><div>Documents, scanner (suspicious), opened · full</div>
           <div class="k">Started</div><div>14 Nov 2026, 10:58</div><div class="k">Finished</div><div>14 Nov 2026, 11:22</div>
         </div>
         <div class="res"><b>Problem found</b><span class="num">Value found above declared: <b style="font-size:15px">+24,250.00 USD</b></span></div>
@@ -915,24 +1084,34 @@ table.words td:last-child { color: var(--ink); }
         <div class="pts"><div><span class="mk sm">1</span>New importer, low-value footwear: <b>confirmed</b></div><div><span class="mk sm">2</span>Price unusually low (valuation service): <b>confirmed</b></div></div>
         <h6>Findings</h6>
         <table>
-          <thead><tr><th>#</th><th>Finding</th><th>Line</th><th class="r">Declared</th><th class="r">Found</th><th class="r">Difference</th><th>Evidence</th><th>Proposed by</th></tr></thead>
+          <thead><tr><th>#</th><th>Finding</th><th>Line</th><th>Details</th><th class="r">Difference</th><th>Proposed by · decided by</th></tr></thead>
           <tbody>
-            <tr><td>1</td><td>Undervaluation<br><span class="muted mono" style="font-size:11px">VAL · WCO valuation</span></td><td>1</td><td class="r num">12,600.00</td><td class="r num">31,500.00</td><td class="r num">+18,900.00</td><td>Another invoice found, 7.50 USD per pair</td><td>Officer's correction</td></tr>
-            <tr><td>2</td><td>Undervaluation<br><span class="muted mono" style="font-size:11px">VAL · WCO valuation</span></td><td>2</td><td class="r num">4,100.00</td><td class="r num">9,450.00</td><td class="r num">+5,350.00</td><td>Supplier price list, 5.25 USD per pair</td><td>Valuation service, accepted by the officer</td></tr>
+            <tr><td>1</td><td>Under-valuation (price)<br><span class="muted mono" style="font-size:11px">VAL.001</span></td><td>1</td><td>USD 12,600.00 declared, est. 31,500.00. Basis: another invoice found.</td><td class="r num">+18,900.00</td><td>Officer's correction</td></tr>
+            <tr><td>2</td><td>Under-valuation (price)<br><span class="muted mono" style="font-size:11px">VAL.001</span></td><td>2</td><td>USD 4,100.00 declared, est. 9,450.00. Basis: same invoice.</td><td class="r num">+5,350.00</td><td>Valuation service · confirmed by the officer</td></tr>
+            <tr><td>3</td><td>Counterfeit trademark<br><span class="muted mono" style="font-size:11px">IPR.001</span></td><td>1</td><td>200 pairs, brand logo without authorisation.</td><td class="r">—</td><td>AI assist · saved by the officer</td></tr>
           </tbody>
-          <tfoot><tr><td></td><td>Total</td><td></td><td class="r num">16,700.00</td><td class="r num">40,950.00</td><td class="r num">+24,250.00</td><td></td><td></td></tr></tfoot>
+          <tfoot><tr><td></td><td>Total</td><td></td><td></td><td class="r num">+24,250.00</td><td></td></tr></tfoot>
         </table>
-        <h6>Officer's comment</h6>
-        <div class="note">Scanner image consistent with lines 1–3. On opening, a second invoice was found in container MSKU1234567 showing 7.50 USD per pair for line 1 and 5.25 USD per pair for line 2, against 3.00 and 2.28 declared. Line 3 matched. <span class="muted">(Drafted by the assistant, approved by the officer.)</span></div>
+        <p class="muted" style="font-size:12px;margin-top:6px">Rejected suggestion: Wrong HS code (apparent error), CLA.002, classification service. Reason: "Leather uppers confirmed on site; 6403 is right."</p>
+        <h6>Corrections to the declaration</h6>
+        <table><tbody>
+          <tr><td style="width:150px">Line 1 · value</td><td class="num">12,600.00 → 31,500.00 USD</td><td>Finding 1</td></tr>
+          <tr><td>Exporter · name</td><td>Guangzhou Stride Footwear Co. → Guangzhou Stride Footwear Co., Ltd</td><td>Administrative: "Full legal name, as on the invoice."</td></tr>
+        </tbody></table>
+        <h6>Documents checked</h6>
+        <p>Commercial invoice INV-HB-2611 · Packing list PL-2611 · Bill of lading MSCU7712045. Not checked: certificate of origin CO-55190.</p>
+        <h6>Observations</h6>
+        <div class="note">Scanner image showed footwear consistent with lines 1–3, with an anomaly in container 2. On opening, a second invoice showed 7.50 USD per pair for line 1 and 5.25 for line 2 (3.00 and 2.28 declared); 200 pairs on line 1 carry a brand logo without authorisation. Line 3 matched. <span class="muted">(Drafted from the findings, approved by the officer.)</span></div>
         <h6>Intelligence signal</h6>
-        <div class="intel"><svg class="i" style="width:18px;height:18px;stroke:#15171C;fill:none;stroke-width:1.7"><use href="#i-flag"/></svg><div><b>Sent to the risk office: repeat behaviour.</b> Second undervaluation by this importer in four days, same supplier. Suggest a rule on this supplier's footwear prices.</div></div>
-        <div class="foot"><span>Generated by Portorium from the recorded findings · findings list version 3</span><span>Fingerprint 7c1e…9a42 · audit entry 4182</span></div>
+        <div class="intel"><svg class="i" style="width:18px;height:18px;stroke:#15171C;fill:none;stroke-width:1.7"><use href="#i-flag"/></svg><div><b>Sent to the risk office: repeat behaviour.</b> Second under-valuation by this importer in four days, same supplier; counterfeit goods mixed in.</div></div>
+        <div class="foot"><span>Generated by Portorium · findings list version 3 · English</span><span>Fingerprint 7c1e…9a42 · audit entry 4182</span></div>
       </div>
       <div class="rep-side">
         <span class="b pri"><svg class="i"><use href="#i-print"/></svg>Print</span>
         <span class="b"><svg class="i"><use href="#i-download"/></svg>Download PDF</span>
         <span class="b"><svg class="i"><use href="#i-download"/></svg>Download data (JSON)</span>
-        <p>The data file follows a published schema, so a declaration system or a case-management tool can import the report.</p>
+        <span class="b">Show in French</span>
+        <p>The data file follows a published schema, with codes rather than words, so any system can read it in any language.</p>
         <p>Corrected later? The new version gets the next number (IR-000184-2-2); this one stays.</p>
       </div>
     </div></div>
@@ -1015,7 +1194,9 @@ table.words td:last-child { color: var(--ink); }
       <tr><td>plugin call status timeout</td><td>The service did not answer in time. The decision was made without it.</td></tr>
       <tr><td>outcome result irregularity / compliant</td><td>Problem found / Everything matched</td></tr>
       <tr><td>finding source: declaration correction</td><td>From your correction</td></tr>
-      <tr><td>proposed finding (plugin, assistant), status proposed</td><td>Suggested by the valuation service · Add / Dismiss</td></tr>
+      <tr><td>proposed finding from a plugin (automatic finding)</td><td>Automatic finding · Valuation service · Confirm / Reject (with a reason)</td></tr>
+      <tr><td>text-to-finding candidate</td><td>AI assist · best match 87% · Use this finding</td></tr>
+      <tr><td>correction without finding</td><td>Administrative correction (needs a justification)</td></tr>
       <tr><td>reason check: confirmed / not confirmed</td><td>Was this reason right? Confirmed / Not confirmed / Not checked</td></tr>
       <tr><td>referral to the risk office</td><td>Intelligence signal</td></tr>
       <tr><td>outcome revision, supersedes</td><td>Correction (the earlier result stays in the history)</td></tr>
@@ -1032,39 +1213,33 @@ table.words td:last-child { color: var(--ink); }
 
 <!-- 08 -->
 <section class="part" id="questions">
-  <div class="part-head"><div class="part-no">08</div><div><h2>Decisions I need from you</h2>
-    <p>Each changes what gets built. My recommendation is marked.</p></div></div>
-  <div class="qs indent">
-    <div class="q" id="q1"><h3><span>Q1</span>Should an officer see that a declaration was picked at random?</h3>
-      <p>Every statistic in Portorium is measured against random checks. If officers know a declaration was picked at random, many will inspect it less carefully, the random checks find fewer problems than they should, and every rule looks better than it is. Today the API shows officers the random draw.</p>
-      <ol><li><b>Hide it from officers</b><span class="rec">Recommended</span>: officers see the instruction and any reasons; with no reason, "Inspect as usual". The random draw and the outcome before random selection stay visible to analysts, approvers, administrators and auditors. This needs a new, narrower view of a decision for the verifier role in the API.</li>
-        <li>Hide it only until the officer has recorded the result.</li>
-        <li>Show it to everyone, as today.</li></ol></div>
-    <div class="q"><h3><span>Q2</span>Where do the words "Scan the goods" come from?</h3>
-      <p>The policy defines channels and control types as codes (<code>orange</code>, <code>scanner</code>), and the core holds no national wording. To show an instruction, the console needs a display name and an instruction for each code, in each language.</p>
-      <ol><li><b>Optional labels in the policy document</b><span class="rec">Recommended</span>, per language: <code>"scanner": {"name": "Scanner inspection", "instruction": "Scan the goods"}</code>. Approved with the policy, versioned with it, nothing national in the code.</li>
-        <li>A separate console settings file per deployment.</li></ol></div>
-    <div class="q"><h3><span>Q3</span>Which devices?</h3>
-      <p>Inspecting on the go means the inspection mode must work on a tablet held in one hand, in a yard or a warehouse.</p><ol><li><b>Tablet-first for inspecting and finishing; desktop for everything else</b><span class="rec">Recommended</span>.</li><li>Phone as well as tablet for inspecting (smaller screen, more steps).</li><li>Desktop only.</li></ol></div>
-    <div class="q"><h3><span>Q4</span>A short "waiting for your result" list in 0.2?</h3>
-      <p>Screen 1 needs one small API addition: decisions at an office with no result recorded yet. The full worklist (allocation, hand-over, cooling-off) stays in 0.3.</p>
-      <ol><li><b>Yes, in 0.2</b><span class="rec">Recommended</span>: otherwise an officer has to type a number to reach a declaration.</li><li>No; search only until 0.3.</li></ol></div>
-    <div class="q"><h3><span>Q5</span>Which languages, and when?</h3>
-      <p>Every word will come from a message catalogue from the first screen, so adding a language is translation work, not code. Which language should come first after English, and should it be in 0.2?</p></div>
-    <div class="q"><h3><span>Q6</span>Which WCO findings listing exactly?</h3>
-      <p>The prototype's findings list has 10 categories and 69 types, each referring to WCO material (the Risk Compendium, the SAFE Framework). I know of no single official "WCO findings list"; if you mean a specific document, for example the offence categories used for the WCO Customs Enforcement Network, please name it or send it.</p>
-      <ol><li><b>Start from the prototype's list, with each type's WCO reference</b><span class="rec">Recommended</span>, shipped as the example findings list and adjustable by each administration.</li><li>A specific WCO document you will provide.</li></ol></div>
-    <div class="q"><h3><span>Q7</span>Photos and documents as evidence, on the go?</h3>
-      <p>Officers will want to photograph goods and documents. It needs file storage next to the database, size limits, retention rules and virus scanning.</p>
-      <ol><li><b>In 0.3; in 0.2, evidence is described in words and reference numbers</b><span class="rec">Recommended</span>.</li><li>In 0.2, with photos from the tablet camera.</li></ol></div>
-    <div class="q"><h3><span>Q8</span>Who provides the assistant?</h3>
-      <p>The core holds no language model (design rule 6 and ADR 0002). The assistant that turns a sentence into a correction or a finding, drafts the comment and spots related declarations is a plugin.</p>
-      <ol><li><b>A new inspection-assistant plugin in its own repository</b><span class="rec">Recommended</span>, built from the prototype's findings-assistant logic, bringing its own model, speaking the assistant protocol (P9).</li><li>Extend an existing assistant (the data assistant) with these skills.</li></ol></div>
-    <div class="q"><h3><span>Q9</span>Should a correction add its finding without asking?</h3>
-      <ol><li><b>Yes, added at once and marked "From your correction", removable</b><span class="rec">Recommended</span>: the officer made the correction, so asking again only slows them down.</li><li>No, propose it like a suggestion, one tap to add.</li></ol>
-      <p>Suggestions from services and the assistant always need a tap, whatever you choose here.</p></div>
+  <div class="part-head"><div class="part-no">08</div><div><h2>Decisions taken, and what is still open</h2>
+    <p>Your answers of 8 December, as they shape the design, and three points that remain.</p></div></div>
+  <div class="wrap indent"><table class="words">
+    <thead><tr><th>Question</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>Officers see random selection?</td><td>No. Officers see the instruction and the reasons, or "inspect as usual". Analysts and auditors see everything.</td></tr>
+      <tr><td>Findings list</td><td>The prototype's list (10 categories, 69 types) is the starting point; see N1 on where it comes from.</td></tr>
+      <tr><td>Photos and stored documents</td><td>0.3. In 0.2 the declaration's attached documents are listed (type, number, date) and checked off; files, officers' photos and the documentary-control plugin with automatic documentary findings come later.</td></tr>
+      <tr><td>Control types and scanners</td><td>Configurable in the settings. Scanner results are entered by hand by default; an integration based on the WCO Unified File Format (UFF) can be switched on.</td></tr>
+      <tr><td>AI for findings</td><td>A text-to-finding plugin (AI assist), not a chat. Automatic findings from services are confirmed or rejected.</td></tr>
+      <tr><td>Corrections</td><td>Each correction proposes the proper finding; an administrative correction needs a justification.</td></tr>
+      <tr><td>Devices</td><td>Tablet or desktop, same screens.</td></tr>
+      <tr><td>Waiting list for officers</td><td>Yes, in 0.2.</td></tr>
+      <tr><td>Languages</td><td>Translatable throughout; English and French first; language chosen in the app settings and per user.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="qs indent" style="margin-top:24px">
+    <div class="q"><h3><span>N1</span>Where the findings list comes from</h3>
+      <p>It was written for the prototype in one go, together with a specification that describes it as "aligned with the WCO Risk Management Compendium". Its references mix WCO instruments (Risk Compendium, SAFE Framework, Valuation Compendium, HS and Revised Kyoto Conventions), WTO agreements and other conventions (CITES, Basel, sanctions lists), and a few generic placeholders such as "relevant national legislation". The chapter numbers it cites have not been checked against WCO publications, and nothing says that customs officers validated it.</p>
+      <ol><li><b>Ship it as the example list, in English and French, with each reference marked "to verify", and have a customs expert review it before calling it WCO-aligned</b><span class="rec">Recommended</span>.</li><li>Use it as is.</li></ol></div>
+    <div class="q"><h3><span>N2</span>Duties and fines in the report?</h3>
+      <p>The prototype showed duties and fines, but computed them from fixed percentages. Real amounts need the tariff and the penalty rules, which the core does not hold.</p>
+      <ol><li><b>0.2 reports value differences only; duties and fines come later from the declaration system through its connector</b><span class="rec">Recommended</span>.</li><li>Let the officer enter duty and fine amounts by hand in 0.2.</li></ol></div>
+    <div class="q"><h3><span>N3</span>Must rejecting an automatic finding give a reason?</h3>
+      <ol><li><b>Yes, as in the prototype</b><span class="rec">Recommended</span>: it is what tells analysts whether a service is worth keeping.</li><li>Optional.</li></ol></div>
   </div>
-  <p class="indent" style="margin-top:28px;color:var(--ink-2)">Once these are answered, I'll update the plan (P1 findings list, P2 inspections and reports, P9 assistant protocol, P10 plugins, C2 console), write the principles and the word list into <code>docs/console-ux.md</code>, and start the console foundation (C0) with screens 2, 1, 3 and 4.</p>
+  <p class="indent" style="margin-top:28px;color:var(--ink-2)">Next: the plan is updated to match (findings list in two languages with its correction mappings, inspections and reports, text-to-finding and automatic findings from plugins, declaration documents, settings with control types and languages), then the findings list (P1) and the console foundation (C0) start.</p>
 </section>
 
 </main>

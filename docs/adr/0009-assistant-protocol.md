@@ -24,6 +24,11 @@ another.
 - The change is **additive**: an assistant declares support with `assistant_protocol: "1"` in its
   manifest. The plugin contract stays at version 1.
 
+**Text to finding is a separate capability.** Turning an officer's sentence into candidate
+findings needs no stream and no conversation. It is a synchronous `POST /v1/findings/suggest`,
+declared in the manifest as `capabilities: ["text_to_findings"]`. Its candidates are validated
+against the taxonomy by the core before they are shown.
+
 ## Consequences
 
 - The console embeds any conforming assistant with one component.

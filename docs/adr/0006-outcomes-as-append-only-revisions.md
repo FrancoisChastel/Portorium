@@ -33,15 +33,23 @@ The concept documents left open what values an inspection result can take (featu
 
 - `source` is one of `correction`, `officer`, `assistant` or `plugin:<id>`.
 - `status` is `proposed`, `accepted` or `dismissed`.
-- A correction produces its finding through the **taxonomy's correction mappings**: data, not code.
-  The finding is accepted at once because the officer made the correction, and it can be removed.
-- A proposal from a plugin or from the assistant **always needs the officer's acceptance**.
-- Plugins add proposals to their signal answer as an optional field. The assistant streams them to
-  the officer's client, which posts them as the officer. Delegated tokens stay read-only.
+- **A correction proposes the proper finding** through the taxonomy's correction mappings (data,
+  not code). The best match is pre-selected and the officer confirms it, picks another, or records
+  an **administrative correction with no finding, which needs a written justification**.
+- **Automatic findings** proposed by plugins in their signal answer, an optional field, are
+  confirmed by the officer, which creates a typed finding, or **rejected with a reason**.
+- **AI assist** turns one sentence into candidate findings through a text-to-finding plugin. It is
+  not a chat: a candidate opens the finding form pre-filled, and nothing is saved until the officer
+  saves. Delegated tokens stay read-only.
+
+**The inspection also records** which of the declaration's documents were checked, how the
+inspection was performed as configured per control type, and the scan result: entered by hand,
+or proposed by a scanner connector when one is switched on.
 
 **Signing produces an immutable report.**
 
-- Open proposals must be accepted or dismissed first.
+- Automatic findings must be confirmed or rejected first. Conflicts and required fields are checked
+  by the server, not only in the console.
 - The result is **derived from the accepted findings**: `irregularity` if any finding's type is
   marked as an infraction, otherwise `compliant`. `inconclusive` and `not_performed` are entered
   explicitly, with a reason. Only `compliant` and `irregularity` count in statistics.
@@ -80,6 +88,8 @@ who accepted it.
 
 - **A form filled in at the end.** Simple to build, but slow, and officers forget or skip details.
   It was the prototype's model.
+- **A conversational assistant for findings.** Considered and dropped: one sentence to a proposed,
+  pre-filled finding is faster and keeps the officer in the form they know.
 - **Letting plugins or the assistant write findings directly.** Fast, but it would let AI decide
   what an inspection found, against design rule 6.
 - **Editable reports with an audit trail.** The audit log would show the change, but statistics
