@@ -315,6 +315,11 @@ def settings_payload(**overrides: Any) -> dict[str, Any]:
                 ],
             },
         },
+        "intelligence_categories": [
+            item("smuggling_route", "Smuggling route", "Filière de contrebande"),
+            item("document_fraud", "Document fraud", "Fraude documentaire"),
+            item("other", "Other", "Autre"),
+        ],
     }
     return base | overrides
 

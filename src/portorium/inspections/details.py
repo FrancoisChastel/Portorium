@@ -3,7 +3,8 @@
 The control performed must be a control type of the policy in force when the inspection opened,
 and its scope one of that control type's physical scopes in the settings then in force. Documents
 checked are positions in the declaration's ``documents``. The declarant's acknowledgement is
-recorded only when the declarant was present.
+recorded only when the declarant was present. An intelligence signal is about one of the
+intelligence categories of the settings in force; without any, none is recorded.
 
 Pure: values in, values out.
 """
@@ -38,6 +39,10 @@ def _problems(merged: Details, given: set[str], context: Context) -> Iterator[st
         yield "A document is checked once."
     if merged.declarant_acknowledged is not None and merged.declarant_present is not True:
         yield "An acknowledgement is recorded only when the declarant was present."
+    signal = merged.intelligence
+    categories = {item.id for item in context.settings.intelligence_categories}
+    if "intelligence" in given and signal is not None and signal.category not in categories:
+        yield f"'{signal.category}' is not an intelligence category of the settings."
 
 
 def updated(state: InspectionState, command: UpdateDetails, context: Context) -> DetailsUpdated:

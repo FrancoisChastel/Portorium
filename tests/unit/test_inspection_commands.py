@@ -297,6 +297,7 @@ DETAILS_REFUSED = [
     ({"documents_checked": [1, 1]}, "checked once"),
     ({"declarant_acknowledged": True}, "only when the declarant was present"),
     ({"declarant_present": False, "declarant_acknowledged": False}, "only when"),
+    ({"intelligence": {"category": "gossip", "note": "x"}}, "not an intelligence category"),
     ({}, "at least one detail"),
 ]
 
@@ -323,7 +324,7 @@ def test_every_detail_is_recorded() -> None:
         "samples": [{"reference": "LAB-77", "description": "Two pairs."}],
         "documents_checked": [1, 0],
         "observations": "Container clean.\nPallets intact.",
-        "intelligence": {"category": "concealment", "note": "False floor seen before."},
+        "intelligence": {"category": "smuggling_route", "note": "False floor seen before."},
     }
 
     draft = write(Draft.opened(), {"kind": "details_updated"} | details)
@@ -348,3 +349,18 @@ def test_a_client_cannot_send_lifecycle_events_times_or_declared_values(
 ) -> None:
     with pytest.raises(ValidationError):
         COMMANDS.validate_python(command)
+
+
+def test_without_intelligence_categories_no_intelligence_signal_is_recorded() -> None:
+    from tests.factories import settings as settings_document
+    from tests.inspection_drafts import context
+
+    on = context()
+    bare = type(on)(
+        on.snapshot, on.taxonomy, settings_document(intelligence_categories=[]), on.policy
+    )
+    signal = {"kind": "details_updated", "intelligence": {"category": "other", "note": "x"}}
+
+    with pytest.raises(InvalidRequest, match="not an intelligence category"):
+        write(Draft.opened(), signal, bare)
+    write(Draft.opened(), {"kind": "details_updated", "intelligence": None}, bare)

@@ -25,6 +25,7 @@ def _texts(document: SettingsDocument) -> Iterator[dict[str, str]]:
     for settings in document.control_types.values():
         yield from (scope.label for scope in settings.physical_scopes)
         yield from (step.label for step in settings.checklist)
+    yield from (category.label for category in document.intelligence_categories)
 
 
 def test_example_speaks_english_and_french_and_reports_in_english(
@@ -37,7 +38,7 @@ def test_example_speaks_english_and_french_and_reports_in_english(
 def test_example_has_every_text_in_english_and_in_french(example: SettingsDocument) -> None:
     texts = list(_texts(example))
 
-    assert len(texts) == 2 * (3 + 4) + 4 + 6 + 4 + 8
+    assert len(texts) == 2 * (3 + 4) + 4 + 6 + 4 + 8 + 5
     assert all(set(text) == {"en", "fr"} for text in texts)
     assert [text["en"] for text in texts if text["fr"] == text["en"]] == []
 
@@ -145,3 +146,13 @@ def test_example_names_a_spot_check_of_packages_in_customs_french(
         "en": "Selected packages opened",
         "fr": "Ouverture de colis par sondage",
     }
+
+
+def test_example_lists_intelligence_categories(example: SettingsDocument) -> None:
+    assert [category.id for category in example.intelligence_categories] == [
+        "smuggling_route",
+        "new_modus_operandi",
+        "suspicious_trader",
+        "document_fraud",
+        "other",
+    ]
