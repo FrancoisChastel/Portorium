@@ -54,7 +54,8 @@ def controlling(versions: Sequence[Version]) -> Version:
     return max(versions, key=strictness)
 
 
-def first_controlled(versions: Sequence[Version]) -> Version | None:
-    """The version the declaration has waited since, if any has a control outcome."""
-    candidates = [version for version in versions if controlled(version)]
+def first_controlled(versions: Sequence[Version], after: int = 0) -> Version | None:
+    """The first version with a control outcome, if any, among those after version ``after``:
+    with the version a report inspected, the one the declaration waits since again."""
+    candidates = [v for v in versions if controlled(v) and v.version > after]
     return min(candidates, key=lambda version: version.version) if candidates else None

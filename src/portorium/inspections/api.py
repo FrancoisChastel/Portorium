@@ -187,7 +187,9 @@ def _waiting_items(session: Session, firsts: list[Decision]) -> list[WorkItem]:
     rows = lists.decisions_of(session, [first.declaration_id for first in firsts])
     return [
         work_item(
-            rows[first.declaration_id], versions=lists.versions(rows[first.declaration_id], known)
+            rows[first.declaration_id],
+            versions=lists.versions(rows[first.declaration_id], known),
+            waiting_since=first.decided_at,
         )
         for first in firsts
     ]
