@@ -21,9 +21,9 @@ from tests.factories import comparison, declaration_payload, policy_payload, tax
 from tests.support import (
     ON_POSTGRES,
     POSTGRES_ONLY_REASON,
+    add_rule_versions,
     add_versions,
     policy_row,
-    rule_row,
     taxonomy_row,
 )
 
@@ -56,16 +56,9 @@ def seeded(engine: Engine) -> Engine:
     """One row in each protected table."""
     with Session(engine) as session:
         audit.append(session, "alice", "rule.created", "rule", "R-1", {})
-        session.add_all(
-            [
-                _decision_row(),
-                rule_row(1, "superseded"),
-                rule_row(2, "active"),
-                rule_row(3, "draft"),
-                policy_row("active"),
-                policy_row("draft"),
-            ]
-        )
+        session.add(_decision_row())
+        add_rule_versions(session, ["superseded", "active", "draft"])
+        add_versions(session, policy_row, ["active", "draft"])
         session.commit()
     return engine
 

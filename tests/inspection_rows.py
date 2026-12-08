@@ -90,7 +90,7 @@ def _decision() -> Decision:
 def open_one(engine: Engine) -> Engine:
     """A decision, the versions in force, and an inspection with its first event as its head."""
     with Session(engine) as session:
-        session.add(policy_row("active"))
+        add_versions(session, policy_row, ["active"])
         add_versions(session, taxonomy_row, ["active"])
         add_versions(session, settings_row, ["active"])
         session.add(_decision())

@@ -23,6 +23,7 @@ from portorium.index.service import write_index
 from portorium.plugins.client import CallStatus, PluginCall
 from portorium.rules.models import EffectiveRule
 from tests.factories import SEED, SEED_ID, comparison, declaration, policy_payload, rule
+from tests.support import review_versions
 
 DECIDED_AT = datetime(2026, 6, 15, 10, 0, tzinfo=UTC)
 
@@ -167,17 +168,19 @@ def index_decisions(session: Session, decisions: Sequence[Decision]) -> None:
 
 
 def store_policies(session: Session) -> None:
-    """The variants' policy versions, as rows, for code that reads a decision's policy."""
-    session.add_all(
-        [
-            PolicyVersion(
-                version=version,
-                document=document,
-                status="superseded",
-                created_by="admin-cy",
-                created_at=DECIDED_AT,
-            )
-            for version, document in VARIANT_POLICIES.items()
-        ]
-    )
+    """The variants' policy versions, as rows, for code that reads a decision's policy. Each is
+    stored as a draft, then approved by someone else and superseded."""
+    drafts = [
+        PolicyVersion(
+            version=version,
+            document=document,
+            status="draft",
+            created_by="admin-cy",
+            created_at=DECIDED_AT,
+        )
+        for version, document in VARIANT_POLICIES.items()
+    ]
+    session.add_all(drafts)
+    session.flush()
+    review_versions(session, drafts, ["superseded"] * len(drafts))
     session.commit()
