@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from portorium.decisions.orm import Decision
 from portorium.declarations.models import MAX_REFERENCE_LENGTH
 from tests.conftest import FakePluginHosts, build_app
-from tests.factories import declaration_payload, document
+from tests.factories import declaration_payload, document, line
 from tests.golden.snapshot import GOLDEN_DIR, load_tables, read_snapshot
 from tests.support import (
     AUDITOR,
@@ -112,6 +112,25 @@ def test_changed_documents_under_the_same_version_are_a_conflict(client: TestCli
     assert error(response)["code"] == "declaration_conflict"
 
 
+def test_reordered_documents_under_the_same_version_are_a_conflict(client: TestClient) -> None:
+    active_policy(client)
+    _decide(client, documents=[INVOICE, PACKING_LIST])
+
+    response = _decide(client, documents=[PACKING_LIST, INVOICE])
+
+    assert response.status_code == 409
+    assert error(response)["code"] == "declaration_conflict"
+
+
+def test_the_same_document_listed_twice_is_refused(client: TestClient) -> None:
+    active_policy(client)
+
+    response = _decide(client, documents=[INVOICE, PACKING_LIST, INVOICE])
+
+    assert response.status_code == 422
+    assert [item["path"] for item in error(response)["details"]] == ["body.documents"]
+
+
 def test_reference_at_the_length_limit_is_resubmitted_and_verified(client: TestClient) -> None:
     active_policy(client)
     room = MAX_REFERENCE_LENGTH - len("https://files.example/")
@@ -138,6 +157,42 @@ def test_reference_that_grows_past_the_limit_once_encoded_is_refused(
     assert response.status_code == 422
     assert [item["path"] for item in error(response)["details"]] == ["body.documents.0.reference"]
     assert _decisions_stored(db) == 0
+
+
+def test_signed_url_is_refused_and_its_signature_is_not_repeated(client: TestClient) -> None:
+    active_policy(client)
+    signed = "https://files.example/D-1/invoice.pdf?X-Amz-Signature=SIGNATURE123"
+
+    response = _decide(client, documents=[INVOICE | {"reference": signed}])
+
+    assert response.status_code == 422
+    assert [item["path"] for item in error(response)["details"]] == ["body.documents.0.reference"]
+    assert "SIGNATURE123" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("overrides", "path"),
+    [
+        ({"importer": {"name": "Acme\x00Trading"}}, "body.importer.name"),
+        (
+            {"line_items": [line(description="Leather\x00footwear")]},
+            "body.line_items.0.description",
+        ),
+        ({"line_items": [line(unit="pa\x00ir")]}, "body.line_items.0.unit"),
+        ({"documents": [INVOICE | {"issuer": "Saigon\x00Shoes"}]}, "body.documents.0.issuer"),
+        ({"documents": [INVOICE | {"number": "INV\x00-1"}]}, "body.documents.0.number"),
+    ],
+    ids=["party-name", "line-description", "line-unit", "issuer", "number"],
+)
+def test_nul_character_is_refused_rather_than_failing_the_database(
+    client: TestClient, overrides: dict[str, Any], path: str
+) -> None:
+    active_policy(client)
+
+    response = _decide(client, **overrides)
+
+    assert response.status_code == 422, response.text
+    assert [item["path"] for item in error(response)["details"]] == [path]
 
 
 def test_stored_snapshot_that_no_longer_reads_back_is_reported_not_a_server_error(
@@ -174,8 +229,10 @@ def test_stored_snapshot_that_no_longer_reads_back_is_reported_not_a_server_erro
         "file:///srv/declarations/D-1/invoice.pdf",
         "ftp://files.example/D-1/invoice.pdf",
         "data:application/pdf;base64,JVBERi0xLjQK",
+        "javascript:alert(1)",
+        "java" + chr(9) + "script:alert(1)",
     ],
-    ids=["http", "file", "ftp", "data"],
+    ids=["http", "file", "ftp", "data", "javascript", "javascript-with-a-tab"],
 )
 def test_reference_with_a_scheme_the_deployment_does_not_accept_is_refused(
     client: TestClient, db: Session, reference: str
