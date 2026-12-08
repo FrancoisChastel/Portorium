@@ -35,6 +35,7 @@ from portorium.inspections.events import (
     FindingRemoved,
     FindingsAdded,
     FindingUpdated,
+    OutcomeDeclared,
     Payload,
     ProposalConfirmed,
     ProposalRejected,
@@ -47,6 +48,7 @@ from portorium.inspections.resolutions import resolved
 from portorium.inspections.state import (
     Answer,
     AutomaticSource,
+    DeclaredOutcome,
     Details,
     InspectionState,
     ItemId,
@@ -172,6 +174,14 @@ class TickChecklist(_Command):
     ticked: bool
 
 
+class DeclareOutcome(_Command):
+    """Record the result as inconclusive or not performed, with a reason and a note; ``null``
+    lets the findings give the result again."""
+
+    kind: Literal["outcome_declared"]
+    outcome: DeclaredOutcome | None
+
+
 class UpdateDetails(Details):
     """Only the details given change; give ``null`` to clear one."""
 
@@ -191,6 +201,7 @@ Command = Annotated[
     | RemoveFinding
     | CheckReason
     | TickChecklist
+    | DeclareOutcome
     | UpdateDetails,
     Field(discriminator="kind"),
 ]
@@ -293,6 +304,7 @@ _DECIDE: dict[str, _Decide] = {
     "details_updated": lambda state, command, context: checked_details.updated(
         state, command, context
     ),
+    "outcome_declared": lambda state, command, context: OutcomeDeclared(outcome=command.outcome),
 }
 
 

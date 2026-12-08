@@ -1,4 +1,5 @@
-"""Inspections work under a database role that owns nothing and has only the documented grants.
+"""Inspections and reports work under a database role that owns nothing and has only the
+documented grants.
 
 The service should run as such a role (``SECURITY.md``): the triggers bind it, and it cannot
 remove them. Opening locks a decision row (``SELECT ... FOR NO KEY UPDATE``), which PostgreSQL
@@ -17,7 +18,17 @@ from sqlalchemy.exc import DBAPIError
 
 from portorium.db import create_db_engine
 from tests.conftest import build_app
-from tests.inspections_support import OFFICER, OPENING, OTHER_OFFICER, act, decide, in_force, send
+from tests.inspections_support import (
+    OFFICER,
+    OPENING,
+    OTHER_OFFICER,
+    act,
+    decide,
+    in_force,
+    opened,
+    send,
+)
+from tests.reports_support import ready, revise, sign
 from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, TEST_DATABASE_URL, data, make_settings
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
@@ -32,11 +43,12 @@ READS = (
     "audit_head",
     "inspections",
     "inspection_events",
+    "inspection_reports",
 )
 GRANTS = (
     f"GRANT USAGE ON SCHEMA public TO {ROLE}",
     f"GRANT SELECT ON {', '.join(READS)} TO {ROLE}",
-    f"GRANT INSERT ON audit_log, inspections, inspection_events TO {ROLE}",
+    f"GRANT INSERT ON audit_log, inspections, inspection_events, inspection_reports TO {ROLE}",
     f"GRANT UPDATE ON audit_head, inspections TO {ROLE}",
 )
 LOCK_GRANT = f"GRANT UPDATE (id) ON decisions TO {ROLE}"
@@ -103,6 +115,23 @@ def test_the_documented_grants_are_enough_to_open_start_and_write(
     statuses = [r.status_code for r in (started, direct, written, paused, taken, read)]
     assert statuses == [201, 201, 200, 200, 200, 200]
     assert data(restricted.get("/v1/inspections", headers=OFFICER)) == []
+
+
+def test_the_documented_grants_are_enough_to_sign_revise_read_and_verify(
+    client: TestClient, engine: Engine, restricted: TestClient
+) -> None:
+    in_force(client)
+    inspection = ready(client, opened(client, decide(client)["id"]))
+    _grant(engine, *GRANTS, LOCK_GRANT)
+
+    signed = sign(restricted, inspection)
+    revised = revise(restricted, data(signed), OTHER_OFFICER)
+    read = restricted.get(f"/v1/reports/{data(signed)['id']}", headers=OFFICER)
+    verified = restricted.post(f"/v1/reports/{data(signed)['id']}/verify", headers=OFFICER)
+
+    statuses = [r.status_code for r in (signed, revised, read, verified)]
+    assert statuses == [201, 201, 200, 200]
+    assert data(verified)["status"] == "reproduced"
 
 
 def test_without_update_on_a_column_of_decisions_the_lock_is_refused(

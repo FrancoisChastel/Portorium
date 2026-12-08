@@ -9,7 +9,8 @@ A draft may be incomplete while the officer works, so these are reported, not re
 - an automatic finding neither confirmed nor rejected;
 - a reason not answered;
 - no control performed, or a scope that is not one of the control performed;
-- a correction not resolved: it must propose a finding or be an administrative correction.
+- a correction not resolved: it must propose a finding or be an administrative correction;
+- findings recorded on an inspection the officer says was not performed.
 
 Each of these blocks signing. Two problems do not: an unticked checklist item, reported so that
 it stays visible (the report lists it), and a version of the declaration decided after the
@@ -151,6 +152,17 @@ def _details(state: InspectionState, settings: SettingsDocument) -> Iterator[Pro
             )
 
 
+def _outcome(state: InspectionState) -> Iterator[Problem]:
+    outcome = state.outcome
+    if outcome is not None and outcome.result == "not_performed" and state.findings:
+        yield Problem(
+            code="not_performed_with_findings",
+            blocking=True,
+            message="An inspection that was not performed records no finding.",
+            about=[finding.id for finding in state.findings],
+        )
+
+
 def _newer(state: InspectionState, newest_version: int | None) -> Iterator[Problem]:
     if newest_version is not None and newest_version > state.declaration_version:
         yield Problem(
@@ -177,6 +189,7 @@ def problems(
     return [
         *_findings(state, snapshot, kinds),
         *_undecided(state),
+        *_outcome(state),
         *_details(state, settings),
         *_newer(state, newest_version),
     ]

@@ -22,6 +22,7 @@ from portorium.inspections.controlling import Version
 from portorium.inspections.state import (
     ChecklistTick,
     Correction,
+    DeclaredOutcome,
     Details,
     Dropped,
     Finding,
@@ -30,6 +31,7 @@ from portorium.inspections.state import (
     Pending,
     Proposal,
     ReasonCheck,
+    Revises,
     Status,
     TimeNote,
 )
@@ -46,6 +48,8 @@ class DraftOut(BaseModel):
     reason_checks: list[ReasonCheck]
     checklist: list[ChecklistTick]
     details: Details
+    outcome: DeclaredOutcome | None
+    """A result the officer chose; ``null`` while the findings give it."""
     pending: Pending | None
     time_notes: list[TimeNote]
 
@@ -71,6 +75,11 @@ class InspectionOut(BaseModel):
     sequence: int
     """The number of the last event: what the next write must say it has seen."""
     hash: str
+    revision: int
+    """1 for the first draft; a revision corrects the signed report it ``revises``."""
+    revises: Revises | None
+    report_id: str | None
+    """The report it was signed into, once signed."""
     active_seconds: int
     opening: Opening
     decision: DecisionInstruction

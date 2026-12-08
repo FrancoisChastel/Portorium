@@ -22,6 +22,7 @@ from portorium.inspections import api as inspections_api
 from portorium.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from portorium.outcomes import taxonomy_api
 from portorium.plugins import api as plugins_api
+from portorium.reports import api as reports_api
 from portorium.rules import api as rules_api
 from portorium.settings import Settings, get_settings
 from portorium.system_api import router as system_router
@@ -35,6 +36,7 @@ _ROUTERS = (
     plugins_api.router,
     decisions_api.router,
     inspections_api.router,
+    reports_api.router,
     audit_api.router,
 )
 

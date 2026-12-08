@@ -9,13 +9,17 @@ was selected at any version stays in the control group, at the version it was dr
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from typing import Any
 
+import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from portorium.decisions.orm import Decision
 from portorium.index.control_group import ControlGroupMember, control_group
 from portorium.index.orm import DecisionFact
+from portorium.reports.latest import inspected_versions
 from tests.decision_variants import (
     BASE_POLICY,
     DECIDED_AT,
@@ -25,6 +29,9 @@ from tests.decision_variants import (
     stored_decision,
 )
 from tests.factories import declaration, line
+from tests.inspections_support import decide, in_force, opened, uncontrolled
+from tests.reports_support import ready, revise, signed
+from tests.support import data
 
 ELECTRONICS = [line(hs_code="85171300")]
 """Chapter 85: rate 0 under the segmented policy, where chapter 64 has rate 1."""
@@ -167,3 +174,72 @@ def test_inspected_version_is_reported_once_even_when_the_seam_gives_two(
 
 def test_no_decision_means_an_empty_group(session: Session) -> None:
     assert control_group(session, _at(0)) == []
+
+
+# --- the seam, fed by signed reports ---------------------------------------------------------
+
+SELECTED_CHAPTER = {
+    "default_rate": 0.0,
+    "segment_by": ["office", "flow", "hs_chapter"],
+    "rates": {"NBO:import:85": 1.0},
+    "channel": "orange",
+    "control_type": "documentary",
+}
+"""Chapter 85 is always drawn; nothing else is."""
+
+
+@pytest.fixture
+def drawn(client: TestClient) -> dict[str, dict[str, Any]]:
+    """A declaration drawn into the control group and inspected, one drawn and never inspected,
+    and one neither drawn nor controlled that an officer chose to inspect anyway."""
+    in_force(client, random=SELECTED_CHAPTER)
+    member = decide(client, declaration_id="D-MEMBER", line_items=[line(1, hs_code="85171300")])
+    decide(client, declaration_id="D-NOT-INSPECTED", line_items=[line(1, hs_code="85171300")])
+    chosen = uncontrolled(client, "D-CHOSEN")
+    reports = {
+        "member": signed(client, ready(client, opened(client, member["id"]))),
+        "chosen": signed(client, ready(client, opened(client, chosen["id"]))),
+    }
+    assert reports["chosen"]["report"]["header"]["control_instructed"] == "none"
+    return reports
+
+
+def _inspected(db: Session, as_of: datetime) -> list[tuple[str, int | None]]:
+    return [(m.declaration_id, m.inspected_version) for m in control_group(db, as_of)]
+
+
+def test_a_member_s_outcome_is_its_signed_report_and_a_chosen_declaration_adds_no_member(
+    drawn: dict[str, dict[str, Any]], db: Session
+) -> None:
+    signed_at = datetime.fromisoformat(drawn["chosen"]["signed_at"])
+
+    members = _inspected(db, signed_at)
+    inspected = db.execute(inspected_versions(signed_at)).all()
+
+    assert members == [("D-MEMBER", 1), ("D-NOT-INSPECTED", None)]
+    assert sorted(tuple(row) for row in inspected) == [("D-CHOSEN", 1), ("D-MEMBER", 1)]
+
+
+def test_before_its_report_is_signed_a_member_is_non_response(
+    drawn: dict[str, dict[str, Any]], db: Session
+) -> None:
+    before = datetime.fromisoformat(drawn["member"]["signed_at"]) - timedelta(microseconds=1)
+
+    assert _inspected(db, before) == [("D-MEMBER", None), ("D-NOT-INSPECTED", None)]
+
+
+def test_a_revised_report_still_gives_one_inspected_version_per_declaration(
+    client: TestClient, drawn: dict[str, dict[str, Any]], db: Session
+) -> None:
+    draft = data(revise(client, drawn["member"]))
+    revised = signed(client, ready(client, draft))
+    first = datetime.fromisoformat(drawn["member"]["signed_at"])
+    later = datetime.fromisoformat(revised["signed_at"])
+
+    at_first = db.execute(inspected_versions(first)).all()
+    at_later = db.execute(inspected_versions(later)).all()
+
+    assert [tuple(row) for row in at_first] == [("D-MEMBER", 1)]
+    assert sorted(tuple(row) for row in at_later) == [("D-CHOSEN", 1), ("D-MEMBER", 1)]
+    assert _inspected(db, later) == [("D-MEMBER", 1), ("D-NOT-INSPECTED", None)]
+    assert revised["revision"] == 2

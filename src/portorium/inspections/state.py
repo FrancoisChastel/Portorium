@@ -7,9 +7,9 @@ See ``docs/inspections.md``.
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from portorium.inspections.values import Code, Note, Observations, Reference
 from portorium.outcomes.taxonomy import CorrectablePath, Severity, TypeCode
@@ -32,6 +32,23 @@ Via = Literal["next", "direct"]
 OpeningReason = Literal["declarant_present", "urgent_cargo", "supervisor_instruction", "other"]
 """Why an officer opened a declaration directly rather than with "start next"."""
 ClockKind = Literal["opened", "paused", "resumed", "pending_entered", "pending_left", "signed"]
+DeclaredResult = Literal["inconclusive", "not_performed"]
+"""A result the officer chooses; otherwise the result follows from the findings."""
+OutcomeReason = Literal[
+    "insufficient_evidence",
+    "analysis_inconclusive",
+    "goods_unavailable",
+    "declaration_cancelled",
+    "unsafe_conditions",
+    "other",
+]
+OUTCOME_REASONS: dict[str, frozenset[str]] = {
+    "inconclusive": frozenset({"insufficient_evidence", "analysis_inconclusive", "other"}),
+    "not_performed": frozenset(
+        {"goods_unavailable", "declaration_cancelled", "unsafe_conditions", "other"}
+    ),
+}
+"""The reasons each declared result may give."""
 ItemId = Annotated[str, Field(max_length=16)]
 """An identifier the server gives within one inspection: ``C1``, ``F3``, ``P2``."""
 
@@ -206,6 +223,28 @@ class ClockEntry(_Frozen):
     at: datetime
 
 
+class DeclaredOutcome(_Frozen):
+    """The result the officer records instead of the one the findings give, with why."""
+
+    result: DeclaredResult
+    reason: OutcomeReason
+    note: Note
+
+    @model_validator(mode="after")
+    def _reason_fits_the_result(self) -> Self:
+        if self.reason not in OUTCOME_REASONS[self.result]:
+            raise ValueError(f"'{self.reason}' is not a reason for {self.result}")
+        return self
+
+
+class Revises(_Frozen):
+    """The signed report a revision corrects, and why."""
+
+    report_id: str
+    report_sha256: str
+    reason: Note
+
+
 class Opening(_Frozen):
     """How the inspection was opened. A direct opening has a reason, and ``other`` a note."""
 
@@ -247,6 +286,13 @@ class InspectionState(_Frozen):
     reason_checks: list[ReasonCheck] = Field(default_factory=list)
     checklist: list[ChecklistTick] = Field(default_factory=list)
     details: Details = Field(default_factory=Details)
+    outcome: DeclaredOutcome | None = None
+    """A result the officer chose; ``None`` lets the findings give it."""
+    revision: int = 1
+    """1 for the first draft of a declaration's inspection; a revision corrects a signed one."""
+    revises: Revises | None = None
+    report_id: str | None = None
+    """The report the inspection was signed into."""
     corrections_made: int = 0
     """How many corrections were ever recorded, so an identifier is never reused."""
     findings_made: int = 0

@@ -103,7 +103,7 @@ def _hidden(principal: Principal, subject: str) -> str | None:
     return None if principal.delegated_plugin is not None else subject
 
 
-def _out(session: Session, loaded: service.Loaded, principal: Principal) -> InspectionOut:
+def inspection_out(session: Session, loaded: service.Loaded, principal: Principal) -> InspectionOut:
     row, state, context = loaded.row, loaded.state, loaded.context
     newest = lists.newest_version(session, row.declaration_id)
     found = problems(state, context.snapshot, context.taxonomy, context.settings, newest)
@@ -113,6 +113,9 @@ def _out(session: Session, loaded: service.Loaded, principal: Principal) -> Insp
         owner=_hidden(principal, state.owner),
         sequence=state.sequence,
         hash=state.hash,
+        revision=state.revision,
+        revises=state.revises,
+        report_id=state.report_id,
         active_seconds=int(active_time(state.clock, row.closed_at or utcnow()).total_seconds()),
         opening=state.opening,
         decision=instruction(session, loaded.controlling),
@@ -194,7 +197,7 @@ def open_inspection(
     rather than the next one waiting. It needs a reason, which the audit log records."""
     opening = Opening(via="direct", reason=body.reason, note=body.note)
     loaded = starting.open_inspection(session, decision_id, principal, opening)
-    return Envelope(data=_out(session, loaded, principal))
+    return Envelope(data=inspection_out(session, loaded, principal))
 
 
 @router.post("/v1/inspections/next", status_code=201)
@@ -203,7 +206,7 @@ def start_next(
 ) -> Envelope[InspectionOut]:
     """Open an inspection of the oldest declaration waiting at the caller's office."""
     loaded = starting.start_next(session, principal, _office(principal, office))
-    return Envelope(data=_out(session, loaded, principal))
+    return Envelope(data=inspection_out(session, loaded, principal))
 
 
 @router.get("/v1/inspections")
@@ -232,7 +235,7 @@ def get_inspection(
     inspection_id: InspectionId, principal: Reader, session: SessionDep
 ) -> Envelope[InspectionOut]:
     loaded = service.load(session, inspection_id, principal.office)
-    return Envelope(data=_out(session, loaded, principal))
+    return Envelope(data=inspection_out(session, loaded, principal))
 
 
 @router.get("/v1/inspections/{inspection_id}/events")
@@ -272,7 +275,7 @@ def write_event(
         body.expected_sequence,
         lambda state, context: decide(state, body.event, context),
     )
-    return Envelope(data=_out(session, loaded, principal))
+    return Envelope(data=inspection_out(session, loaded, principal))
 
 
 @router.post("/v1/inspections/{inspection_id}/take-over")
@@ -282,7 +285,7 @@ def take_over(
     loaded = service.take_over(
         session, inspection_id, principal, body.expected_sequence, body.reason
     )
-    return Envelope(data=_out(session, loaded, principal))
+    return Envelope(data=inspection_out(session, loaded, principal))
 
 
 @router.post("/v1/inspections/{inspection_id}/pause")
@@ -292,7 +295,7 @@ def pause(
     loaded = service.write(
         session, inspection_id, principal, body.expected_sequence, lambda state, ctx: Paused()
     )
-    return Envelope(data=_out(session, loaded, principal))
+    return Envelope(data=inspection_out(session, loaded, principal))
 
 
 def _back_to_open(state: InspectionState) -> Resumed | PendingLeft:
@@ -311,7 +314,7 @@ def resume(
         body.expected_sequence,
         lambda state, ctx: _back_to_open(state),
     )
-    return Envelope(data=_out(session, loaded, principal))
+    return Envelope(data=inspection_out(session, loaded, principal))
 
 
 @router.post("/v1/inspections/{inspection_id}/pending")
@@ -324,4 +327,4 @@ def pending(
     loaded = service.write(
         session, inspection_id, principal, body.expected_sequence, lambda state, ctx: entered
     )
-    return Envelope(data=_out(session, loaded, principal))
+    return Envelope(data=inspection_out(session, loaded, principal))

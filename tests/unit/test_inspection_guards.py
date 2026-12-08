@@ -10,101 +10,24 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from portorium.db import utcnow
-from portorium.decisions.orm import Decision
 from portorium.inspections.chain import GENESIS_HASH
-from portorium.inspections.events import Paused, stored_payload
-from portorium.inspections.orm import Inspection, InspectionEvent
-from tests.factories import declaration_payload
-from tests.inspection_drafts import Draft
-from tests.support import (
-    ON_POSTGRES,
-    POSTGRES_ONLY_REASON,
-    add_versions,
-    policy_row,
-    settings_row,
-    taxonomy_row,
+from tests.inspection_rows import (
+    DECISION,
+    DRAFT,
+    inspection_row,
+    open_one,
+    second_event,
+    sign_directly,
 )
+from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
-
-DECISION = "00000000-0000-0000-0000-000000000001"
-DRAFT = Draft.opened().add(Paused())
-
-
-def _inspection(**overrides: Any) -> Inspection:
-    columns: dict[str, Any] = {
-        "id": "I-1",
-        "decision_id": DECISION,
-        "controlling_decision_id": DECISION,
-        "declaration_id": "D-2026-000001",
-        "declaration_version": 1,
-        "office": "NBO",
-        "status": "open",
-        "owner": "officer-flo",
-        "opened_at": utcnow(),
-        "updated_at": utcnow(),
-        "closed_at": None,
-        "taxonomy_version": 1,
-        "settings_version": 1,
-        "policy_version": 1,
-        "last_sequence": 0,
-        "last_hash": GENESIS_HASH,
-    }
-    return Inspection(**(columns | overrides))
-
-
-def _event(sequence: int) -> InspectionEvent:
-    event = DRAFT.events[sequence - 1]
-    return InspectionEvent(
-        inspection_id="I-1",
-        sequence=event.sequence,
-        kind=event.kind,
-        payload=stored_payload(event.payload),
-        actor=event.actor,
-        at=event.at,
-        previous_hash=event.previous_hash,
-        hash=event.hash,
-    )
 
 
 @pytest.fixture
 def opened(engine: Engine) -> Engine:
     """A decision, the versions in force, and an inspection with its first event as its head."""
-    with Session(engine) as session:
-        session.add(policy_row("active"))
-        add_versions(session, taxonomy_row, ["active"])
-        add_versions(session, settings_row, ["active"])
-        session.add(
-            Decision(
-                id=DECISION,
-                declaration_id="D-2026-000001",
-                declaration_version=1,
-                declaration=declaration_payload(),
-                policy_version=1,
-                channel="red",
-                control_type="physical",
-                baseline_channel="red",
-                baseline_control_type="physical",
-                result={},
-                evaluated_rules=[],
-                plugin_calls=[],
-                seed_id="seed",
-                engine_version="0.2.0",
-                decided_at=utcnow(),
-                requested_by="connector",
-            )
-        )
-        session.flush()
-        session.add(_inspection())
-        session.flush()
-        session.add(_event(1))
-        session.flush()
-        session.execute(
-            text("UPDATE inspections SET last_sequence = 1, last_hash = :hash"),
-            {"hash": DRAFT.events[0].hash},
-        )
-        session.commit()
-    return engine
+    return open_one(engine)
 
 
 def _refused(engine: Engine, statement: str, **parameters: Any) -> str:
@@ -116,12 +39,6 @@ def _refused(engine: Engine, statement: str, **parameters: Any) -> str:
 def _accepted(engine: Engine, statement: str, **parameters: Any) -> int:
     with engine.begin() as connection:
         return connection.execute(text(statement), parameters).rowcount
-
-
-def _second_event(engine: Engine) -> None:
-    with Session(engine) as session:
-        session.add(_event(2))
-        session.commit()
 
 
 @pytest.mark.parametrize(
@@ -138,7 +55,7 @@ def test_an_inspection_is_created_open_with_no_event(
     opened: Engine, overrides: dict[str, Any], message: str
 ) -> None:
     with Session(opened) as session:
-        session.add(_inspection(id="I-2", decision_id=DECISION, **overrides))
+        session.add(inspection_row(id="I-2", decision_id=DECISION, **overrides))
         with pytest.raises(DBAPIError, match=message):
             session.flush()
 
@@ -156,7 +73,7 @@ def test_an_inspection_is_created_open_with_no_event(
     ],
 )
 def test_what_an_inspection_was_opened_on_never_changes(opened: Engine, assignment: str) -> None:
-    _second_event(opened)
+    second_event(opened)
 
     message = _refused(
         opened,
@@ -181,7 +98,7 @@ def test_the_head_must_name_the_last_stored_event(opened: Engine) -> None:
     assert "the last event" in _refused(
         opened, "UPDATE inspections SET last_sequence = 2, last_hash = :hash", hash="f" * 64
     )
-    _second_event(opened)
+    second_event(opened)
     assert "the last event" in _refused(
         opened, "UPDATE inspections SET last_sequence = 2, last_hash = :hash", hash="f" * 64
     )
@@ -196,7 +113,7 @@ def test_the_head_must_name_the_last_stored_event(opened: Engine) -> None:
 
 
 def test_a_signed_inspection_never_changes_and_takes_no_event(opened: Engine) -> None:
-    _sign(opened)
+    sign_directly(opened)
 
     assert "signed inspection cannot change" in _refused(
         opened, "UPDATE inspections SET owner = 'mallory'"
@@ -237,32 +154,22 @@ def test_an_event_follows_the_last_one(
     assert message in refused
 
 
-def _sign(engine: Engine) -> None:
-    _second_event(engine)
-    _accepted(
-        engine,
-        "UPDATE inspections SET status = 'signed', closed_at = now(), last_sequence = 2,"
-        " last_hash = :hash",
-        hash=DRAFT.events[1].hash,
-    )
-
-
 def test_a_declaration_has_at_most_one_inspection_being_drafted(opened: Engine) -> None:
     with Session(opened) as session:
-        session.add(_inspection(id="I-2"))
+        session.add(inspection_row(id="I-2"))
         with pytest.raises(DBAPIError, match="uq_inspections_declaration_unsigned"):
             session.flush()
-    _sign(opened)
+    sign_directly(opened)
 
     with Session(opened) as session:
-        session.add(_inspection(id="I-2"))
+        session.add(inspection_row(id="I-2"))
         session.commit()
 
 
 def test_the_first_event_follows_no_other(opened: Engine) -> None:
-    _sign(opened)
+    sign_directly(opened)
     with Session(opened) as session:
-        session.add(_inspection(id="I-2"))
+        session.add(inspection_row(id="I-2"))
         session.commit()
 
     message = _refused(

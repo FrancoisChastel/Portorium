@@ -143,3 +143,28 @@ class InspectionUnreadable(Conflict):
 
 class NothingWaiting(NotFound):
     code = "nothing_waiting"
+
+
+class InspectionBlocked(Conflict):
+    """The draft still has problems that stand in the way of signing; ``details`` lists them."""
+
+    code = "inspection_blocked"
+
+
+class ReportExists(Conflict):
+    """The declaration's inspection is signed: a correction is a revision of its report."""
+
+    code = "report_exists"
+
+
+class ReportSuperseded(Conflict):
+    """Only the latest revision of a declaration's report can be revised."""
+
+    code = "report_superseded"
+
+
+class ReportUnreadable(Conflict):
+    """A signed report's frozen inputs no longer give the report that was signed. Like an
+    unreadable inspection, it is for an operator to examine; verification says what differs."""
+
+    code = "report_unreadable"

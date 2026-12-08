@@ -221,6 +221,7 @@ PROTECTED_TABLES = (
     "decision_signal_scores",
     "inspections",
     "inspection_events",
+    "inspection_reports",
 )
 """Tables whose rows PostgreSQL triggers refuse to change or remove."""
 

@@ -23,6 +23,7 @@ from portorium.inspections.events import (
     FindingRemoved,
     FindingsAdded,
     FindingUpdated,
+    OutcomeDeclared,
     ProposalConfirmed,
     ProposalRejected,
     ProposalReopened,
@@ -241,3 +242,7 @@ def details_updated(state: InspectionState, payload: DetailsUpdated) -> Inspecti
     changes = payload.changes
     given = {name: getattr(changes, name) for name in changes.model_fields_set}
     return state.model_copy(update={"details": state.details.model_copy(update=given)})
+
+
+def outcome_declared(state: InspectionState, payload: OutcomeDeclared) -> InspectionState:
+    return state.model_copy(update={"outcome": payload.outcome})

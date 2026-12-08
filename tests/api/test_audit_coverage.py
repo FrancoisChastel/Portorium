@@ -1,8 +1,8 @@
 """Every route that changes state writes exactly one audit entry, in the same transaction.
 
 The exception is drafting an inspection: those routes append an event to the inspection's own
-hash-chained log instead, so autosaves never take the audit log's lock. Opening and taking over
-an inspection are audited."""
+hash-chained log instead, so autosaves never take the audit log's lock. Opening, taking over and
+signing an inspection, and opening a revision of its report, are audited."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from tests.factories import (
     taxonomy_payload,
 )
 from tests.inspections_support import OFFICER, OPENING, OTHER_OFFICER, decide, in_force, opened
+from tests.reports_support import ready, signed
 from tests.support import (
     ADMIN,
     APPROVER,
@@ -211,6 +212,18 @@ def _take_over(client: TestClient) -> Call:
     return "POST", path, {"expected_sequence": 1, "reason": "Covering."}, OTHER_OFFICER
 
 
+def _sign(client: TestClient) -> Call:
+    inspection = ready(client, _inspection(client))
+    path = f"/v1/inspections/{inspection['id']}/sign"
+    return "POST", path, {"expected_sequence": inspection["sequence"]}, OFFICER
+
+
+def _revise(client: TestClient) -> Call:
+    report = signed(client, ready(client, _inspection(client)))
+    path = f"/v1/reports/{report['id']}/revise"
+    return "POST", path, {"reason": "The laboratory answered."}, OTHER_OFFICER
+
+
 MUTATIONS: dict[str, Callable[[TestClient], Call]] = {
     "rule.created": _create_rule,
     "rule.version_created": _create_version,
@@ -238,6 +251,8 @@ MUTATIONS: dict[str, Callable[[TestClient], Call]] = {
     "decision.created": _decide,
     "inspection.opened": _open_inspection,
     "inspection.taken_over": _take_over,
+    "inspection.signed": _sign,
+    "inspection.revision_opened": _revise,
 }
 AUDITED = [
     *((action, action, build) for action, build in MUTATIONS.items()),
@@ -287,9 +302,13 @@ def test_the_table_covers_every_route_that_changes_state(client: TestClient) -> 
         if method.upper() != "GET"
     }
 
-    # Verification reads and reports; it is the one non-GET route that changes nothing.
-    assert len(documented) - 1 == len(AUDITED) + len(DRAFTING) + len(["resume"])
-    assert ("POST", "/v1/decisions/{decision_id}/verify") in documented
+    # Verification reads and reports: the two non-GET routes that change nothing.
+    verifications = {
+        ("POST", "/v1/decisions/{decision_id}/verify"),
+        ("POST", "/v1/reports/{report_id}/verify"),
+    }
+    assert len(documented - verifications) == len(AUDITED) + len(DRAFTING) + len(["resume"])
+    assert verifications <= documented
 
 
 @pytest.mark.parametrize(

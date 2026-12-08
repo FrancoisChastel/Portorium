@@ -86,13 +86,18 @@ def test_every_other_route_refuses_a_request_without_a_token(app: FastAPI) -> No
 
     for method, path in protected:
         concrete = path.format(
-            rule_id="R-1", version=1, plugin_id="p-1", decision_id="d-1", inspection_id="i-1"
+            rule_id="R-1",
+            version=1,
+            plugin_id="p-1",
+            decision_id="d-1",
+            inspection_id="i-1",
+            report_id="r-1",
         )
         response = client.request(method, concrete)
         assert response.status_code == 401, (method, path)
         assert error(response)["code"] == "unauthenticated"
         assert response.headers["WWW-Authenticate"] == "Bearer"
-    assert len(protected) == 55
+    assert len(protected) == 62
     assert {path for _, path in protected if not path.startswith("/v1/")} == set()
 
 

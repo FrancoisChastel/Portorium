@@ -11,7 +11,9 @@ taxonomy, the settings and the policy in force, and is audited.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -31,10 +33,11 @@ from portorium.errors import (
     NoActiveTaxonomy,
     NotFound,
     NothingWaiting,
+    ReportExists,
 )
 from portorium.inspections import controlling, lists
 from portorium.inspections.chain import GENESIS_HASH
-from portorium.inspections.events import Opened, seal
+from portorium.inspections.events import Opened, OpenedAsRevision, seal
 from portorium.inspections.opening import OpenedOn, Versions, opened
 from portorium.inspections.orm import Inspection
 from portorium.inspections.reducer import apply
@@ -52,6 +55,7 @@ from portorium.inspections.state import Opening
 from portorium.outcomes.taxonomy import TaxonomyDocument
 from portorium.outcomes.taxonomy_service import active_taxonomy
 from portorium.plugins.client import PluginCall
+from portorium.reports.reads import latest_of
 
 _OPENED_ON = {
     "decision_id",
@@ -96,7 +100,7 @@ def _lock(session: Session, decision_id: str) -> None:
     session.execute(statement)
 
 
-def _refuse_a_second_draft(session: Session, declaration_id: str) -> None:
+def refuse_a_second_draft(session: Session, declaration_id: str) -> None:
     existing = session.execute(
         select(Inspection.id).where(
             Inspection.declaration_id == declaration_id, Inspection.status != "signed"
@@ -106,6 +110,16 @@ def _refuse_a_second_draft(session: Session, declaration_id: str) -> None:
         raise InspectionExists(
             "This declaration already has an inspection being drafted.",
             details={"inspection_id": existing},
+        )
+
+
+def _refuse_a_signed_declaration(session: Session, declaration_id: str) -> None:
+    """A declaration is inspected once; a correction after signing is a revision of its report."""
+    latest = latest_of(session, declaration_id)
+    if latest is not None:
+        raise ReportExists(
+            "This declaration's inspection is signed: revise its report to correct it.",
+            details={"report_id": latest.id},
         )
 
 
@@ -126,7 +140,15 @@ def _opened_on(session: Session, declaration_id: str) -> tuple[OpenedOn, bool]:
     return on, controlling.first_controlled(versions) is not None
 
 
-def _stored(session: Session, payload: Opened, actor: str) -> Inspection:
+def store_opened(
+    session: Session,
+    payload: Opened | OpenedAsRevision,
+    actor: str,
+    action: str,
+    details: Mapping[str, Any],
+) -> Inspection:
+    """Create the inspection, open and owned by ``actor``, with ``payload`` as its first event,
+    and audit ``action`` with what it was opened on, ``details`` and the event's hash."""
     now = utcnow()
     row = Inspection(
         id=new_id(),
@@ -143,23 +165,22 @@ def _stored(session: Session, payload: Opened, actor: str) -> Inspection:
     session.flush()
     event = seal(row.id, 1, payload, actor, now, GENESIS_HASH)
     append(session, row, event, apply(None, event))
-    details = payload.model_dump(include=_OPENED_ON) | {
-        **payload.opening.model_dump(include={"via", "reason", "note"}),
-        "event_sha256": event.hash,
-    }
-    audit.append(session, actor, OPENED, ENTITY, row.id, details)
+    audited = payload.model_dump(include=_OPENED_ON) | dict(details) | {"event_sha256": event.hash}
+    audit.append(session, actor, action, ENTITY, row.id, audited)
     return row
 
 
 def _open(session: Session, declaration_id: str, principal: Principal, opening: Opening) -> Loaded:
     """Open an inspection of a declaration whose lock row the caller holds."""
-    _refuse_a_second_draft(session, declaration_id)
+    refuse_a_second_draft(session, declaration_id)
+    _refuse_a_signed_declaration(session, declaration_id)
     on, has_control = _opened_on(session, declaration_id)
     ensure_office(principal, on.snapshot.office)
     in_force = _in_force(session)
     marked = opening.model_copy(update={"officer_initiated": not has_control})
     payload = opened(on, marked, in_force.taxonomy, in_force.settings, in_force.versions)
-    row = _stored(session, payload, principal.subject)
+    how = marked.model_dump(include={"via", "reason", "note"})
+    row = store_opened(session, payload, principal.subject, OPENED, how)
     return load(session, row.id)
 
 
