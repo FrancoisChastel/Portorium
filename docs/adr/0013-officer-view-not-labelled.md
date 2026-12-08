@@ -26,10 +26,16 @@ claim the checks are blind.
   - It shows the outcome as an instruction, the reasons and the services that failed.
   - It never shows the baseline, the basis, the random draw, or a reason's recommended outcome (a
     recommendation below the outcome would reveal that it was raised).
-- **The officer view takes precedence.** Any principal holding `outcomes:record` gets the officer
-  view, whatever other roles they hold. Tokens delegated by an officer get it too. Assistants read
-  decisions only through the core.
-- **Nothing to choose from.**
+- **The officer view takes precedence.** Any principal holding `decisions:instruct` gets the
+  officer view on every route that returns a decision, whatever other roles they hold. Tokens
+  delegated by an officer get it too. Assistants read decisions only through the core.
+  - This was first written as `outcomes:record`. That permission arrives with inspections in P2,
+    so P1b carries precedence on `decisions:instruct`, which only the `verifier` role has. The
+    officers who will record outcomes are the same people.
+  - The audit log and verification are not decision views. An officer who is also given the
+    `auditor` or `risk_admin` role can read a decision's baseline there, so operators should not
+    combine those roles with `verifier`.
+- **Nothing to choose from.** These arrive with inspections in P2:
   - Lists of waiting inspections show no reason counts.
   - "Start next" serves the oldest inspection first, so declarations with no reason cannot be left
     for last.
