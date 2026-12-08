@@ -19,6 +19,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from portorium.audit.orm import AuditEntry, AuditHead
+from portorium.canonical import canonical_json as canonical_json
+from portorium.canonical import digest as digest
 from portorium.db import utcnow
 
 GENESIS_HASH = "0" * 64
@@ -31,19 +33,6 @@ class ChainStatus:
     valid: bool
     entries: int
     first_invalid_seq: int | None
-
-
-def canonical_json(value: object) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"))
-
-
-def digest(value: object) -> str:
-    """SHA-256 of a JSON value in canonical form.
-
-    Recorded in audit details to tie an entry to the exact content it was
-    about, without copying that content into the log.
-    """
-    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
 
 def entry_hash(

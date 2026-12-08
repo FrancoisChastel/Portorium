@@ -146,7 +146,11 @@ these does not hold is a valid vulnerability.
 
 - Selection is `HMAC-SHA256(seed, declaration id)` compared with the sampling rate. Without the seed
   a selection cannot be predicted, and resubmitting or amending a declaration does not change its
-  draw.
+  draw. Each version is compared with the rate of its own segment under the policy it is decided
+  with, so an amendment that moves a declaration to a segment with a lower rate can leave that
+  version unselected. Statistics keep a declaration in the control group once any of its versions
+  was selected, at its first selected version, and the amendments made after a control channel
+  can be listed for analysts. See the known limits.
 - The seed is a secret of at least 32 bytes. A decision records the seed's public identifier
   (`PORTORIUM_SAMPLING_SEED_ID`), never the seed.
 - Declaration identifiers are restricted to plain ASCII letters, digits and `. _ / : -`, so an
@@ -164,9 +168,15 @@ these does not hold is a valid vulnerability.
   identifier. The entries of a policy, a taxonomy, a settings version and a rule version record a
   hash of their content. `POST /v1/decisions/{id}/verify` compares the stored rows with those
   hashes before it replays the decision, so a row rewritten consistently with itself is still
-  reported as a mismatch.
+  reported as a mismatch. It also derives the decision's rows in the decision index again and
+  reports any index row that is missing, extra or different. Statistics read the index without
+  verifying each decision, so an index row changed by someone who owns the tables skews them until
+  that decision is verified.
 - On PostgreSQL, triggers refuse:
   - any `UPDATE`, `DELETE` or `TRUNCATE` on the audit log and on decisions;
+  - any `UPDATE`, `DELETE` or `TRUNCATE` on the decision index (`rule_sets`, `decision_facts`,
+    `decision_rule_hits`, `decision_signal_scores`), whose rows foreign keys also tie to existing
+    decisions;
   - any `DELETE` or `TRUNCATE` on rule versions, policy versions, taxonomy versions and settings
     versions;
   - any change to the content of a rule version that has left draft;
@@ -230,6 +240,13 @@ These are properties of version 0.1, stated so that nobody relies on more than t
 - **Pausing or retiring a rule that other rules reference** makes those references unknown, and a
   rule whose condition depends on an unknown reference does not fire. The API does not warn about
   it.
+- **An amendment can unselect a version, and a new identifier gets a new draw.** A declarant who
+  sees a control channel can amend a declaration into a segment with a lower sampling rate, or
+  lodge it again under another identifier. Statistics are not biased by the first (a declaration
+  stays in the control group at its first selected version), and the amendments are listed for
+  analysts, but the core does not stop either. Refuse amendments after a channel is assigned in
+  the declaration system. Keeping selection across versions in the engine itself would need an
+  ADR.
 - **Writes are serialised.** Every state change appends to the audit log, which takes a lock on one
   row. Throughput of writes, including decisions, is bounded by it.
 - **The interactive documentation is open in development mode.** `/docs`, `/redoc` and
@@ -249,11 +266,10 @@ Before a deployment handles real declarations:
 - [ ] **Production mode.** Set `PORTORIUM_ENV=production`. The service then refuses development
       sign-in, a non-PostgreSQL database and a missing signing key.
 - [ ] **PostgreSQL, with two roles.** Apply migrations with `portorium db upgrade` as a role that
-      owns the tables; this also installs the triggers that protect the audit log, decisions, rule
-      versions, policy versions, taxonomy versions and settings versions. Run the service as a
-      different role that does not own them and has only the grants it needs. A role that owns the
-      tables can remove the triggers. Restrict who else can connect to the database, and back it
-      up.
+      owns the tables; this also installs the triggers that protect the audit log, decisions, the
+      decision index, rule versions, policy versions, taxonomy versions and settings versions. Run the service as a different role that does not own them and has only
+      the grants it needs. A role that owns the tables can remove the triggers. Restrict who else
+      can connect to the database, and back it up.
 - [ ] **Anchor the audit log outside the database.** On a schedule, store the latest audit entry's
       sequence number and hash somewhere the database administrators cannot write. Compare on the
       next run.

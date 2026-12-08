@@ -1,9 +1,11 @@
 """Verify a stored decision.
 
-Two independent checks:
+Three independent checks:
 
 * **binding** — the row, its policy and its rule versions still match the
   hashes written to the audit log when they were created;
+* **index** — the decision's rows in the decision index are exactly those
+  its stored result gives, by the derivation version its fact records;
 * **replay** — the pure engine, run again on the stored snapshot, rule
   versions, signals and policy version, gives the stored result. Today's
   rules, plugins and policy play no part.
@@ -23,6 +25,8 @@ from portorium.decisions.policy import PolicyDocument
 from portorium.decisions.policy_orm import PolicyVersion
 from portorium.decisions.service import ENGINE_VERSION
 from portorium.declarations.models import Declaration
+from portorium.index.service import COMPONENT as INDEX
+from portorium.index.service import index_differences
 from portorium.rules.models import EffectiveRule
 from portorium.rules.orm import RuleVersion
 from portorium.rules.service import to_effective
@@ -92,17 +96,22 @@ def _replay_differences(session: Session, decision: Decision, seed: bytes) -> li
     return _result_differences(decision, recomputed)
 
 
+def _index_only(differences: list[Difference]) -> bool:
+    return all(difference.field.startswith(f"{INDEX}.") for difference in differences)
+
+
 def verify_decision(
     session: Session, decision: Decision, seed: bytes, seed_id: str
 ) -> VerificationOut:
     """Report whether the stored decision is intact and reproducible.
 
-    Binding is checked first and does not need the seed, so a row cannot be
-    made unverifiable, and its tampering hidden, by editing its ``seed_id``.
-    Replay needs the seed the decision was drawn with; when a clean row
-    names another seed than the configured one, nothing more can be said.
+    Binding and the index are checked first and do not need the seed, so a
+    row cannot be made unverifiable, and its tampering hidden, by editing its
+    ``seed_id``. Replay needs the seed the decision was drawn with; when a
+    clean row names another seed than the configured one, nothing more can
+    be said.
     """
-    differences = binding_differences(session, decision)
+    differences = binding_differences(session, decision) + index_differences(session, decision)
     seed_available = decision.seed_id == seed_id
     if not differences and not seed_available:
         return VerificationOut(status="seed_unavailable", differences=[])
@@ -110,9 +119,10 @@ def verify_decision(
         differences += _replay_differences(session, decision, seed)
     if not differences:
         return VerificationOut(status="reproduced", differences=[])
-    if decision.engine_version != ENGINE_VERSION:
+    if decision.engine_version != ENGINE_VERSION and not _index_only(differences):
         # A newer engine may legitimately decide differently; the reader needs
-        # to know the comparison was made across versions.
+        # to know the comparison was made across versions. The index has its own
+        # version, so a difference there says nothing about the engine.
         differences.append(
             Difference(
                 field="engine_version", stored=decision.engine_version, recomputed=ENGINE_VERSION

@@ -206,6 +206,10 @@ PROTECTED_TABLES = (
     "policy_versions",
     "taxonomy_versions",
     "settings_versions",
+    "rule_sets",
+    "decision_facts",
+    "decision_rule_hits",
+    "decision_signal_scores",
 )
 """Tables whose rows PostgreSQL triggers refuse to change or remove."""
 

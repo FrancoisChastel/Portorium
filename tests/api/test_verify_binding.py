@@ -94,6 +94,9 @@ def test_consistent_forgery_of_snapshot_result_and_outcome_is_detected(
         "audit.control_type",
         "audit.baseline_channel",
         "audit.baseline_control_type",
+        # The forged result no longer gives the rows the decision was indexed with.
+        "index.decision_facts",
+        "index.decision_rule_hits",
     }
 
 
