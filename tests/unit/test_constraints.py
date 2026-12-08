@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from portorium.db import utcnow
 from portorium.rules import service as rules_service
 from portorium.rules.orm import RuleVersion
 from tests.support import (
     AUTHOR,
+    add_versions,
     draft_rule,
     error,
     policy_row,
@@ -63,36 +68,18 @@ def test_only_one_policy_can_be_active(session: Session) -> None:
         session.flush()
 
 
-def test_only_one_taxonomy_can_be_active(session: Session) -> None:
-    session.add_all(
-        [
-            taxonomy_row("active"),
-            taxonomy_row("superseded"),
-            taxonomy_row("superseded"),
-            taxonomy_row("rejected"),
-            taxonomy_row("draft"),
-        ]
-    )
-    session.flush()
-    session.add(taxonomy_row("active"))
-
-    with pytest.raises(IntegrityError):
-        session.flush()
+def _approve(version: Any) -> None:
+    version.status = "active"
+    version.reviewed_by, version.reviewed_at = "reviewer", utcnow()
 
 
-def test_only_one_settings_version_can_be_active(session: Session) -> None:
-    session.add_all(
-        [
-            settings_row("active"),
-            settings_row("superseded"),
-            settings_row("superseded"),
-            settings_row("rejected"),
-            settings_row("draft"),
-            settings_row("draft"),
-        ]
-    )
-    session.flush()
-    session.add(settings_row("active"))
+@pytest.mark.parametrize("row", [taxonomy_row, settings_row], ids=["taxonomy", "settings"])
+def test_only_one_taxonomy_or_settings_version_can_be_active(
+    session: Session, row: Callable[[str], Any]
+) -> None:
+    statuses = ["active", "superseded", "superseded", "rejected", "draft", "draft"]
+    *_, draft = add_versions(session, row, statuses)
+    _approve(draft)
 
     with pytest.raises(IntegrityError):
         session.flush()

@@ -55,7 +55,10 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   Each write is audited with the SHA-256 of the document.
 - **Database migration 0003.** The `settings_versions` table, with the same PostgreSQL triggers as
   taxonomy versions: no delete or truncate, no change to a document even in draft, status only from
-  draft to active or rejected and from active to superseded, and a review written once.
+  draft to active or rejected and from active to superseded, and a review written once. For both
+  settings and taxonomy versions, a trigger refuses inserting anything but a draft without a
+  review, and CHECK constraints require a known status, a reviewer and review time out of draft,
+  and a reviewer other than the author once approved.
 - **Settings permissions.** `settings:read` for `verifier`, `rule_author`, `rule_approver`,
   `risk_admin` and `auditor`; `settings:manage` and `settings:approve` for `risk_admin`. The
   `integrator` role gets none of them.

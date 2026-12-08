@@ -89,7 +89,8 @@ these does not hold is a valid vulnerability.
   rule version cannot approve or resume it. The person who created a policy, a taxonomy or a
   settings version cannot approve it, so a change to the deployment settings (its checklists,
   inspection sections and report language shape signed reports) needs two administrators. Holding
-  both roles does not get around the check.
+  both roles does not get around the check. On PostgreSQL, a constraint also refuses a taxonomy or
+  settings version approved by its author, whatever writes it.
 - Only the author of a draft rule version can edit it, so nobody can rewrite someone else's draft
   and then approve what is in fact their own work.
 - A published rule version, an approved policy, an approved taxonomy or approved settings never
@@ -158,7 +159,15 @@ these does not hold is a valid vulnerability.
     draft;
   - a taxonomy or settings status change other than draft to active, draft to rejected and active
     to superseded;
-  - rewriting the review of a taxonomy or settings version.
+  - rewriting the review of a taxonomy or settings version;
+  - inserting a taxonomy or settings version other than as a draft without a review, so none can
+    be written directly as active.
+
+  CHECK constraints on taxonomy and settings versions hold even with the triggers switched off: a
+  known status, a reviewer and a review time out of draft, and a reviewer other than the author for
+  an active or superseded version. Policy and rule versions have neither the insert trigger nor
+  these constraints yet: a statement run as the service's role can still insert an active policy
+  or rule version directly.
 
   See the limits below for what these triggers do not protect against.
 

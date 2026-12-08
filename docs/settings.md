@@ -219,11 +219,18 @@ Rules:
   `document_sha256`, the SHA-256 of the stored document in canonical JSON, so a document changed
   afterwards no longer matches its audit trail.
 - On PostgreSQL, triggers (migration 0003) refuse:
+  - inserting a version other than as a draft without a review (migration 0003), so a version
+    cannot be written directly as active, superseded or rejected;
   - deleting or truncating settings versions;
   - changing a version's number, author, creation time or document, in any status;
   - any status change other than draft to active, draft to rejected and active to superseded;
   - writing the review (`reviewed_by`, `reviewed_at`, `review_comment`) other than in the move out
     of draft, so a review is never rewritten.
+
+  CHECK constraints (migration 0003) also hold when the triggers are switched off: the status is
+  one of the four; a version out of draft has `reviewed_by` and `reviewed_at`; an active or
+  superseded version was reviewed by someone other than its author. A rejected version may name its
+  author, who can withdraw their own draft.
 
   As for every such trigger, a role that owns the table can remove them; see `SECURITY.md`.
 

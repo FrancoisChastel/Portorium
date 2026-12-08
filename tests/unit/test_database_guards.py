@@ -18,7 +18,14 @@ from portorium.audit import service as audit
 from portorium.db import utcnow
 from portorium.decisions.orm import Decision
 from tests.factories import comparison, declaration_payload, policy_payload, taxonomy_payload
-from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, policy_row, rule_row, taxonomy_row
+from tests.support import (
+    ON_POSTGRES,
+    POSTGRES_ONLY_REASON,
+    add_versions,
+    policy_row,
+    rule_row,
+    taxonomy_row,
+)
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 
@@ -210,7 +217,7 @@ def _taxonomy_version(status: str) -> int:
 @pytest.fixture
 def taxonomies(engine: Engine) -> Engine:
     with Session(engine) as session:
-        session.add_all([taxonomy_row(status) for status in _TAXONOMY_STATUSES])
+        add_versions(session, taxonomy_row, _TAXONOMY_STATUSES)
         session.commit()
     return engine
 

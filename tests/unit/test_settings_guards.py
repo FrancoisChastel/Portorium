@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from tests.factories import settings_payload
-from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, settings_row
+from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, add_versions, settings_row
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 
@@ -29,7 +29,7 @@ _NEW_DOCUMENT = "document = CAST(:document AS jsonb)"
 @pytest.fixture
 def versions(engine: Engine) -> Engine:
     with Session(engine) as session:
-        session.add_all([settings_row(status) for status in _STATUSES])
+        add_versions(session, settings_row, _STATUSES)
         session.commit()
     return engine
 

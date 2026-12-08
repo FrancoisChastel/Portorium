@@ -1,4 +1,4 @@
-"""Deployment settings versions.
+"""Deployment settings versions, and guards on how taxonomy and settings versions are created.
 
 Revision ID: 0003
 Revises: 0002
@@ -57,6 +57,39 @@ _FUNCTION = "portorium_protect_settings_version"
 _REFUSE = "portorium_refuse_change"
 """Created by 0001."""
 
+# Guards on how a version comes into being, for settings versions and for
+# taxonomy versions. The triggers above, and those of 0002, keep a stored version
+# from being rewritten; these refuse a version that never went through review.
+# A BEFORE INSERT trigger accepts a new row only as a draft without a review, and
+# CHECK constraints hold even with the triggers switched off: a known status, a
+# reviewer and a review time out of draft, and, once approved, a reviewer who is
+# not the author. A rejected version may name its author: authors withdraw their
+# own drafts.
+#
+# The taxonomy's guards belong in 0002, which is not released either, but several
+# branches are built on 0002 as it stands, so they are added here instead.
+
+_CREATED_AS_DRAFT = """
+CREATE FUNCTION portorium_version_created_as_draft() RETURNS trigger AS $$
+BEGIN
+    IF NEW.status IS DISTINCT FROM 'draft'
+       OR NEW.reviewed_by IS NOT NULL
+       OR NEW.reviewed_at IS NOT NULL
+       OR NEW.review_comment IS NOT NULL THEN
+        RAISE EXCEPTION '%: a version is created as a draft, without a review', TG_TABLE_NAME;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql
+"""
+_CREATED_AS_DRAFT_FUNCTION = "portorium_version_created_as_draft"
+_VERSIONED_TABLES = ("taxonomy_versions", "settings_versions")
+_CHECKS = (
+    ("status", "status IN ('draft', 'active', 'superseded', 'rejected')"),
+    ("review", "status = 'draft' OR (reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)"),
+    ("two_people", "status NOT IN ('active', 'superseded') OR reviewed_by <> created_by"),
+)
+
 # (trigger name, events, FOR EACH, function)
 _TRIGGERS = (
     ("settings_versions_no_delete", "DELETE", "ROW", _REFUSE),
@@ -78,6 +111,25 @@ def _drop_postgresql_guards() -> None:
     for name, *_ in _TRIGGERS:
         op.execute(f"DROP TRIGGER {name} ON settings_versions")
     op.execute(f"DROP FUNCTION {_FUNCTION}()")
+
+
+def _create_creation_guards() -> None:
+    op.execute(_CREATED_AS_DRAFT)
+    for table in _VERSIONED_TABLES:
+        for name, condition in _CHECKS:
+            op.execute(f"ALTER TABLE {table} ADD CONSTRAINT ck_{table}_{name} CHECK ({condition})")
+        op.execute(
+            f"CREATE TRIGGER {table}_created_as_draft BEFORE INSERT ON {table} "
+            f"FOR EACH ROW EXECUTE FUNCTION {_CREATED_AS_DRAFT_FUNCTION}()"
+        )
+
+
+def _drop_creation_guards() -> None:
+    for table in _VERSIONED_TABLES:
+        op.execute(f"DROP TRIGGER {table}_created_as_draft ON {table}")
+        for name, _ in _CHECKS:
+            op.execute(f"ALTER TABLE {table} DROP CONSTRAINT ck_{table}_{name}")
+    op.execute(f"DROP FUNCTION {_CREATED_AS_DRAFT_FUNCTION}()")
 
 
 def upgrade() -> None:
@@ -103,9 +155,11 @@ def upgrade() -> None:
     )
     if op.get_bind().dialect.name == "postgresql":
         _create_postgresql_guards()
+        _create_creation_guards()
 
 
 def downgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
+        _drop_creation_guards()
         _drop_postgresql_guards()
     op.drop_table("settings_versions")
