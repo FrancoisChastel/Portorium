@@ -231,3 +231,6 @@ portorium.db-*
 *.key
 .env.*
 !.env.example
+
+# Local development data created by `make dev` (secrets, signing key, database)
+.dev/

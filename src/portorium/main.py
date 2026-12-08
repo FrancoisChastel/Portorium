@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from importlib.metadata import version
@@ -10,8 +11,10 @@ import httpx
 from fastapi import FastAPI
 
 from portorium.audit import api as audit_api
+from portorium.auth import dev_sign_in
 from portorium.auth.keys import PlatformKeys
 from portorium.auth.tokens import TokenVerifier
+from portorium.console import config_router, console_router
 from portorium.context import AppContext
 from portorium.db import create_db_engine, create_session_factory
 from portorium.decisions import api as decisions_api
@@ -24,8 +27,11 @@ from portorium.rules import api as rules_api
 from portorium.settings import Settings, get_settings
 from portorium.system_api import router as system_router
 
+logger = logging.getLogger(__name__)
+
 _ROUTERS = (
     system_router,
+    config_router,
     rules_api.router,
     policy_api.router,
     taxonomy_api.router,
@@ -73,6 +79,14 @@ def create_app(
     register_error_handlers(app)
     for router in _ROUTERS:
         app.include_router(router)
+    if settings.offers_dev_sign_in:
+        logger.warning(
+            "dev_sign_in_enabled",
+            extra={"detail": "POST /v1/dev/sign-in gives any role without a password"},
+        )
+        app.include_router(dev_sign_in.router)
+    if settings.console_dir is not None:
+        app.include_router(console_router(settings.console_dir))
     # Added last, so outermost: the request id and the 500 fallback wrap everything.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(RequestContextMiddleware)

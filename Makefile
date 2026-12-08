@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test check serve migrate up down
+.PHONY: help install lint format typecheck test check serve migrate up down dev dev-reset
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -36,3 +36,9 @@ up: ## Start the evaluation stack (PostgreSQL, migrations, API); needs a .env fi
 
 down: ## Stop the evaluation stack; the database volume is kept
 	docker compose down
+
+dev: ## Run the API and the console locally with a seeded findings list (no Docker)
+	scripts/dev.sh
+
+dev-reset: ## Delete the local development data in .dev/ (secrets, key, database)
+	rm -rf .dev

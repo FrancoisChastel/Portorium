@@ -287,7 +287,7 @@ follows the decision policy's lifecycle.
 | Approve: the draft becomes active and the previous active version becomes superseded | `POST /v1/taxonomies/{version}/approve`, with an optional comment | `taxonomy:approve`, and **not the person who created the draft** |
 | Reject, with a comment | `POST /v1/taxonomies/{version}/reject` | `taxonomy:approve` |
 | List the versions, newest first, paged with `limit` and `offset` | `GET /v1/taxonomies` | `outcomes:read` |
-| Read one version with its document | `GET /v1/taxonomies/active`, `GET /v1/taxonomies/{version}` | `outcomes:read` |
+| Read one version with its document and its `document_sha256` | `GET /v1/taxonomies/active`, `GET /v1/taxonomies/{version}` | `outcomes:read` |
 
 The listing gives a summary of each version, not its document: `version`, `status`, `created_by`,
 `created_at`, `reviewed_by`, `reviewed_at`, `review_comment`, `document_sha256` (the hash recorded

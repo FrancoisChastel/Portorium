@@ -1,0 +1,80 @@
+/*
+ * Design tokens, direction A "Institutional Swiss" (docs/console/ux-concept.html):
+ * IBM Plex, warm paper, ink rules, one blue accent, square markers.
+ * The console is light-first. Every pair used for text meets WCAG 2.2 AA contrast.
+ */
+:root {
+  color-scheme: light;
+
+  /* Surfaces and ink */
+  --color-paper: #fafaf7;
+  --color-surface: #ffffff;
+  --color-surface-2: #f3f2ec;
+  --color-surface-3: #f6f5f0;
+  --color-ink: #15171c;
+  --color-ink-2: #3b3e45;
+  --color-mute: #61656d;
+  --color-rule: #e2e0d8;
+  --color-rule-strong: #c9c6bb;
+  --color-accent: #1d4ed8;
+  --color-accent-soft: #eef3ff;
+  --color-accent-ink: #1e40af;
+
+  /* Meaning: never used alone, always with a word or an icon */
+  --color-ok: #15803d;
+  --color-ok-soft: #e6f2ea;
+  --color-ok-ink: #15653a;
+  --color-todo-soft: #fdf3e3;
+  --color-todo-ink: #8a4b08;
+  --color-todo-edge: #d97706;
+  --color-bad-soft: #fbe7df;
+  --color-bad-ink: #9a3412;
+  --color-bad-edge: #c2410c;
+  --color-highlight: #fff1bf;
+  --color-highlight-edge: #e8c25a;
+  --color-dev: #fff6e5;
+
+  /* Type */
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.8438rem; /* 13.5 */
+  --text-md: 0.9375rem; /* 15 */
+  --text-base: 1rem; /* 16 */
+  --text-lg: 1.125rem; /* 18 */
+  --text-xl: 1.375rem; /* 22 */
+  --text-2xl: 1.875rem; /* 30 */
+  --leading: 1.55;
+  --tracking-label: 0.09em;
+
+  /* Space */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --gutter: clamp(1rem, 0.5rem + 2vw, 2rem);
+
+  /* Shape and depth */
+  --radius-control: 3px;
+  --radius-pill: 999px;
+  --touch: 44px;
+  --bar-height: 60px;
+  --shadow-raised: 0 24px 48px -32px rgba(21, 23, 28, 0.45);
+  --focus-ring: 3px solid var(--color-accent);
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-normal: 220ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+  }
+}

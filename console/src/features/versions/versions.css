@@ -1,0 +1,292 @@
+/* Versions: the list, the upload panel, the review and what changed. */
+.table-wrap {
+  overflow-x: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+
+.table th,
+.table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table thead th {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-ink);
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-mute);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table tbody tr:hover {
+  background: var(--color-surface-3);
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+.table__primary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  font-weight: 600;
+}
+
+.table__who {
+  display: block;
+  font-size: var(--text-md);
+}
+
+.table__when {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--color-mute);
+}
+
+.table__fingerprint {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+/* Upload */
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  padding: var(--space-6);
+  border-top: 2px solid var(--color-ink);
+}
+
+.panel__lede {
+  max-width: 72ch;
+  color: var(--color-ink-2);
+}
+
+.panel__form {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 820px;
+}
+
+.file-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--color-rule-strong);
+  background: var(--color-surface-3);
+}
+
+/* Hidden from sight only, so it stays focusable and the label above names it. */
+.file-picker__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.file-picker__input:focus-visible + .file-picker__button {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.file-picker__chosen {
+  font-size: var(--text-md);
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.problems {
+  padding: var(--space-4) var(--space-5);
+  border-left: 4px solid var(--color-bad-edge);
+  background: var(--color-bad-soft);
+}
+
+.problems__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-base);
+  color: var(--color-bad-ink);
+}
+
+.problems__title:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.problems__note {
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.problems__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-md);
+}
+
+.problems__path {
+  display: inline-block;
+  margin-right: var(--space-2);
+  padding: 0 6px;
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+/* The version page */
+.version-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.version-title .pill {
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+}
+
+.review {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  padding: var(--space-5) var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  border-left: 6px solid var(--review-edge, var(--color-ink));
+}
+
+.review > * {
+  max-width: 76ch;
+}
+
+.review--draft {
+  --review-edge: var(--color-todo-edge);
+}
+
+.review--active {
+  --review-edge: var(--color-ok);
+}
+
+.review--rejected {
+  --review-edge: var(--color-bad-edge);
+}
+
+.review--superseded {
+  --review-edge: var(--color-rule-strong);
+}
+
+.review__title {
+  font-size: var(--text-xl);
+  letter-spacing: -0.01em;
+}
+
+.review__title:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.review__outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-self: start;
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-ok-soft);
+  color: var(--color-ok-ink);
+  font-weight: 600;
+}
+
+.review__comment {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-rule-strong);
+  background: var(--color-surface-3);
+}
+
+.review__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface-2);
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+}
+
+.review__note .icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.review__consequence {
+  font-size: var(--text-sm);
+  color: var(--color-mute);
+}
+
+/* The decision comes after the evidence. */
+.decision {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-8);
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  border-top: 2px solid var(--color-ink);
+}
+
+.decision__lede {
+  max-width: 72ch;
+  color: var(--color-ink-2);
+}
+
+.decision__form {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 760px;
+}
+
+.decision .notice {
+  max-width: 760px;
+}
+
+.version-content {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.version-content .facts {
+  margin-bottom: var(--space-2);
+}
+
+@media (max-width: 720px) {
+  .review,
+  .decision,
+  .panel {
+    padding: var(--space-4);
+  }
+}

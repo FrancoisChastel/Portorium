@@ -64,9 +64,10 @@ these does not hold is a valid vulnerability.
 
 ### Authentication
 
-- Every route requires a bearer token, except `GET /health`, `GET /ready` and
-  `GET /.well-known/jwks.json`. In development mode only, the interactive documentation (`/docs`,
-  `/redoc`, `/openapi.json`) is served without a token too; it is not served when
+- Every route requires a bearer token, except `GET /health`, `GET /ready`,
+  `GET /.well-known/jwks.json`, `GET /v1/console/config` and the built console's files under
+  `/console/`. In development mode only, the interactive documentation (`/docs`, `/redoc`,
+  `/openapi.json`) is served without a token too; it is not served when
   `PORTORIUM_ENV=production`.
 - With `PORTORIUM_AUTH_MODE=oidc`, tokens come from the administration's identity provider. The
   service verifies signature, issuer, audience and expiry against the provider's JWKS.
@@ -80,6 +81,13 @@ these does not hold is a valid vulnerability.
   path and, when the caller was authenticated, the subject. The token is never logged.
 - `PORTORIUM_AUTH_MODE=dev` accepts HS256 tokens signed with a shared secret. It exists for
   evaluation and tests, and the service refuses to start with it when `PORTORIUM_ENV=production`.
+- Development sign-in, `POST /v1/dev/sign-in`, hands out a token for any role without a password,
+  for the console's development sign-in page. The route exists only when
+  `PORTORIUM_DEV_SIGN_IN=true`, `PORTORIUM_ENV=development` and `PORTORIUM_AUTH_MODE=dev` are all
+  set, the service logs a warning at startup when it does, and production refuses
+  `PORTORIUM_DEV_SIGN_IN=true`. Never enable it on a service that someone else can reach.
+- `GET /v1/console/config` needs no token. It tells the console whether development sign-in is
+  offered, and nothing else.
 
 ### Authorisation
 
@@ -217,7 +225,8 @@ Before a deployment handles real declarations:
       next run.
 - [ ] **A real identity provider.** Set `PORTORIUM_AUTH_MODE=oidc` with `PORTORIUM_OIDC_ISSUER`,
       `PORTORIUM_OIDC_AUDIENCE` and `PORTORIUM_OIDC_JWKS_URL`. Point `PORTORIUM_OIDC_ROLES_CLAIM` at
-      the claim that carries roles. Do not set `PORTORIUM_DEV_AUTH_SECRET`.
+      the claim that carries roles. Do not set `PORTORIUM_DEV_AUTH_SECRET` or
+      `PORTORIUM_DEV_SIGN_IN`.
 - [ ] **Roles.** Give each person the fewest roles they need. Make sure rule authors and rule
       approvers are different people in practice, and that at least two people can approve a policy.
 - [ ] **Your own signing key.** Generate an RSA key (`openssl genrsa 2048`) and provide it as

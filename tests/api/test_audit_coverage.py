@@ -206,9 +206,11 @@ def test_the_table_covers_every_route_that_changes_state(client: TestClient) -> 
         if method.upper() != "GET"
     }
 
-    # Verification reads and reports; it is the one non-GET route that changes nothing.
-    assert len(documented) - 1 == len(MUTATIONS)
-    assert ("POST", "/v1/decisions/{decision_id}/verify") in documented
+    # Verification reads and reports: it is the one non-GET route that changes nothing. (Development
+    # sign-in, when opted in, only signs a token; see test_dev_sign_in.)
+    unchanging = {("POST", "/v1/decisions/{decision_id}/verify")}
+    assert unchanging <= documented
+    assert len(documented - unchanging) == len(MUTATIONS)
 
 
 @pytest.mark.parametrize("action", sorted(MUTATIONS))

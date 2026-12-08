@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -21,16 +21,30 @@ DRAFT, ACTIVE, SUPERSEDED, REJECTED = "draft", "active", "superseded", "rejected
 
 
 class TaxonomyVersionOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     version: int
     document: dict[str, Any]
+    document_sha256: str
+    """The hash its audit entries carry, so a reader can match the two."""
     status: str
     created_by: str
     created_at: datetime
     reviewed_by: str | None
     reviewed_at: datetime | None
     review_comment: str | None
+
+
+def version_of(taxonomy: TaxonomyVersion) -> TaxonomyVersionOut:
+    return TaxonomyVersionOut(
+        version=taxonomy.version,
+        document=taxonomy.document,
+        document_sha256=digest(taxonomy.document),
+        status=taxonomy.status,
+        created_by=taxonomy.created_by,
+        created_at=taxonomy.created_at,
+        reviewed_by=taxonomy.reviewed_by,
+        reviewed_at=taxonomy.reviewed_at,
+        review_comment=taxonomy.review_comment,
+    )
 
 
 class TaxonomySummaryOut(BaseModel):

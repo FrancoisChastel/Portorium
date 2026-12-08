@@ -30,7 +30,7 @@ from tests.support import (
     rule_payload,
 )
 
-PUBLIC_PATHS = {"/health", "/ready", "/.well-known/jwks.json"}
+PUBLIC_PATHS = {"/health", "/ready", "/.well-known/jwks.json", "/v1/console/config"}
 DOCUMENTATION_PATHS = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 
 

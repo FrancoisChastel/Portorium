@@ -9,8 +9,8 @@ can show exactly why.
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange.svg)
 
 > **Status: 0.1, alpha.** The decision core works and is tested. The API and the plugin contract may
-> still change before 1.0, there is no web console yet, and Portorium has not been deployed in
-> production. See [ROADMAP.md](ROADMAP.md).
+> still change before 1.0, the web console has only its first screens, and Portorium has not been
+> deployed in production. See [ROADMAP.md](ROADMAP.md).
 
 *Portorium* was the customs duty of ancient Rome.
 
@@ -90,6 +90,23 @@ uv run portorium db upgrade
 uv run portorium serve
 ```
 
+## Console (development)
+
+The web console lives in [`console/`](console/) and is served by the API under `/console/`. Its
+first screens show the findings list and let administrators review and approve its versions. To
+run it locally, without Docker (you need uv, Node 22 or later, `openssl` and `curl`):
+
+```bash
+make dev        # API on 127.0.0.1:18080, console on http://127.0.0.1:5174/console/
+make dev-reset  # start again from scratch
+```
+
+`make dev` keeps generated secrets, a signing key and an SQLite database in `.dev/`, seeds the
+example findings list with a draft to review, and offers a development sign-in as one of five
+fictional people. That sign-in hands out any role without a password, so it needs an explicit
+`PORTORIUM_DEV_SIGN_IN=true`, which only `make dev` sets and production refuses. The Docker image
+serves the built console too. See [console/README.md](console/README.md).
+
 ## A rule
 
 ```json
@@ -150,6 +167,7 @@ A complete signal provider fits in one file:
 | Rules | `POST /v1/rules`, `.../versions/{v}/submit`, `approve`, `reject`, `pause`, `resume`, `retire`, `GET /v1/features` |
 | Policies | `POST /v1/policies`, `POST /v1/policies/{version}/approve`, `GET /v1/policies/active` |
 | Finding taxonomies | `POST /v1/taxonomies`, `POST /v1/taxonomies/{version}/approve`, `reject`, `GET /v1/taxonomies`, `GET /v1/taxonomies/active`, `GET /v1/taxonomies/{version}` |
+| Console | `GET /v1/console/config` (public), `POST /v1/dev/sign-in` (only with `PORTORIUM_DEV_SIGN_IN=true` in development) |
 | Plugins | `POST /v1/plugins`, `.../enable`, `.../disable`, `.../health`, `.../token` |
 | Audit | `GET /v1/audit`, `GET /v1/audit/verify` |
 
