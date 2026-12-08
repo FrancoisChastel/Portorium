@@ -11,7 +11,11 @@ from sqlalchemy.orm import Session
 
 from portorium.audit import service as audit
 from portorium.audit.service import digest
-from portorium.configuration.coverage import CoverageWarning, coverage_warnings
+from portorium.configuration.coverage import (
+    CoverageWarning,
+    coverage_warnings,
+    document_warnings,
+)
 from portorium.configuration.document import SettingsDocument
 from portorium.configuration.orm import SettingsVersion
 from portorium.db import utcnow
@@ -40,7 +44,8 @@ class SettingsVersionOut(_Reviewed):
 
 class ActiveSettingsOut(SettingsVersionOut):
     policy_version: int | None
-    """The active policy the warnings were computed against; none when no policy is active."""
+    """The active policy the warnings were computed against. When none is active, the
+    warnings are those the settings show on their own."""
     warnings: list[CoverageWarning]
 
 
@@ -84,11 +89,11 @@ def active_view(session: Session) -> ActiveSettingsOut:
     settings = active_version(session)
     if settings is None:
         raise NotFound("No settings are active.")
+    document = SettingsDocument.model_validate(settings.document)
     policy = policy_service.active_policy(session)
     policy_version: int | None = None
-    warnings: list[CoverageWarning] = []
+    warnings = document_warnings(document)
     if policy is not None:
-        document = SettingsDocument.model_validate(settings.document)
         policy_version = policy.version
         warnings = coverage_warnings(document, policy_service.document_of(policy))
     return ActiveSettingsOut(

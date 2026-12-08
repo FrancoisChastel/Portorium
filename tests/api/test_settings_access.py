@@ -70,6 +70,21 @@ def test_active_settings_carry_their_hash_and_no_warnings_without_a_policy(
     assert (active["policy_version"], active["warnings"]) == (None, [])
 
 
+def test_without_a_policy_the_active_settings_still_point_out_their_own_gaps(
+    client: TestClient,
+) -> None:
+    payload = settings_payload()
+    del payload["control_types"]["scanner"]
+    _active(client, payload)
+
+    active = data(client.get("/v1/settings/active", headers=VERIFIER))
+
+    assert active["policy_version"] is None
+    assert [(w["problem"], w["code"]) for w in active["warnings"]] == [
+        ("no_configuration", "scanner")
+    ]
+
+
 def test_active_settings_that_cover_the_active_policy_have_no_warnings(
     client: TestClient,
 ) -> None:

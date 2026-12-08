@@ -54,7 +54,8 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **Settings lifecycle and API.** `POST /v1/settings`, `GET /v1/settings` (summaries with the
   document's hash and languages), `GET /v1/settings/active` (with the document's hash, the active
   policy's version and `warnings` for channels and control types the policy and the settings do
-  not share), `GET /v1/settings/{version}`, `POST .../approve` and `POST .../reject`. A draft is
+  not share; with no active policy, control types labelled but not configured or the reverse),
+  `GET /v1/settings/{version}`, `POST .../approve` and `POST .../reject`. A draft is
   approved by an administrator other than its author, and approval supersedes the active version.
   Each write is audited with the SHA-256 of the document.
 - **Database migration 0003.** The `settings_versions` table, with the same PostgreSQL triggers as

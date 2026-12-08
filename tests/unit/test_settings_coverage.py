@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from portorium.configuration.coverage import CoverageWarning, coverage_warnings
+from portorium.configuration.coverage import CoverageWarning, coverage_warnings, document_warnings
 from tests.factories import item, policy, settings, settings_payload, wording
 
 
@@ -112,3 +112,42 @@ def test_warnings_come_channels_first_then_in_the_policy_and_the_settings_order(
         ("no_configuration", "control_type", "physical"),
         ("configuration_not_in_policy", "control_type", "x_ray"),
     ]
+
+
+# --- without a policy ------------------------------------------------------------------
+
+
+def test_settings_that_label_and_configure_the_same_control_types_have_no_warnings() -> None:
+    assert document_warnings(settings()) == []
+
+
+def test_without_a_policy_control_types_labelled_but_not_configured_are_warnings() -> None:
+    payload = settings_payload()
+    del payload["control_types"]["scanner"]
+    payload["control_types"]["x_ray"] = {}
+
+    warnings = document_warnings(settings(**payload))
+
+    assert warnings == [
+        CoverageWarning(
+            problem="no_configuration",
+            kind="control_type",
+            code="scanner",
+            message="The control type 'scanner' is labelled but has no sections and no checklist.",
+        ),
+        CoverageWarning(
+            problem="no_label",
+            kind="control_type",
+            code="x_ray",
+            message="The control type 'x_ray' is configured but has no label.",
+        ),
+    ]
+
+
+def test_without_a_policy_channels_raise_no_warning() -> None:
+    labels: dict[str, Any] = {
+        "channels": {},
+        "control_types": settings_payload()["labels"]["control_types"],
+    }
+
+    assert document_warnings(settings(labels=labels)) == []

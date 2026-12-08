@@ -4,7 +4,9 @@ Settings are approved independently of the policy, so a policy may define a
 channel or a control type that the settings do not label or configure yet, and
 the settings may describe codes the policy no longer defines. Neither is an
 error: the console shows the code where a label is missing, and the settings
-screen points out the gap. Pure: values in, values out.
+screen points out the gap. With no policy to compare with, ``document_warnings``
+points out what the settings alone show: control types labelled but not
+configured, or configured but not labelled. Pure: values in, values out.
 """
 
 from __future__ import annotations
@@ -45,6 +47,33 @@ def coverage_warnings(settings: SettingsDocument, policy: PolicyDocument) -> lis
         *_labels("control_type", policy.control_types, labels.control_types),
         *_configurations(policy.control_types, settings.control_types),
     ]
+
+
+def document_warnings(settings: SettingsDocument) -> list[CoverageWarning]:
+    """Control types labelled but not configured, in the labels' order, then configured but
+    not labelled, in the configuration's order."""
+    labelled, configured = settings.labels.control_types, settings.control_types
+    unconfigured = [
+        CoverageWarning(
+            problem="no_configuration",
+            kind="control_type",
+            code=code,
+            message=f"The control type '{code}' is labelled but has no sections and no checklist.",
+        )
+        for code in labelled
+        if code not in configured
+    ]
+    unlabelled = [
+        CoverageWarning(
+            problem="no_label",
+            kind="control_type",
+            code=code,
+            message=f"The control type '{code}' is configured but has no label.",
+        )
+        for code in configured
+        if code not in labelled
+    ]
+    return unconfigured + unlabelled
 
 
 def _labels(

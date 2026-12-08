@@ -175,8 +175,11 @@ the gaps as `warnings`:
 
 Each warning also carries the `code` and an English `message`. Channels come first, then control
 types; codes missing from the settings in the policy's order, then codes the policy lacks in the
-settings' order. The answer's `policy_version` names the policy they were compared with. When no
-policy is active, `policy_version` is `null` and there are no warnings.
+settings' order. The answer's `policy_version` names the policy they were compared with.
+
+When no policy is active, `policy_version` is `null` and the warnings are those the settings show
+on their own, for control types only: `no_configuration` for a control type that is labelled but
+not configured, then `no_label` for one that is configured but not labelled.
 
 ```json
 {
