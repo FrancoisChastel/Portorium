@@ -44,6 +44,7 @@ decision policy, decisions and the audit log. Everything else is a plugin reache
 | `rules` | Expression language, feature catalogue, evaluator; rule versions and their lifecycle |
 | `decisions` | Policy document, sampler and the pure engine; policy versions; stored decisions and replay |
 | `outcomes` | The finding taxonomy and its versions; see [outcomes.md](outcomes.md) |
+| `configuration` | Deployment settings: languages, labels, inspection sections and checklists, and their versions; see [settings.md](settings.md) |
 | `plugins` | Contract, registry, signal client, delegated tokens |
 | `audit` | Hash-chained append-only log |
 | `auth` | Token verification, roles and permissions, platform signing keys |
@@ -130,8 +131,8 @@ control group selected it.
 
 ## Governance of change
 
-Rules, policies and finding taxonomies follow the same pattern: a draft is written by one person and
-takes effect only when a different person approves it.
+Rules, policies, finding taxonomies and deployment settings follow the same pattern: a draft is
+written by one person and takes effect only when a different person approves it.
 
 ```mermaid
 stateDiagram-v2
@@ -170,9 +171,9 @@ references unknown, so the referencing rules stop firing, without a warning from
   cannot be predicted or avoided by resubmitting.
 - **Audit.** Each entry includes the hash of the previous one. Altering or removing an entry breaks
   the chain, which `GET /v1/audit/verify` detects. On PostgreSQL, triggers also refuse changes to
-  the audit log, to decisions, to published rule content, and to policy and taxonomy documents.
-  Neither stops a role that owns the tables: it can remove the triggers and rewrite the unkeyed
-  chain consistently.
+  the audit log, to decisions, to published rule content, and to policy, taxonomy and settings
+  documents. Neither stops a role that owns the tables: it can remove the triggers and rewrite the
+  unkeyed chain consistently.
 - **Limits.** No rate limiting and no circuit breaker around plugins; a slow plugin delays each
   decision up to its timeout; every write takes one lock on the audit head, which serialises
   writes; the interactive documentation is open in development mode.
@@ -201,6 +202,9 @@ in the last column, and never more than its user's roles grant.
 | `outcomes:read` (reads the finding taxonomy) | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `taxonomy:write` | | | | | ✓ | | |
 | `taxonomy:approve` | | | | | ✓ | | |
+| `settings:read` (reads the deployment settings) | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `settings:manage` | | | | | ✓ | | |
+| `settings:approve` | | | | | ✓ | | |
 | `plugins:read` | | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `plugins:manage` | | | | | ✓ | | |
 | `plugins:use` | | ✓ | ✓ | ✓ | ✓ | | |
@@ -243,6 +247,11 @@ erDiagram
         bool enabled
     }
     TAXONOMY_VERSION {
+        int version PK
+        json document
+        string status
+    }
+    SETTINGS_VERSION {
         int version PK
         json document
         string status

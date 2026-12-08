@@ -86,12 +86,15 @@ these does not hold is a valid vulnerability.
 - Authorisation is enforced in the API layer, on every route, from a static table that maps roles to
   permissions. An unknown role grants nothing.
 - Separation of duties is checked on identity, not on role. The person who created or submitted a
-  rule version cannot approve or resume it. The person who created a policy or a taxonomy version
-  cannot approve it. Holding both roles does not get around the check.
+  rule version cannot approve or resume it. The person who created a policy, a taxonomy or a
+  settings version cannot approve it, so a change to the deployment settings (its checklists,
+  inspection sections and report language shape signed reports) needs two administrators. Holding
+  both roles does not get around the check. On PostgreSQL, a constraint also refuses a taxonomy or
+  settings version approved by its author, whatever writes it.
 - Only the author of a draft rule version can edit it, so nobody can rewrite someone else's draft
   and then approve what is in fact their own work.
-- A published rule version, an approved policy or an approved taxonomy never changes. A change is a
-  new version that goes through approval again.
+- A published rule version, an approved policy, an approved taxonomy or approved settings never
+  change. A change is a new version that goes through approval again.
 - A decision has two views. `decisions:read` shows the outcome: channel, control type, policy
   version. `decisions:inspect` also shows how it was reached: the declaration snapshot, the
   baseline, the rule hits, the signals, the plugin calls and the random draw. The `integrator` role
@@ -106,9 +109,10 @@ these does not hold is a valid vulnerability.
   by its audience. The API itself rejects service tokens.
 - A delegated token (a user calling an assistant) is bound to one plugin, lives
   `PORTORIUM_PLUGIN_TOKEN_TTL_SECONDS` (900 by default) and is read-only: it can read decisions
-  (in the view the user's own roles allow), rules, policies and the finding taxonomy that the
-  user's roles allow, and nothing else. It cannot be used to obtain another token. Delegated tokens are issued only for
-  plugins of kind `assistant`, and the API stops accepting one as soon as its plugin is disabled.
+  (in the view the user's own roles allow), rules, policies, the finding taxonomy and the deployment
+  settings that the user's roles allow, and nothing else. It cannot be used to obtain another
+  token. Delegated tokens are issued only for plugins of kind `assistant`, and the API stops
+  accepting one as soon as its plugin is disabled.
 - A plugin's `base_url` host must be in `PORTORIUM_PLUGIN_ALLOWED_HOSTS` when that list is set. In
   production an empty list means no plugin can be registered, and a `base_url` must use `https`.
   Both are checked when a manifest is registered and again before every call, so tightening the
@@ -142,15 +146,30 @@ these does not hold is a valid vulnerability.
 - The application has no path that updates or deletes an audit entry.
 - The audit entry of a decision records hashes of its declaration snapshot, its result, its
   evaluated rule versions and its plugin calls, together with its outcome, policy version and seed
-  identifier. The entries of a policy and of a rule version record a hash of their content.
-  `POST /v1/decisions/{id}/verify` compares the stored rows with those hashes before it replays the
-  decision, so a row rewritten consistently with itself is still reported as a mismatch.
-- On PostgreSQL, triggers refuse: any `UPDATE`, `DELETE` or `TRUNCATE` on the audit log and on
-  decisions; any `DELETE` or `TRUNCATE` on rule versions, policy versions and taxonomy versions;
-  any change to the content of a rule version that has left draft; any change to a policy document
-  or to a taxonomy document, even in draft; a taxonomy status change other than draft to active,
-  draft to rejected and active to superseded; and rewriting a taxonomy version's review. See the
-  limits below for what these triggers do not protect against.
+  identifier. The entries of a policy, a taxonomy, a settings version and a rule version record a
+  hash of their content. `POST /v1/decisions/{id}/verify` compares the stored rows with those
+  hashes before it replays the decision, so a row rewritten consistently with itself is still
+  reported as a mismatch.
+- On PostgreSQL, triggers refuse:
+  - any `UPDATE`, `DELETE` or `TRUNCATE` on the audit log and on decisions;
+  - any `DELETE` or `TRUNCATE` on rule versions, policy versions, taxonomy versions and settings
+    versions;
+  - any change to the content of a rule version that has left draft;
+  - any change to a policy document, and any change to a taxonomy or settings document, even in
+    draft;
+  - a taxonomy or settings status change other than draft to active, draft to rejected and active
+    to superseded;
+  - rewriting the review of a taxonomy or settings version;
+  - inserting a taxonomy or settings version other than as a draft without a review, so none can
+    be written directly as active.
+
+  CHECK constraints on taxonomy and settings versions hold even with the triggers switched off: a
+  known status, a reviewer and a review time out of draft, and a reviewer other than the author for
+  an active or superseded version. Policy and rule versions have neither the insert trigger nor
+  these constraints yet: a statement run as the service's role can still insert an active policy
+  or rule version directly.
+
+  See the limits below for what these triggers do not protect against.
 
 ### Data handling
 
@@ -209,9 +228,10 @@ Before a deployment handles real declarations:
       sign-in, a non-PostgreSQL database and a missing signing key.
 - [ ] **PostgreSQL, with two roles.** Apply migrations with `portorium db upgrade` as a role that
       owns the tables; this also installs the triggers that protect the audit log, decisions, rule
-      versions, policy versions and taxonomy versions. Run the service as a different role that does not own them and
-      has only the grants it needs. A role that owns the tables can remove the triggers. Restrict
-      who else can connect to the database, and back it up.
+      versions, policy versions, taxonomy versions and settings versions. Run the service as a
+      different role that does not own them and has only the grants it needs. A role that owns the
+      tables can remove the triggers. Restrict who else can connect to the database, and back it
+      up.
 - [ ] **Anchor the audit log outside the database.** On a schedule, store the latest audit entry's
       sequence number and hash somewhere the database administrators cannot write. Compare on the
       next run.

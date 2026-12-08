@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from portorium.audit import api as audit_api
 from portorium.auth.keys import PlatformKeys
 from portorium.auth.tokens import TokenVerifier
+from portorium.configuration import api as configuration_api
 from portorium.context import AppContext
 from portorium.db import create_db_engine, create_session_factory
 from portorium.decisions import api as decisions_api
@@ -29,6 +30,7 @@ _ROUTERS = (
     rules_api.router,
     policy_api.router,
     taxonomy_api.router,
+    configuration_api.router,
     plugins_api.router,
     decisions_api.router,
     audit_api.router,

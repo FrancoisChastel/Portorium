@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -16,7 +16,14 @@ from sqlalchemy.orm import Session
 
 from portorium.auth.tokens import issue_dev_token
 from portorium.settings import Settings
-from tests.factories import SEED, SEED_ID, comparison, policy_payload, taxonomy_payload
+from tests.factories import (
+    SEED,
+    SEED_ID,
+    comparison,
+    policy_payload,
+    settings_payload,
+    taxonomy_payload,
+)
 
 TEST_DATABASE_URL = os.environ.get("PORTORIUM_TEST_DATABASE_URL") or None
 """Set it to a PostgreSQL URL to run the database-backed tests there instead of SQLite."""
@@ -65,9 +72,14 @@ def make_settings(**overrides: Any) -> Settings:
     return Settings(**settings_values(**overrides))
 
 
+TEST_TOKEN_TTL_SECONDS = 86_400
+"""Many tokens are minted when the test modules are imported. On a loaded machine the tests can
+start minutes later, so they must outlive the whole run. Tests of expiry mint their own tokens."""
+
+
 def bearer(subject: str, *roles: str) -> dict[str, str]:
     """Authorization header for a development token."""
-    token = issue_dev_token(make_settings(), subject, list(roles), 300)
+    token = issue_dev_token(make_settings(), subject, list(roles), TEST_TOKEN_TTL_SECONDS)
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -192,6 +204,7 @@ PROTECTED_TABLES = (
     "rule_versions",
     "policy_versions",
     "taxonomy_versions",
+    "settings_versions",
 )
 """Tables whose rows PostgreSQL triggers refuse to change or remove."""
 
@@ -269,3 +282,57 @@ def taxonomy_row(status: str) -> Any:
         reviewed_at=utcnow() if reviewed else None,
         review_comment="reviewed" if reviewed else None,
     )
+
+
+def settings_row(status: str) -> Any:
+    """A settings version row; one that has left draft carries its review, as the service
+    writes it."""
+    from portorium.configuration.orm import SettingsVersion
+    from portorium.db import utcnow
+
+    reviewed = status != "draft"
+    return SettingsVersion(
+        document=settings_payload(),
+        status=status,
+        created_by="admin",
+        created_at=utcnow(),
+        reviewed_by="reviewer" if reviewed else None,
+        reviewed_at=utcnow() if reviewed else None,
+        review_comment="reviewed" if reviewed else None,
+    )
+
+
+_REVIEWED_FIRST = {"superseded": 0, "rejected": 1, "active": 2, "draft": 3}
+"""The order in which ``add_versions`` reviews its versions, so that no two are active at once."""
+
+
+def add_versions(session: Session, row: Callable[[str], Any], statuses: Sequence[str]) -> list[Any]:
+    """Store taxonomy or settings versions with ``statuses``, numbered in that order.
+
+    Each is created as a draft and then reviewed by someone else, the only way
+    the database accepts them: a superseded version is approved, then
+    superseded. ``row`` is ``taxonomy_row`` or ``settings_row``.
+    """
+    from portorium.db import utcnow
+
+    versions = [row("draft") for _ in statuses]
+    session.add_all(versions)
+    session.flush()
+    for version, status in sorted(zip(versions, statuses, strict=True), key=_review_order):
+        if status == "draft":
+            continue
+        version.status = "rejected" if status == "rejected" else "active"
+        version.reviewed_by, version.reviewed_at, version.review_comment = (
+            "reviewer",
+            utcnow(),
+            "reviewed",
+        )
+        session.flush()
+        if status == "superseded":
+            version.status = "superseded"
+            session.flush()
+    return versions
+
+
+def _review_order(pair: tuple[Any, str]) -> int:
+    return _REVIEWED_FIRST[pair[1]]

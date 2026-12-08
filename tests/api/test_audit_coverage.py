@@ -12,7 +12,12 @@ from sqlalchemy.orm import Session
 
 from portorium.audit.orm import AuditEntry
 from portorium.orm import Base
-from tests.factories import declaration_payload, policy_payload, taxonomy_payload
+from tests.factories import (
+    declaration_payload,
+    policy_payload,
+    settings_payload,
+    taxonomy_payload,
+)
 from tests.support import (
     ADMIN,
     APPROVER,
@@ -128,6 +133,25 @@ def _reject_taxonomy(client: TestClient) -> Call:
     return "POST", path, {"comment": "no"}, OTHER_ADMIN
 
 
+def _create_settings(client: TestClient) -> Call:
+    return "POST", "/v1/settings", settings_payload(), ADMIN
+
+
+def _draft_settings(client: TestClient) -> int:
+    response = client.post("/v1/settings", json=settings_payload(), headers=ADMIN)
+    version: int = data(response)["version"]
+    return version
+
+
+def _approve_settings(client: TestClient) -> Call:
+    return "POST", f"/v1/settings/{_draft_settings(client)}/approve", None, OTHER_ADMIN
+
+
+def _reject_settings(client: TestClient) -> Call:
+    path = f"/v1/settings/{_draft_settings(client)}/reject"
+    return "POST", path, {"comment": "no"}, OTHER_ADMIN
+
+
 def _register_plugin(client: TestClient) -> Call:
     return "POST", "/v1/plugins", manifest_payload(), ADMIN
 
@@ -173,6 +197,9 @@ MUTATIONS: dict[str, Callable[[TestClient], Call]] = {
     "taxonomy.created": _create_taxonomy,
     "taxonomy.approved": _approve_taxonomy,
     "taxonomy.rejected": _reject_taxonomy,
+    "settings.created": _create_settings,
+    "settings.approved": _approve_settings,
+    "settings.rejected": _reject_settings,
     "plugin.registered": _register_plugin,
     "plugin.updated": _replace_manifest,
     "plugin.enabled": _enable_plugin,

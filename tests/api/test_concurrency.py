@@ -132,3 +132,30 @@ def test_concurrent_approvals_leave_a_single_active_taxonomy(
     assert statuses.count(200) >= 1
     assert [taxonomy["status"] for taxonomy in taxonomies].count("active") == 1
     assert data(client.get("/v1/audit/verify", headers=ADMIN))["valid"] is True
+
+
+def test_concurrent_approvals_leave_a_single_active_settings_version(
+    app: FastAPI, client: TestClient
+) -> None:
+    from tests.factories import settings_payload
+
+    versions = [
+        data(client.post("/v1/settings", json=settings_payload(), headers=ADMIN))["version"]
+        for _ in range(WRITERS)
+    ]
+    start = threading.Barrier(WRITERS)
+
+    def approve(version: int) -> int:
+        start.wait(timeout=10)
+        response = TestClient(app).post(f"/v1/settings/{version}/approve", headers=OTHER_ADMIN)
+        status: int = response.status_code
+        return status
+
+    with ThreadPoolExecutor(max_workers=WRITERS) as pool:
+        statuses = list(pool.map(approve, versions))
+
+    listed = data(client.get("/v1/settings", headers=ADMIN))
+    assert set(statuses) <= {200, 409}
+    assert statuses.count(200) >= 1
+    assert [summary["status"] for summary in listed].count("active") == 1
+    assert data(client.get("/v1/audit/verify", headers=ADMIN))["valid"] is True

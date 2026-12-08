@@ -17,21 +17,10 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from portorium.outcomes.taxonomy_checks import (
-    MAX_REPORTED_PROBLEMS,
-    document_problems,
-    repeated,
-    report,
-)
-from portorium.outcomes.taxonomy_text import (
-    Description,
-    Keywords,
-    Label,
-    LanguageCode,
-    ReferenceText,
-    Template,
-    template_problem,
-)
+from portorium.localized import Description, Label, LanguageCode
+from portorium.outcomes.taxonomy_checks import document_problems
+from portorium.outcomes.taxonomy_text import Keywords, ReferenceText, Template, template_problem
+from portorium.problems import MAX_REPORTED_PROBLEMS, repeated, report
 
 __all__ = [
     "CORRECTABLE_PATHS",

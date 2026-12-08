@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from portorium.configuration.document import SettingsDocument
 from portorium.decisions.policy import PolicyDocument
 from portorium.declarations.models import Declaration
 from portorium.outcomes.taxonomy import TaxonomyDocument
@@ -239,3 +240,72 @@ def taxonomy_payload(**overrides: Any) -> dict[str, Any]:
 
 def taxonomy(**overrides: Any) -> TaxonomyDocument:
     return TaxonomyDocument.model_validate(taxonomy_payload(**overrides))
+
+
+def wording(name: tuple[str, str], instruction: tuple[str, str]) -> dict[str, Any]:
+    """The label of a channel or control type: its name and its instruction, in English
+    and French."""
+    return {"name": text(*name), "instruction": text(*instruction)}
+
+
+def item(item_id: str, en: str, fr: str) -> dict[str, Any]:
+    """A checklist item or a physical scope."""
+    return {"id": item_id, "label": text(en, fr)}
+
+
+def settings_payload(**overrides: Any) -> dict[str, Any]:
+    """English and French, English by default and for reports; every channel and control
+    type of ``policy_payload`` labelled and configured."""
+    base: dict[str, Any] = {
+        "languages": {"enabled": ["en", "fr"], "default": "en"},
+        "report_language": "en",
+        "labels": {
+            "channels": {
+                "green": wording(("Green", "Vert"), ("Release", "Mainlevée")),
+                "orange": wording(("Orange", "Orange"), ("Check", "Contrôlez")),
+                "red": wording(("Red", "Rouge"), ("Examine", "Visitez")),
+            },
+            "control_types": {
+                "none": wording(("No control", "Aucun contrôle"), ("Release", "Mainlevée")),
+                "documentary": wording(
+                    ("Documentary control", "Contrôle documentaire"),
+                    ("Check the documents", "Contrôlez les documents"),
+                ),
+                "scanner": wording(
+                    ("Scanner inspection", "Contrôle au scanner"),
+                    ("Scan the goods", "Scannez les marchandises"),
+                ),
+                "physical": wording(
+                    ("Physical examination", "Visite physique"),
+                    ("Examine the goods", "Visitez les marchandises"),
+                ),
+            },
+        },
+        "control_types": {
+            "none": {"sections": [], "checklist": []},
+            "documentary": {
+                "sections": ["documents"],
+                "checklist": [item("invoice", "Check the invoice", "Vérifiez la facture")],
+            },
+            "scanner": {
+                "sections": ["documents", "scanner_result"],
+                "checklist": [item("image", "Compare the image", "Comparez l'image")],
+            },
+            "physical": {
+                "sections": ["documents", "physical_examination", "seals"],
+                "physical_scopes": [
+                    item("full", "Full unloading", "Dépotage total"),
+                    item("partial", "Partial unloading", "Dépotage partiel"),
+                ],
+                "checklist": [
+                    item("packages", "Count the packages", "Comptez les colis"),
+                    item("seals", "Check the seals", "Vérifiez les scellés"),
+                ],
+            },
+        },
+    }
+    return base | overrides
+
+
+def settings(**overrides: Any) -> SettingsDocument:
+    return SettingsDocument.model_validate(settings_payload(**overrides))

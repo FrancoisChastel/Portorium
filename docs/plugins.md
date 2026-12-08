@@ -155,9 +155,10 @@ user's `roles`. The assistant can use it in two ways:
 
 - to know who it is talking to, without trusting anything the browser says;
 - to read context from the core on the user's behalf. A delegated token is **read-only**: it can
-  read decisions, rules, policies and the finding taxonomy that the user's roles allow, and nothing
-  else. It cannot create a decision, change a rule or mint another token. The core stops accepting
-  it as soon as the assistant is disabled.
+  read decisions, rules, policies, the finding taxonomy and the deployment settings that the user's
+  roles allow, and nothing else. It cannot create a decision, change a rule, write or approve
+  settings, or mint another token. The core stops accepting it as soon as the assistant is
+  disabled.
 
 What a delegated token sees of a decision is what its user would see. The core has two views:
 

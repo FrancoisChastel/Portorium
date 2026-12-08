@@ -7,7 +7,9 @@ append-only revisions is in [ADR 0006](adr/0006-outcomes-as-append-only-revision
 
 The implementation is in [`src/portorium/outcomes/`](../src/portorium/outcomes/): `taxonomy.py`,
 `taxonomy_checks.py` and `taxonomy_text.py` (the document and its validation, which are pure),
-`taxonomy_service.py` and `taxonomy_api.py` (versions, approval and the API).
+`taxonomy_service.py` and `taxonomy_api.py` (versions, approval and the API). The checks on
+localized text and the way problems are reported are shared with the deployment settings, in
+[`localized.py`](../src/portorium/localized.py) and [`problems.py`](../src/portorium/problems.py).
 
 ## Contents
 
@@ -92,7 +94,7 @@ A small but complete example: one category, one finding type, two languages.
 
 | Key | Meaning |
 |---|---|
-| `languages` | Language tags: two or three lower-case letters, with an optional region in capitals (`en`, `fr`, `ast`, `fr-CH`, `pt-BR`). Every text exists in each of them. The first is the default. |
+| `languages` | BCP 47 language tags in their common shape and canonical case, in ASCII: a language of two or three lower-case letters, an optional script of four letters with a capital first (`Hant`), and an optional region of two capitals or three digits (`en`, `ast`, `fr-CH`, `zh-Hant`, `es-419`, `sr-Latn-RS`). Other subtags (variants, extensions, private use) are not accepted. Every text exists in each of them. The first is the default. |
 | `categories[].code` | Two to five capital letters, for example `VAL`. |
 | `categories[].label`, `description` | Localized text. |
 | `types[].code` | The category code, a dot and three ASCII digits, for example `VAL.001`. |
@@ -119,11 +121,15 @@ language to a taxonomy therefore means translating all of it in the same version
 Keywords are the exception: a type may have keywords in some languages and not in others, but only
 in declared languages.
 
-These texts end up in signed reports, so they may not contain characters that hide or reorder what
-a reader sees: NUL and the other C0 control characters, DEL, the C1 control characters, and the
-Unicode bidirectional marks (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069). The one
-exception is that descriptions and hints may contain tabs and line breaks. The same applies to
-keywords and to the text of a reference.
+These texts end up in signed reports, so they may not contain characters that hide, reorder or
+break what a reader sees: NUL and the other C0 control characters, DEL, the C1 control characters
+(NEL, U+0085, among them), the Unicode bidirectional marks (U+061C, U+200E, U+200F, U+202A to
+U+202E, U+2066 to U+2069), and the line and paragraph separators (U+2028, U+2029). The one
+exception is that descriptions and hints may contain tabs and line feeds. A text made only of
+invisible characters counts as empty and is refused: zero-width characters (U+200B to U+200D,
+U+2060, U+FEFF), the soft hyphen (U+00AD), tag characters (U+E0000 to U+E007F) and variation
+selectors (U+FE00 to U+FE0F, U+E0100 to U+E01EF), alone or with white space. Within visible text
+they are kept. The same applies to keywords and to the text of a reference.
 
 Inspection reports, which come in a later step of 0.2, are generated in the officer's language
 from these texts. Their data form uses codes (type codes, field names, option values), so a report
@@ -251,7 +257,8 @@ A document is refused, with a message that says where, when:
 - an `enum` field has no options, or a field of another type has options;
 - a localized text misses a declared language or has text in an undeclared one;
 - keywords use an undeclared language;
-- a text contains a control or bidirectional character (see [Languages](#languages));
+- a text contains a control or bidirectional character or a line or paragraph separator, or has
+  only invisible characters (see [Languages](#languages));
 - a limit is exceeded.
 
 The checks of a type and of the whole document are reported together, so a long document is not
@@ -307,11 +314,18 @@ Rules:
   `document_sha256`, the SHA-256 of the stored document in canonical JSON, so a document changed
   afterwards no longer matches its audit trail.
 - On PostgreSQL, triggers refuse:
+  - inserting a version other than as a draft without a review (migration 0003), so a version
+    cannot be written directly as active, superseded or rejected;
   - deleting or truncating taxonomy versions;
   - changing a version's number, author, creation time or document, in any status;
   - any status change other than draft to active, draft to rejected and active to superseded;
   - writing the review (`reviewed_by`, `reviewed_at`, `review_comment`) other than in the move out
     of draft, so a review is never rewritten.
+
+  CHECK constraints (migration 0003) also hold when the triggers are switched off: the status is
+  one of the four; a version out of draft has `reviewed_by` and `reviewed_at`; an active or
+  superseded version was reviewed by someone other than its author. A rejected version may name its
+  author, who can withdraw their own draft.
 
   As for every such trigger, a role that owns the table can remove them; see `SECURITY.md`.
 

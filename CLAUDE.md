@@ -40,6 +40,7 @@ src/portorium/
 ├── plugins/        contract (manifest, signal protocol), registry, HTTP client, API
 ├── audit/          hash-chained append-only log
 ├── outcomes/       finding taxonomy: document, validation, versions and API
+├── configuration/  deployment settings: languages, labels, checklists, versions and API
 ├── auth/           token verification, roles and permissions, platform signing keys
 ├── settings.py     every setting, validated at startup
 └── main.py         application factory

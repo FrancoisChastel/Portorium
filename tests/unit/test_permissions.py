@@ -15,6 +15,7 @@ EXPECTED = {
         P.PLUGINS_READ,
         P.PLUGINS_USE,
         P.OUTCOMES_READ,
+        P.SETTINGS_READ,
     },
     "rule_author": {
         P.RULES_READ,
@@ -25,6 +26,7 @@ EXPECTED = {
         P.PLUGINS_READ,
         P.PLUGINS_USE,
         P.OUTCOMES_READ,
+        P.SETTINGS_READ,
     },
     "rule_approver": {
         P.RULES_READ,
@@ -36,6 +38,7 @@ EXPECTED = {
         P.PLUGINS_READ,
         P.PLUGINS_USE,
         P.OUTCOMES_READ,
+        P.SETTINGS_READ,
     },
     "risk_admin": {
         P.RULES_READ,
@@ -53,6 +56,9 @@ EXPECTED = {
         P.OUTCOMES_READ,
         P.TAXONOMY_WRITE,
         P.TAXONOMY_APPROVE,
+        P.SETTINGS_READ,
+        P.SETTINGS_MANAGE,
+        P.SETTINGS_APPROVE,
     },
     "auditor": {
         P.RULES_READ,
@@ -63,6 +69,7 @@ EXPECTED = {
         P.PLUGINS_READ,
         P.AUDIT_READ,
         P.OUTCOMES_READ,
+        P.SETTINGS_READ,
     },
 }
 
@@ -98,7 +105,9 @@ def test_integrator_is_the_only_decision_reader_that_cannot_inspect() -> None:
     assert readers - inspectors == {"integrator"}
 
 
-def test_delegated_principal_is_limited_to_reading_decisions_rules_policies_and_outcomes() -> None:
+def test_delegated_principal_is_limited_to_reading_decisions_rules_policies_outcomes_settings() -> (
+    None
+):
     principal = Principal(
         subject="someone", roles=frozenset(EXPECTED), delegated_plugin="legal-assistant"
     )
@@ -110,6 +119,7 @@ def test_delegated_principal_is_limited_to_reading_decisions_rules_policies_and_
         P.RULES_READ,
         P.POLICIES_READ,
         P.OUTCOMES_READ,
+        P.SETTINGS_READ,
     }
 
 
@@ -129,4 +139,15 @@ def test_only_the_risk_admin_governs_the_taxonomy_and_every_role_but_the_integra
     readers = {role for role, granted in EXPECTED.items() if P.OUTCOMES_READ in granted}
 
     assert writers == approvers == {"risk_admin"}
+    assert readers == set(EXPECTED) - {"integrator"}
+
+
+def test_only_the_risk_admin_manages_settings_and_every_role_but_the_integrator_reads_them() -> (
+    None
+):
+    managers = {role for role, granted in EXPECTED.items() if P.SETTINGS_MANAGE in granted}
+    approvers = {role for role, granted in EXPECTED.items() if P.SETTINGS_APPROVE in granted}
+    readers = {role for role, granted in EXPECTED.items() if P.SETTINGS_READ in granted}
+
+    assert managers == approvers == {"risk_admin"}
     assert readers == set(EXPECTED) - {"integrator"}

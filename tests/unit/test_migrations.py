@@ -116,7 +116,59 @@ def test_taxonomy_migration_can_be_rolled_back_and_applied_again_on_postgresql(
             connection.execute(text(triggers)).scalar_one(),
         )
     assert rolled_back == (False, 0)
-    assert reapplied == (True, 1, 3)
+    assert reapplied == (True, 1, 4)  # 0002's three, and 0003's guard on inserts
+    assert _differences(engine) == []
+
+
+@postgres_only
+def test_settings_migration_can_be_rolled_back_and_applied_again_on_postgresql(
+    engine: Engine,
+) -> None:
+    """0003 adds settings versions, and guards on how both settings and taxonomy versions
+    are created; rolling it back leaves taxonomy versions as 0002 made them."""
+    from alembic import command
+
+    from tests.support import TEST_DATABASE_URL
+
+    assert TEST_DATABASE_URL is not None
+    functions = (
+        "SELECT count(*) FROM pg_proc WHERE proname IN"
+        " ('portorium_protect_settings_version', 'portorium_version_created_as_draft')"
+    )
+
+    triggers = text(
+        "SELECT count(*) FROM pg_trigger"
+        " WHERE tgrelid = CAST(:table AS regclass) AND NOT tgisinternal"
+    )
+    checks = text(
+        "SELECT count(*) FROM pg_constraint"
+        " WHERE conrelid = CAST(:table AS regclass) AND contype = 'c'"
+    )
+
+    def guards(table: str) -> tuple[int, int]:
+        with engine.connect() as connection:
+            return (
+                connection.execute(triggers, {"table": table}).scalar_one(),
+                connection.execute(checks, {"table": table}).scalar_one(),
+            )
+
+    def state() -> tuple[bool, int, tuple[int, int]]:
+        with engine.connect() as connection:
+            return (
+                "settings_versions" in inspect(connection).get_table_names(),
+                connection.execute(text(functions)).scalar_one(),
+                guards("taxonomy_versions"),
+            )
+
+    try:
+        command.downgrade(alembic_config(TEST_DATABASE_URL), "0002")
+        rolled_back = state()
+    finally:
+        upgrade_to_head(TEST_DATABASE_URL)
+
+    assert rolled_back == (False, 0, (3, 0))
+    assert state() == (True, 2, (4, 3))
+    assert guards("settings_versions") == (4, 3)
     assert _differences(engine) == []
 
 
