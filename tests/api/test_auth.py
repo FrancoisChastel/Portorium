@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from portorium.auth.keys import SERVICE_SUBJECT
 from tests.conftest import FakePluginHosts
-from tests.factories import declaration_payload, policy_payload
+from tests.factories import declaration_payload, policy_payload, taxonomy_payload
 from tests.support import (
     ADMIN,
     APPROVER,
@@ -52,11 +52,14 @@ REQUESTS: dict[str, tuple[str, str, Any]] = {
     "plugins:manage": ("POST", "/v1/plugins", manifest_payload()),
     "plugins:use": ("POST", "/v1/plugins/unknown/token", None),
     "audit:read": ("GET", "/v1/audit", None),
+    "outcomes:read": ("GET", "/v1/taxonomies", None),
+    "taxonomy:write": ("POST", "/v1/taxonomies", taxonomy_payload()),
+    "taxonomy:approve": ("POST", "/v1/taxonomies/1/approve", None),
 }
 
 GRANTED = {
     "integrator": {"decisions:create", "decisions:read"},
-    "verifier": {"decisions:read", "plugins:read", "plugins:use"},
+    "verifier": {"decisions:read", "plugins:read", "plugins:use", "outcomes:read"},
     "rule_author": {
         "rules:read",
         "rules:write",
@@ -64,6 +67,7 @@ GRANTED = {
         "decisions:read",
         "plugins:read",
         "plugins:use",
+        "outcomes:read",
     },
     "rule_approver": {
         "rules:read",
@@ -73,6 +77,7 @@ GRANTED = {
         "decisions:read",
         "plugins:read",
         "plugins:use",
+        "outcomes:read",
     },
     "risk_admin": {
         "rules:read",
@@ -86,6 +91,9 @@ GRANTED = {
         "decisions:read",
         "decisions:verify",
         "audit:read",
+        "outcomes:read",
+        "taxonomy:write",
+        "taxonomy:approve",
     },
     "auditor": {
         "rules:read",
@@ -94,6 +102,7 @@ GRANTED = {
         "decisions:verify",
         "plugins:read",
         "audit:read",
+        "outcomes:read",
     },
 }
 
@@ -206,7 +215,7 @@ def test_delegated_token_is_read_only_whatever_the_users_roles(client: TestClien
         if not _is_forbidden(_send(client, permission, delegated))
     }
 
-    assert allowed == {"decisions:read", "rules:read", "policies:read"}
+    assert allowed == {"decisions:read", "rules:read", "policies:read", "outcomes:read"}
 
 
 def test_delegated_token_never_exceeds_the_users_own_roles(client: TestClient) -> None:

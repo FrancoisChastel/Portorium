@@ -9,7 +9,13 @@ P = Permission
 
 EXPECTED = {
     "integrator": {P.DECISIONS_CREATE, P.DECISIONS_READ},
-    "verifier": {P.DECISIONS_READ, P.DECISIONS_INSPECT, P.PLUGINS_READ, P.PLUGINS_USE},
+    "verifier": {
+        P.DECISIONS_READ,
+        P.DECISIONS_INSPECT,
+        P.PLUGINS_READ,
+        P.PLUGINS_USE,
+        P.OUTCOMES_READ,
+    },
     "rule_author": {
         P.RULES_READ,
         P.RULES_WRITE,
@@ -18,6 +24,7 @@ EXPECTED = {
         P.DECISIONS_INSPECT,
         P.PLUGINS_READ,
         P.PLUGINS_USE,
+        P.OUTCOMES_READ,
     },
     "rule_approver": {
         P.RULES_READ,
@@ -28,6 +35,7 @@ EXPECTED = {
         P.DECISIONS_INSPECT,
         P.PLUGINS_READ,
         P.PLUGINS_USE,
+        P.OUTCOMES_READ,
     },
     "risk_admin": {
         P.RULES_READ,
@@ -42,6 +50,9 @@ EXPECTED = {
         P.DECISIONS_INSPECT,
         P.DECISIONS_VERIFY,
         P.AUDIT_READ,
+        P.OUTCOMES_READ,
+        P.TAXONOMY_WRITE,
+        P.TAXONOMY_APPROVE,
     },
     "auditor": {
         P.RULES_READ,
@@ -51,6 +62,7 @@ EXPECTED = {
         P.DECISIONS_VERIFY,
         P.PLUGINS_READ,
         P.AUDIT_READ,
+        P.OUTCOMES_READ,
     },
 }
 
@@ -86,7 +98,7 @@ def test_integrator_is_the_only_decision_reader_that_cannot_inspect() -> None:
     assert readers - inspectors == {"integrator"}
 
 
-def test_delegated_principal_is_limited_to_reading_decisions_rules_and_policies() -> None:
+def test_delegated_principal_is_limited_to_reading_decisions_rules_policies_and_outcomes() -> None:
     principal = Principal(
         subject="someone", roles=frozenset(EXPECTED), delegated_plugin="legal-assistant"
     )
@@ -97,6 +109,7 @@ def test_delegated_principal_is_limited_to_reading_decisions_rules_and_policies(
         P.DECISIONS_INSPECT,
         P.RULES_READ,
         P.POLICIES_READ,
+        P.OUTCOMES_READ,
     }
 
 
@@ -106,3 +119,14 @@ def test_delegation_never_adds_a_permission_the_roles_lack() -> None:
     )
 
     assert {p for p in Permission if principal.has(p)} == {P.DECISIONS_READ}
+
+
+def test_only_the_risk_admin_governs_the_taxonomy_and_every_role_but_the_integrator_reads_it() -> (
+    None
+):
+    writers = {role for role, granted in EXPECTED.items() if P.TAXONOMY_WRITE in granted}
+    approvers = {role for role, granted in EXPECTED.items() if P.TAXONOMY_APPROVE in granted}
+    readers = {role for role, granted in EXPECTED.items() if P.OUTCOMES_READ in granted}
+
+    assert writers == approvers == {"risk_admin"}
+    assert readers == set(EXPECTED) - {"integrator"}

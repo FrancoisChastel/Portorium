@@ -1,0 +1,5695 @@
+{
+  "languages": [
+    "en",
+    "fr"
+  ],
+  "categories": [
+    {
+      "code": "COMP",
+      "label": {
+        "en": "Compliant",
+        "fr": "Conforme"
+      },
+      "description": {
+        "en": "The inspection confirms the declaration. No infraction.",
+        "fr": "Le contrôle confirme la déclaration. Aucune infraction."
+      }
+    },
+    {
+      "code": "VAL",
+      "label": {
+        "en": "Valuation",
+        "fr": "Valeur en douane"
+      },
+      "description": {
+        "en": "Findings related to declared customs value (WTO Art. VII GATT).",
+        "fr": "Constatations relatives à la valeur en douane déclarée (article VII du GATT, OMC)."
+      }
+    },
+    {
+      "code": "CLA",
+      "label": {
+        "en": "Classification",
+        "fr": "Classement tarifaire"
+      },
+      "description": {
+        "en": "Findings related to the Harmonized System classification of the goods.",
+        "fr": "Constatations relatives au classement des marchandises dans le Système harmonisé."
+      }
+    },
+    {
+      "code": "ORG",
+      "label": {
+        "en": "Origin",
+        "fr": "Origine"
+      },
+      "description": {
+        "en": "Findings on country of origin and rules-of-origin compliance.",
+        "fr": "Constatations relatives au pays d'origine et au respect des règles d'origine."
+      }
+    },
+    {
+      "code": "QTY",
+      "label": {
+        "en": "Quantity",
+        "fr": "Quantité"
+      },
+      "description": {
+        "en": "Findings on declared quantities, units, descriptions, and undeclared goods.",
+        "fr": "Constatations relatives aux quantités déclarées, aux unités, à la désignation des marchandises et aux marchandises non déclarées."
+      }
+    },
+    {
+      "code": "PRO",
+      "label": {
+        "en": "Prohibitions",
+        "fr": "Prohibitions et restrictions"
+      },
+      "description": {
+        "en": "Findings on prohibited goods, licensing, quotas, technical norms.",
+        "fr": "Constatations relatives aux marchandises prohibées, aux licences, aux contingents et aux normes techniques."
+      }
+    },
+    {
+      "code": "IPR",
+      "label": {
+        "en": "IPR",
+        "fr": "Propriété intellectuelle"
+      },
+      "description": {
+        "en": "Findings on counterfeit, pirated, or IPR-infringing goods.",
+        "fr": "Constatations relatives aux marchandises de contrefaçon, piratées ou portant atteinte à un droit de propriété intellectuelle."
+      }
+    },
+    {
+      "code": "SEC",
+      "label": {
+        "en": "Security",
+        "fr": "Sûreté et sécurité"
+      },
+      "description": {
+        "en": "Findings on drugs, weapons, hazardous materials, currency.",
+        "fr": "Constatations relatives aux stupéfiants, aux armes, aux matières dangereuses et aux espèces."
+      }
+    },
+    {
+      "code": "PRC",
+      "label": {
+        "en": "Procedural",
+        "fr": "Procédure et documents"
+      },
+      "description": {
+        "en": "Findings on documentary completeness, procedural compliance, declarant identity.",
+        "fr": "Constatations relatives à la complétude des pièces justificatives, au respect des procédures et à l'identité du déclarant."
+      }
+    },
+    {
+      "code": "BEH",
+      "label": {
+        "en": "Behavioural",
+        "fr": "Comportement"
+      },
+      "description": {
+        "en": "Observations on declaration patterns or actor behaviour. Not infractions in themselves.",
+        "fr": "Observations sur les schémas de déclaration ou le comportement des opérateurs. Elles ne constituent pas en elles-mêmes des infractions."
+      }
+    }
+  ],
+  "types": [
+    {
+      "code": "COMP.001",
+      "category": "COMP",
+      "label": {
+        "en": "Documentary check OK",
+        "fr": "Contrôle documentaire conforme"
+      },
+      "description": {
+        "en": "Documents reviewed and consistent with the declaration. No physical or scanner inspection performed or required.",
+        "fr": "Documents examinés et conformes à la déclaration. Aucune visite physique ni contrôle au scanner n'a été effectué ou requis."
+      },
+      "infraction": false,
+      "severity": "none",
+      "fields": [
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Documents reviewed — declaration consistent.",
+        "fr": "Documents examinés — déclaration conforme."
+      },
+      "keywords": {
+        "en": [
+          "documentary check",
+          "documents reviewed",
+          "consistent",
+          "no discrepancy"
+        ],
+        "fr": [
+          "contrôle documentaire",
+          "documents examinés",
+          "conforme",
+          "aucune anomalie"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium Vol. 1, Chap. 4 — Documentary control",
+        "verified": false
+      }
+    },
+    {
+      "code": "COMP.002",
+      "category": "COMP",
+      "label": {
+        "en": "Scanner check OK",
+        "fr": "Contrôle au scanner conforme"
+      },
+      "description": {
+        "en": "Non-intrusive inspection (scanner / X-ray) performed. No anomaly detected.",
+        "fr": "Contrôle non intrusif (scanner / rayons X) effectué. Aucune anomalie détectée."
+      },
+      "infraction": false,
+      "severity": "none",
+      "fields": [
+        {
+          "name": "scanner_type",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Scanner type",
+            "fr": "Type de scanner"
+          },
+          "options": [
+            {
+              "value": "x-ray",
+              "label": {
+                "en": "X-ray",
+                "fr": "Rayons X"
+              }
+            },
+            {
+              "value": "mobile-scanner",
+              "label": {
+                "en": "Mobile scanner",
+                "fr": "Scanner mobile"
+              }
+            },
+            {
+              "value": "ndi",
+              "label": {
+                "en": "Non-intrusive inspection",
+                "fr": "Contrôle non intrusif"
+              }
+            }
+          ]
+        },
+        {
+          "name": "scanner_image_ref",
+          "type": "string",
+          "required": false,
+          "label": {
+            "en": "Scanner image reference",
+            "fr": "Référence de l'image du scanner"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{scanner_type} inspection — no anomaly.",
+        "fr": "Contrôle ({scanner_type}) — aucune anomalie."
+      },
+      "keywords": {
+        "en": [
+          "scanner",
+          "x-ray",
+          "non-intrusive inspection",
+          "no anomaly"
+        ],
+        "fr": [
+          "scanner",
+          "rayons X",
+          "contrôle non intrusif",
+          "aucune anomalie"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO SAFE Framework — Non-intrusive inspection",
+        "verified": false
+      }
+    },
+    {
+      "code": "COMP.003",
+      "category": "COMP",
+      "label": {
+        "en": "Physical inspection OK",
+        "fr": "Visite physique conforme"
+      },
+      "description": {
+        "en": "Physical inspection performed. Goods conform to declaration.",
+        "fr": "Visite physique effectuée. Les marchandises sont conformes à la déclaration."
+      },
+      "infraction": false,
+      "severity": "none",
+      "fields": [
+        {
+          "name": "inspection_scope",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Inspection scope",
+            "fr": "Étendue de la visite"
+          },
+          "options": [
+            {
+              "value": "full",
+              "label": {
+                "en": "Full inspection",
+                "fr": "Visite intégrale"
+              }
+            },
+            {
+              "value": "partial",
+              "label": {
+                "en": "Partial inspection",
+                "fr": "Visite partielle"
+              }
+            },
+            {
+              "value": "sample",
+              "label": {
+                "en": "Sample only",
+                "fr": "Par sondage uniquement"
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Physical inspection ({inspection_scope}) — conforms.",
+        "fr": "Visite physique ({inspection_scope}) — conforme."
+      },
+      "keywords": {
+        "en": [
+          "physical inspection",
+          "examination",
+          "goods conform"
+        ],
+        "fr": [
+          "visite physique",
+          "vérification des marchandises",
+          "marchandises conformes"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium Vol. 1 — Physical inspection",
+        "verified": false
+      }
+    },
+    {
+      "code": "VAL.001",
+      "category": "VAL",
+      "label": {
+        "en": "Under-valuation (price)",
+        "fr": "Sous-évaluation (prix)"
+      },
+      "description": {
+        "en": "The declared value is below the customs value established for the goods, for example from another invoice or from the value of identical or similar goods.",
+        "fr": "La valeur déclarée est inférieure à la valeur en douane établie pour ces marchandises, par exemple d'après une autre facture ou d'après la valeur de marchandises identiques ou similaires."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          },
+          "hint": {
+            "en": "Which declared line is under-valued?",
+            "fr": "Quel article de la déclaration est sous-évalué ?"
+          }
+        },
+        {
+          "name": "declared_value",
+          "type": "amount",
+          "required": true,
+          "label": {
+            "en": "Declared value",
+            "fr": "Valeur déclarée"
+          },
+          "hint": {
+            "en": "Picked from the line — override if needed.",
+            "fr": "Reprise de l'article — modifiable si nécessaire."
+          }
+        },
+        {
+          "name": "estimated_correct_value",
+          "type": "amount",
+          "required": true,
+          "label": {
+            "en": "Estimated correct value",
+            "fr": "Valeur correcte estimée"
+          },
+          "hint": {
+            "en": "Manual entry — what value should this be? No suggestions on purpose.",
+            "fr": "Saisie manuelle : quelle devrait être cette valeur ? Aucune suggestion, à dessein."
+          }
+        },
+        {
+          "name": "basis_of_estimate",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Basis of estimate",
+            "fr": "Fondement de l'estimation"
+          },
+          "hint": {
+            "en": "The valuation method the estimate follows.",
+            "fr": "La méthode d'évaluation sur laquelle repose l'estimation."
+          },
+          "options": [
+            {
+              "value": "transaction_value",
+              "label": {
+                "en": "Transaction value (Article 1), for example from another invoice found",
+                "fr": "Valeur transactionnelle (article 1), par exemple d'après une autre facture découverte"
+              }
+            },
+            {
+              "value": "identical_goods",
+              "label": {
+                "en": "Transaction value of identical goods (Article 2)",
+                "fr": "Valeur transactionnelle de marchandises identiques (article 2)"
+              }
+            },
+            {
+              "value": "similar_goods",
+              "label": {
+                "en": "Transaction value of similar goods (Article 3)",
+                "fr": "Valeur transactionnelle de marchandises similaires (article 3)"
+              }
+            },
+            {
+              "value": "deductive",
+              "label": {
+                "en": "Deductive value (Article 5)",
+                "fr": "Valeur déductive (article 5)"
+              }
+            },
+            {
+              "value": "computed",
+              "label": {
+                "en": "Computed value (Article 6)",
+                "fr": "Valeur calculée (article 6)"
+              }
+            },
+            {
+              "value": "fallback",
+              "label": {
+                "en": "Fallback method, reasonable means (Article 7)",
+                "fr": "Méthode du dernier recours, moyens raisonnables (article 7)"
+              }
+            }
+          ]
+        },
+        {
+          "name": "reference_invoices",
+          "type": "string",
+          "required": false,
+          "label": {
+            "en": "Reference invoices",
+            "fr": "Factures de référence"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [
+        "VAL.002"
+      ],
+      "summary": {
+        "en": "Line {line_no}: {declared_value} declared, est. {estimated_correct_value}",
+        "fr": "Article {line_no} : valeur déclarée {declared_value}, valeur estimée {estimated_correct_value}"
+      },
+      "keywords": {
+        "en": [
+          "undervaluation",
+          "under-invoicing",
+          "low price",
+          "low declared value"
+        ],
+        "fr": [
+          "sous-évaluation",
+          "minoration de valeur",
+          "sous-facturation",
+          "valeur déclarée trop basse"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "line.customs_value",
+          "direction": "increase",
+          "prefill": {
+            "line_no": "$line_no",
+            "declared_value": "$declared",
+            "estimated_correct_value": "$found"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "WTO Valuation Agreement Art. 1; WCO Customs Valuation Compendium",
+        "verified": false
+      }
+    },
+    {
+      "code": "VAL.002",
+      "category": "VAL",
+      "label": {
+        "en": "Over-valuation",
+        "fr": "Surévaluation"
+      },
+      "description": {
+        "en": "The declared value is above the customs value established for the goods. Often used for capital flight, money laundering, or to circumvent quota.",
+        "fr": "La valeur déclarée est supérieure à la valeur en douane établie pour ces marchandises. Souvent liée à la fuite de capitaux, au blanchiment ou au contournement de contingents."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
+          "name": "declared_value",
+          "type": "amount",
+          "required": true,
+          "label": {
+            "en": "Declared value",
+            "fr": "Valeur déclarée"
+          }
+        },
+        {
+          "name": "estimated_correct_value",
+          "type": "amount",
+          "required": true,
+          "label": {
+            "en": "Estimated correct value",
+            "fr": "Valeur correcte estimée"
+          }
+        },
+        {
+          "name": "basis_of_estimate",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Basis of estimate",
+            "fr": "Fondement de l'estimation"
+          },
+          "hint": {
+            "en": "The valuation method the estimate follows.",
+            "fr": "La méthode d'évaluation sur laquelle repose l'estimation."
+          },
+          "options": [
+            {
+              "value": "transaction_value",
+              "label": {
+                "en": "Transaction value (Article 1), for example from another invoice found",
+                "fr": "Valeur transactionnelle (article 1), par exemple d'après une autre facture découverte"
+              }
+            },
+            {
+              "value": "identical_goods",
+              "label": {
+                "en": "Transaction value of identical goods (Article 2)",
+                "fr": "Valeur transactionnelle de marchandises identiques (article 2)"
+              }
+            },
+            {
+              "value": "similar_goods",
+              "label": {
+                "en": "Transaction value of similar goods (Article 3)",
+                "fr": "Valeur transactionnelle de marchandises similaires (article 3)"
+              }
+            },
+            {
+              "value": "deductive",
+              "label": {
+                "en": "Deductive value (Article 5)",
+                "fr": "Valeur déductive (article 5)"
+              }
+            },
+            {
+              "value": "computed",
+              "label": {
+                "en": "Computed value (Article 6)",
+                "fr": "Valeur calculée (article 6)"
+              }
+            },
+            {
+              "value": "fallback",
+              "label": {
+                "en": "Fallback method, reasonable means (Article 7)",
+                "fr": "Méthode du dernier recours, moyens raisonnables (article 7)"
+              }
+            }
+          ]
+        },
+        {
+          "name": "reference_invoices",
+          "type": "string",
+          "required": false,
+          "label": {
+            "en": "Reference invoices",
+            "fr": "Factures de référence"
+          }
+        },
+        {
+          "name": "suspected_purpose",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Suspected purpose",
+            "fr": "Objectif présumé"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [
+        "VAL.001"
+      ],
+      "summary": {
+        "en": "Line {line_no}: {declared_value} declared, est. {estimated_correct_value}",
+        "fr": "Article {line_no} : valeur déclarée {declared_value}, valeur estimée {estimated_correct_value}"
+      },
+      "keywords": {
+        "en": [
+          "overvaluation",
+          "over-invoicing",
+          "money laundering",
+          "capital flight"
+        ],
+        "fr": [
+          "surévaluation",
+          "surfacturation",
+          "blanchiment",
+          "fuite de capitaux"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "line.customs_value",
+          "direction": "decrease",
+          "prefill": {
+            "line_no": "$line_no",
+            "declared_value": "$declared",
+            "estimated_correct_value": "$found"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "WCO Customs Valuation Compendium — Over-valuation",
+        "verified": false
+      }
+    },
+    {
+      "code": "VAL.003",
+      "category": "VAL",
+      "label": {
+        "en": "Royalties or licence fees not added",
+        "fr": "Redevances ou droits de licence non ajoutés"
+      },
+      "description": {
+        "en": "Royalties or licence fees that are a condition of sale were not included in the customs value.",
+        "fr": "Des redevances ou droits de licence constituant une condition de la vente n'ont pas été inclus dans la valeur en douane."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "missing_amount",
+          "type": "amount",
+          "required": true,
+          "label": {
+            "en": "Missing amount",
+            "fr": "Montant omis"
+          }
+        },
+        {
+          "name": "contract_ref",
+          "type": "string",
+          "required": false,
+          "label": {
+            "en": "Contract reference",
+            "fr": "Référence du contrat"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{missing_amount} royalties not added.",
+        "fr": "Redevances non ajoutées : {missing_amount}."
+      },
+      "keywords": {
+        "en": [
+          "royalties",
+          "licence fees",
+          "valuation adjustment",
+          "condition of sale"
+        ],
+        "fr": [
+          "redevances",
+          "droits de licence",
+          "ajustement de valeur",
+          "condition de la vente"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WTO Valuation Agreement Art. 8.1(c)",
+        "verified": false
+      }
+    },
+    {
+      "code": "VAL.004",
+      "category": "VAL",
+      "label": {
+        "en": "Commissions or brokerage not added",
+        "fr": "Commissions ou frais de courtage non ajoutés"
+      },
+      "description": {
+        "en": "Commissions (other than buying commissions) not included in the customs value.",
+        "fr": "Commissions (autres que les commissions d'achat) non incluses dans la valeur en douane."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "missing_amount",
+          "type": "amount",
+          "required": true,
+          "label": {
+            "en": "Missing amount",
+            "fr": "Montant omis"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{missing_amount} commissions not added.",
+        "fr": "Commissions non ajoutées : {missing_amount}."
+      },
+      "keywords": {
+        "en": [
+          "commissions",
+          "brokerage",
+          "selling commission",
+          "valuation adjustment"
+        ],
+        "fr": [
+          "commissions",
+          "courtage",
+          "commission de vente",
+          "ajustement de valeur"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WTO Valuation Agreement Art. 8.1(a)",
+        "verified": false
+      }
+    },
+    {
+      "code": "VAL.005",
+      "category": "VAL",
+      "label": {
+        "en": "Freight or insurance mis-declared",
+        "fr": "Fret ou assurance mal déclarés"
+      },
+      "description": {
+        "en": "Transport or insurance costs mis-declared, omitted, or erroneously deducted.",
+        "fr": "Frais de transport ou d'assurance mal déclarés, omis ou déduits à tort."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "discrepancy_amount",
+          "type": "amount",
+          "required": true,
+          "label": {
+            "en": "Discrepancy amount",
+            "fr": "Montant de l'écart"
+          }
+        },
+        {
+          "name": "freight_or_insurance",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Which is mis-declared?",
+            "fr": "Quel élément est mal déclaré ?"
+          },
+          "options": [
+            {
+              "value": "freight",
+              "label": {
+                "en": "Freight cost",
+                "fr": "Frais de transport"
+              }
+            },
+            {
+              "value": "insurance",
+              "label": {
+                "en": "Insurance cost",
+                "fr": "Frais d'assurance"
+              }
+            },
+            {
+              "value": "both",
+              "label": {
+                "en": "Both",
+                "fr": "Les deux"
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{freight_or_insurance} mis-declared by {discrepancy_amount}",
+        "fr": "Mauvaise déclaration ({freight_or_insurance}), écart : {discrepancy_amount}"
+      },
+      "keywords": {
+        "en": [
+          "freight",
+          "insurance",
+          "transport costs",
+          "CIF value"
+        ],
+        "fr": [
+          "fret",
+          "assurance",
+          "frais de transport",
+          "valeur CAF"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WTO Valuation Agreement Art. 8.2",
+        "verified": false
+      }
+    },
+    {
+      "code": "VAL.006",
+      "category": "VAL",
+      "label": {
+        "en": "Related-party transaction influence",
+        "fr": "Influence du lien entre parties sur le prix"
+      },
+      "description": {
+        "en": "Related-party transaction where the relationship has influenced the price; declared value cannot be accepted under Article 1.",
+        "fr": "Transaction entre parties liées dans laquelle le lien a influencé le prix ; la valeur déclarée ne peut être acceptée au titre de l'article premier."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "related_party_basis",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Related-party basis",
+            "fr": "Nature du lien entre les parties"
+          }
+        },
+        {
+          "name": "alternative_method_used",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Alternative valuation method used",
+            "fr": "Méthode d'évaluation de substitution utilisée"
+          },
+          "options": [
+            {
+              "value": "identical_goods",
+              "label": {
+                "en": "Transaction value of identical goods (Article 2)",
+                "fr": "Valeur transactionnelle de marchandises identiques (article 2)"
+              }
+            },
+            {
+              "value": "similar_goods",
+              "label": {
+                "en": "Transaction value of similar goods (Article 3)",
+                "fr": "Valeur transactionnelle de marchandises similaires (article 3)"
+              }
+            },
+            {
+              "value": "deductive",
+              "label": {
+                "en": "Deductive value (Article 5)",
+                "fr": "Valeur déductive (article 5)"
+              }
+            },
+            {
+              "value": "computed",
+              "label": {
+                "en": "Computed value (Article 6)",
+                "fr": "Valeur calculée (article 6)"
+              }
+            },
+            {
+              "value": "fallback",
+              "label": {
+                "en": "Fallback method, reasonable means (Article 7)",
+                "fr": "Méthode du dernier recours, moyens raisonnables (article 7)"
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Related-party influence — valued by {alternative_method_used}",
+        "fr": "Influence du lien entre parties — méthode appliquée : {alternative_method_used}"
+      },
+      "keywords": {
+        "en": [
+          "related parties",
+          "transfer pricing",
+          "relationship",
+          "transaction value"
+        ],
+        "fr": [
+          "parties liées",
+          "prix de transfert",
+          "lien entre parties",
+          "valeur transactionnelle"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WTO Valuation Agreement Art. 1.2",
+        "verified": false
+      }
+    },
+    {
+      "code": "VAL.007",
+      "category": "VAL",
+      "label": {
+        "en": "False or fabricated invoice",
+        "fr": "Facture fausse ou falsifiée"
+      },
+      "description": {
+        "en": "The commercial invoice is forged, altered, or does not correspond to the actual transaction.",
+        "fr": "La facture commerciale est contrefaite, altérée ou ne correspond pas à la transaction réelle."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "forgery_indicators",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Forgery indicators",
+            "fr": "Indices de falsification"
+          }
+        },
+        {
+          "name": "genuine_invoice_obtained",
+          "type": "enum",
+          "required": false,
+          "label": {
+            "en": "Genuine invoice obtained?",
+            "fr": "Facture authentique obtenue ?"
+          },
+          "options": [
+            {
+              "value": "yes",
+              "label": {
+                "en": "Yes",
+                "fr": "Oui"
+              }
+            },
+            {
+              "value": "no",
+              "label": {
+                "en": "No",
+                "fr": "Non"
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Invoice forged — {forgery_indicators}",
+        "fr": "Facture falsifiée — {forgery_indicators}"
+      },
+      "keywords": {
+        "en": [
+          "false invoice",
+          "forged invoice",
+          "fake document",
+          "altered invoice"
+        ],
+        "fr": [
+          "fausse facture",
+          "facture falsifiée",
+          "faux document",
+          "facture altérée"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Customs Valuation Compendium — Document fraud",
+        "verified": false
+      }
+    },
+    {
+      "code": "VAL.008",
+      "category": "VAL",
+      "label": {
+        "en": "Pro-forma vs commercial inconsistency",
+        "fr": "Incohérence entre facture pro forma et facture commerciale"
+      },
+      "description": {
+        "en": "Pro-forma invoice does not match the commercial invoice on quantity, price, or terms.",
+        "fr": "La facture pro forma ne correspond pas à la facture commerciale sur la quantité, le prix ou les conditions."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "discrepancy_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Discrepancy",
+            "fr": "Écart constaté"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Pro-forma ≠ commercial — {discrepancy_description}",
+        "fr": "Pro forma ≠ facture commerciale — {discrepancy_description}"
+      },
+      "keywords": {
+        "en": [
+          "pro-forma invoice",
+          "commercial invoice",
+          "inconsistency",
+          "price difference"
+        ],
+        "fr": [
+          "facture pro forma",
+          "facture commerciale",
+          "incohérence",
+          "écart de prix"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Customs Valuation Compendium",
+        "verified": false
+      }
+    },
+    {
+      "code": "VAL.009",
+      "category": "VAL",
+      "label": {
+        "en": "Parallel payment / split invoice",
+        "fr": "Paiement parallèle ou facture scindée"
+      },
+      "description": {
+        "en": "Evidence of payments outside the declared invoice (e.g. side agreements, split shipments at different prices).",
+        "fr": "Indices de paiements en dehors de la facture déclarée (par exemple accords parallèles, envois scindés à des prix différents)."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "evidence_summary",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Evidence summary",
+            "fr": "Résumé des éléments de preuve"
+          }
+        },
+        {
+          "name": "parallel_amount",
+          "type": "amount",
+          "required": false,
+          "label": {
+            "en": "Parallel amount",
+            "fr": "Montant parallèle"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Parallel payment evidence — {evidence_summary}",
+        "fr": "Indices de paiement parallèle — {evidence_summary}"
+      },
+      "keywords": {
+        "en": [
+          "parallel payment",
+          "split invoice",
+          "side agreement",
+          "double invoicing"
+        ],
+        "fr": [
+          "paiement parallèle",
+          "facture scindée",
+          "accord parallèle",
+          "double facturation"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Customs Valuation Compendium",
+        "verified": false
+      }
+    },
+    {
+      "code": "VAL.010",
+      "category": "VAL",
+      "label": {
+        "en": "Other valuation finding",
+        "fr": "Autre constatation en matière de valeur"
+      },
+      "description": {
+        "en": "Any other valuation issue not captured by the specific codes above.",
+        "fr": "Toute autre irrégularité de valeur que les codes spécifiques de cette catégorie ne couvrent pas."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "free_text_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{free_text_description}",
+        "fr": "{free_text_description}"
+      },
+      "keywords": {
+        "en": [
+          "valuation",
+          "customs value",
+          "other"
+        ],
+        "fr": [
+          "valeur en douane",
+          "évaluation",
+          "autre"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WTO Valuation Agreement",
+        "verified": false
+      }
+    },
+    {
+      "code": "CLA.001",
+      "category": "CLA",
+      "label": {
+        "en": "Wrong HS code (intentional misclassification)",
+        "fr": "Code SH erroné (classement délibérément inexact)"
+      },
+      "description": {
+        "en": "Declared HS code is incorrect and the discrepancy reduces duty owed in a pattern suggesting intent.",
+        "fr": "Le code SH déclaré est inexact et l'écart réduit les droits dus d'une manière qui laisse présumer une intention."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
+          "name": "declared_hs",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Declared HS code",
+            "fr": "Code SH déclaré"
+          }
+        },
+        {
+          "name": "correct_hs",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Correct HS code",
+            "fr": "Code SH correct"
+          }
+        },
+        {
+          "name": "duty_impact_estimate",
+          "type": "amount",
+          "required": true,
+          "label": {
+            "en": "Duty impact estimate",
+            "fr": "Incidence estimée sur les droits"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [
+        "CLA.002"
+      ],
+      "summary": {
+        "en": "Line {line_no}: {declared_hs} → {correct_hs} (duty impact ~{duty_impact_estimate})",
+        "fr": "Article {line_no} : {declared_hs} → {correct_hs} (incidence sur les droits ~{duty_impact_estimate})"
+      },
+      "keywords": {
+        "en": [
+          "misclassification",
+          "wrong HS code",
+          "tariff classification",
+          "intentional"
+        ],
+        "fr": [
+          "fausse déclaration d'espèce",
+          "code SH erroné",
+          "classement tarifaire",
+          "intentionnel"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "line.hs_code",
+          "direction": "any",
+          "prefill": {
+            "line_no": "$line_no",
+            "declared_hs": "$declared",
+            "correct_hs": "$found"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "WCO HS Convention; WCO Risk Compendium Chap. 5",
+        "verified": false
+      }
+    },
+    {
+      "code": "CLA.002",
+      "category": "CLA",
+      "label": {
+        "en": "Wrong HS code (apparent error)",
+        "fr": "Code SH erroné (erreur apparente)"
+      },
+      "description": {
+        "en": "Declared HS code is incorrect but the pattern suggests honest error or HS ambiguity.",
+        "fr": "Le code SH déclaré est inexact, mais les circonstances suggèrent une erreur de bonne foi ou une ambiguïté de la nomenclature."
+      },
+      "infraction": true,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
+          "name": "declared_hs",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Declared HS code",
+            "fr": "Code SH déclaré"
+          }
+        },
+        {
+          "name": "correct_hs",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Correct HS code",
+            "fr": "Code SH correct"
+          }
+        },
+        {
+          "name": "duty_impact_estimate",
+          "type": "amount",
+          "required": false,
+          "label": {
+            "en": "Duty impact estimate",
+            "fr": "Incidence estimée sur les droits"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [
+        "CLA.001"
+      ],
+      "summary": {
+        "en": "Line {line_no}: {declared_hs} → {correct_hs}",
+        "fr": "Article {line_no} : {declared_hs} → {correct_hs}"
+      },
+      "keywords": {
+        "en": [
+          "wrong HS code",
+          "classification error",
+          "honest mistake",
+          "tariff classification"
+        ],
+        "fr": [
+          "code SH erroné",
+          "erreur de classement",
+          "erreur de bonne foi",
+          "classement tarifaire"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "line.hs_code",
+          "direction": "any",
+          "prefill": {
+            "line_no": "$line_no",
+            "declared_hs": "$declared",
+            "correct_hs": "$found"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "WCO HS Convention",
+        "verified": false
+      }
+    },
+    {
+      "code": "CLA.003",
+      "category": "CLA",
+      "label": {
+        "en": "Sub-heading wrong (8/10-digit)",
+        "fr": "Sous-position nationale erronée (8 ou 10 chiffres)"
+      },
+      "description": {
+        "en": "HS at 6 digits is correct but the national sub-heading (8 or 10 digits) is wrong.",
+        "fr": "Le code SH à 6 chiffres est correct, mais la sous-position nationale (8 ou 10 chiffres) est erronée."
+      },
+      "infraction": true,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
+          "name": "declared_subheading",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Declared sub-heading",
+            "fr": "Sous-position déclarée"
+          }
+        },
+        {
+          "name": "correct_subheading",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Correct sub-heading",
+            "fr": "Sous-position correcte"
+          }
+        },
+        {
+          "name": "duty_impact_estimate",
+          "type": "amount",
+          "required": false,
+          "label": {
+            "en": "Duty impact estimate",
+            "fr": "Incidence estimée sur les droits"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Line {line_no}: sub-heading {declared_subheading} → {correct_subheading}",
+        "fr": "Article {line_no} : sous-position {declared_subheading} → {correct_subheading}"
+      },
+      "keywords": {
+        "en": [
+          "sub-heading",
+          "national tariff",
+          "8-digit code",
+          "10-digit code"
+        ],
+        "fr": [
+          "sous-position",
+          "tarif national",
+          "code à 8 chiffres",
+          "code à 10 chiffres"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "line.hs_code",
+          "direction": "any",
+          "prefill": {
+            "line_no": "$line_no",
+            "declared_subheading": "$declared",
+            "correct_subheading": "$found"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "National tariff schedule",
+        "verified": false
+      }
+    },
+    {
+      "code": "CLA.004",
+      "category": "CLA",
+      "label": {
+        "en": "HS does not match physical description",
+        "fr": "Code SH non conforme aux marchandises vérifiées"
+      },
+      "description": {
+        "en": "Goods physically inspected do not match the HS code declared.",
+        "fr": "Les marchandises vérifiées physiquement ne correspondent pas au code SH déclaré."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
+          "name": "declared_hs",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Declared HS code",
+            "fr": "Code SH déclaré"
+          }
+        },
+        {
+          "name": "observed_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Observed description",
+            "fr": "Désignation constatée"
+          }
+        },
+        {
+          "name": "suggested_hs",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Suggested HS code",
+            "fr": "Code SH proposé"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Line {line_no}: {declared_hs} ≠ goods inspected ({observed_description})",
+        "fr": "Article {line_no} : {declared_hs} ≠ marchandises vérifiées ({observed_description})"
+      },
+      "keywords": {
+        "en": [
+          "HS mismatch",
+          "goods inspected",
+          "classification",
+          "physical description"
+        ],
+        "fr": [
+          "code SH non conforme",
+          "marchandises vérifiées",
+          "classement",
+          "désignation constatée"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO HS Convention",
+        "verified": false
+      }
+    },
+    {
+      "code": "CLA.005",
+      "category": "CLA",
+      "label": {
+        "en": "Splitting / lumping to evade duty",
+        "fr": "Scission ou regroupement pour éluder les droits"
+      },
+      "description": {
+        "en": "Goods artificially split into multiple HS codes (or lumped under one) to obtain a lower duty rate.",
+        "fr": "Marchandises artificiellement réparties entre plusieurs codes SH (ou regroupées sous un seul) pour obtenir un taux de droit plus faible."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "pattern_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Pattern observed",
+            "fr": "Schéma constaté"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Splitting / lumping — {pattern_description}",
+        "fr": "Scission / regroupement — {pattern_description}"
+      },
+      "keywords": {
+        "en": [
+          "splitting",
+          "lumping",
+          "duty evasion",
+          "multiple HS codes"
+        ],
+        "fr": [
+          "scission",
+          "regroupement",
+          "évasion de droits",
+          "plusieurs codes SH"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium Chap. 5",
+        "verified": false
+      }
+    },
+    {
+      "code": "CLA.006",
+      "category": "CLA",
+      "label": {
+        "en": "Other classification finding",
+        "fr": "Autre constatation en matière de classement"
+      },
+      "description": {
+        "en": "Any other HS classification issue.",
+        "fr": "Toute autre irrégularité de classement dans le Système harmonisé."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "free_text_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{free_text_description}",
+        "fr": "{free_text_description}"
+      },
+      "keywords": {
+        "en": [
+          "classification",
+          "HS code",
+          "other"
+        ],
+        "fr": [
+          "classement tarifaire",
+          "code SH",
+          "autre"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO HS Convention",
+        "verified": false
+      }
+    },
+    {
+      "code": "ORG.001",
+      "category": "ORG",
+      "label": {
+        "en": "False origin declaration",
+        "fr": "Fausse déclaration d'origine"
+      },
+      "description": {
+        "en": "Origin declared on the documents does not match the actual country of production.",
+        "fr": "L'origine déclarée sur les documents ne correspond pas au pays de production réel."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": false,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          },
+          "hint": {
+            "en": "Leave it empty when the origin of the whole declaration is wrong.",
+            "fr": "Laissez ce champ vide si l'origine de toute la déclaration est erronée."
+          }
+        },
+        {
+          "name": "declared_origin",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Declared origin",
+            "fr": "Origine déclarée"
+          }
+        },
+        {
+          "name": "suspected_actual_origin",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Suspected actual origin",
+            "fr": "Origine réelle présumée"
+          }
+        },
+        {
+          "name": "evidence_summary",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Evidence",
+            "fr": "Éléments de preuve"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{declared_origin} declared → actually {suspected_actual_origin}",
+        "fr": "Origine déclarée {declared_origin} → origine réelle {suspected_actual_origin}"
+      },
+      "keywords": {
+        "en": [
+          "false origin",
+          "country of origin",
+          "origin fraud",
+          "made in"
+        ],
+        "fr": [
+          "fausse origine",
+          "pays d'origine",
+          "fraude à l'origine",
+          "fabriqué en"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "line.origin_country",
+          "direction": "any",
+          "prefill": {
+            "line_no": "$line_no",
+            "declared_origin": "$declared",
+            "suspected_actual_origin": "$found"
+          }
+        },
+        {
+          "field": "declaration.origin_country",
+          "direction": "any",
+          "prefill": {
+            "declared_origin": "$declared",
+            "suspected_actual_origin": "$found"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "WCO Origin frameworks; WTO Rules of Origin Agreement",
+        "verified": false
+      }
+    },
+    {
+      "code": "ORG.002",
+      "category": "ORG",
+      "label": {
+        "en": "Suspect / forged certificate of origin",
+        "fr": "Certificat d'origine douteux ou falsifié"
+      },
+      "description": {
+        "en": "Certificate of origin appears altered, forged, or issued by an unauthorised body.",
+        "fr": "Le certificat d'origine semble altéré, contrefait ou délivré par un organisme non habilité."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "certificate_id",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Certificate id",
+            "fr": "Numéro du certificat"
+          }
+        },
+        {
+          "name": "forgery_indicators",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Forgery indicators",
+            "fr": "Indices de falsification"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Certificate {certificate_id} suspect — {forgery_indicators}",
+        "fr": "Certificat {certificate_id} douteux — {forgery_indicators}"
+      },
+      "keywords": {
+        "en": [
+          "certificate of origin",
+          "forged certificate",
+          "altered certificate",
+          "unauthorised issuer"
+        ],
+        "fr": [
+          "certificat d'origine",
+          "certificat falsifié",
+          "certificat altéré",
+          "organisme non habilité"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Origin frameworks",
+        "verified": false
+      }
+    },
+    {
+      "code": "ORG.003",
+      "category": "ORG",
+      "label": {
+        "en": "Insufficient transformation for preferential origin",
+        "fr": "Transformation insuffisante pour l'origine préférentielle"
+      },
+      "description": {
+        "en": "Transformation operations do not meet the rules of origin to confer preferential origin claimed.",
+        "fr": "Les ouvraisons ou transformations ne satisfont pas aux règles d'origine qui conféreraient l'origine préférentielle revendiquée."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "trade_agreement",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Trade agreement",
+            "fr": "Accord commercial"
+          }
+        },
+        {
+          "name": "rule_failed",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Rule of origin failed",
+            "fr": "Règle d'origine non respectée"
+          }
+        },
+        {
+          "name": "duty_impact_estimate",
+          "type": "amount",
+          "required": false,
+          "label": {
+            "en": "Duty impact estimate",
+            "fr": "Incidence estimée sur les droits"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{trade_agreement} — rule {rule_failed} not met",
+        "fr": "{trade_agreement} — règle {rule_failed} non respectée"
+      },
+      "keywords": {
+        "en": [
+          "preferential origin",
+          "insufficient processing",
+          "rules of origin",
+          "trade agreement"
+        ],
+        "fr": [
+          "origine préférentielle",
+          "ouvraison insuffisante",
+          "règles d'origine",
+          "accord commercial"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Origin frameworks; relevant trade agreement",
+        "verified": false
+      }
+    },
+    {
+      "code": "ORG.004",
+      "category": "ORG",
+      "label": {
+        "en": "Undeclared transhipment / circumvention",
+        "fr": "Transbordement non déclaré ou contournement"
+      },
+      "description": {
+        "en": "Goods transhipped through a country to circumvent tariffs, sanctions, or quotas.",
+        "fr": "Marchandises transbordées dans un pays tiers pour contourner des droits, des sanctions ou des contingents."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "actual_route",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Actual route",
+            "fr": "Itinéraire réel"
+          }
+        },
+        {
+          "name": "suspected_purpose",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Suspected purpose",
+            "fr": "Objectif présumé"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Transhipment via {actual_route}",
+        "fr": "Transbordement via {actual_route}"
+      },
+      "keywords": {
+        "en": [
+          "transhipment",
+          "circumvention",
+          "routing",
+          "third country"
+        ],
+        "fr": [
+          "transbordement",
+          "contournement",
+          "itinéraire",
+          "pays tiers"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium — Origin fraud",
+        "verified": false
+      }
+    },
+    {
+      "code": "ORG.005",
+      "category": "ORG",
+      "label": {
+        "en": "Origin marking absent or contradictory",
+        "fr": "Marquage d'origine absent ou contradictoire"
+      },
+      "description": {
+        "en": "Origin marking on goods is absent or contradicts the declared origin.",
+        "fr": "Le marquage d'origine des marchandises est absent ou contredit l'origine déclarée."
+      },
+      "infraction": true,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "marking_observed",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Marking observed",
+            "fr": "Marquage constaté"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Marking observed: {marking_observed}",
+        "fr": "Marquage constaté : {marking_observed}"
+      },
+      "keywords": {
+        "en": [
+          "origin marking",
+          "made in label",
+          "missing marking",
+          "contradictory marking"
+        ],
+        "fr": [
+          "marquage d'origine",
+          "mention fabriqué en",
+          "marquage absent",
+          "marquage contradictoire"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Origin frameworks",
+        "verified": false
+      }
+    },
+    {
+      "code": "ORG.006",
+      "category": "ORG",
+      "label": {
+        "en": "Other origin finding",
+        "fr": "Autre constatation en matière d'origine"
+      },
+      "description": {
+        "en": "Any other origin or provenance issue.",
+        "fr": "Toute autre irrégularité d'origine ou de provenance."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "free_text_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{free_text_description}",
+        "fr": "{free_text_description}"
+      },
+      "keywords": {
+        "en": [
+          "origin",
+          "provenance",
+          "other"
+        ],
+        "fr": [
+          "origine",
+          "provenance",
+          "autre"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Origin frameworks",
+        "verified": false
+      }
+    },
+    {
+      "code": "QTY.001",
+      "category": "QTY",
+      "label": {
+        "en": "Quantity short (less than declared)",
+        "fr": "Quantité manquante (inférieure à la déclaration)"
+      },
+      "description": {
+        "en": "Actual quantity inspected is less than declared.",
+        "fr": "La quantité constatée est inférieure à la quantité déclarée."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
+          "name": "declared_quantity",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Declared quantity",
+            "fr": "Quantité déclarée"
+          }
+        },
+        {
+          "name": "actual_quantity",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Actual quantity",
+            "fr": "Quantité constatée"
+          }
+        },
+        {
+          "name": "unit",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Unit",
+            "fr": "Unité"
+          },
+          "options": [
+            {
+              "value": "pcs",
+              "label": {
+                "en": "pieces",
+                "fr": "pièces"
+              }
+            },
+            {
+              "value": "kg",
+              "label": {
+                "en": "kg",
+                "fr": "kg"
+              }
+            },
+            {
+              "value": "L",
+              "label": {
+                "en": "litres",
+                "fr": "litres"
+              }
+            },
+            {
+              "value": "m",
+              "label": {
+                "en": "metres",
+                "fr": "mètres"
+              }
+            },
+            {
+              "value": "pair",
+              "label": {
+                "en": "pairs",
+                "fr": "paires"
+              }
+            },
+            {
+              "value": "set",
+              "label": {
+                "en": "sets",
+                "fr": "jeux"
+              }
+            },
+            {
+              "value": "box",
+              "label": {
+                "en": "boxes",
+                "fr": "cartons"
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [
+        "QTY.002"
+      ],
+      "summary": {
+        "en": "Line {line_no}: {actual_quantity} {unit} found, {declared_quantity} declared",
+        "fr": "Article {line_no} : quantité constatée {actual_quantity} {unit}, quantité déclarée {declared_quantity}"
+      },
+      "keywords": {
+        "en": [
+          "short quantity",
+          "shortfall",
+          "missing goods",
+          "less than declared"
+        ],
+        "fr": [
+          "manquant",
+          "quantité inférieure",
+          "déficit",
+          "moins que déclaré"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "line.quantity",
+          "direction": "decrease",
+          "prefill": {
+            "line_no": "$line_no",
+            "declared_quantity": "$declared",
+            "actual_quantity": "$found"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "WCO Risk Compendium Chap. 6",
+        "verified": false
+      }
+    },
+    {
+      "code": "QTY.002",
+      "category": "QTY",
+      "label": {
+        "en": "Quantity excess (more than declared)",
+        "fr": "Excédent de quantité (supérieure à la déclaration)"
+      },
+      "description": {
+        "en": "Actual quantity inspected exceeds declared quantity.",
+        "fr": "La quantité constatée dépasse la quantité déclarée."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
+          "name": "declared_quantity",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Declared quantity",
+            "fr": "Quantité déclarée"
+          }
+        },
+        {
+          "name": "actual_quantity",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Actual quantity",
+            "fr": "Quantité constatée"
+          }
+        },
+        {
+          "name": "unit",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Unit",
+            "fr": "Unité"
+          },
+          "options": [
+            {
+              "value": "pcs",
+              "label": {
+                "en": "pieces",
+                "fr": "pièces"
+              }
+            },
+            {
+              "value": "kg",
+              "label": {
+                "en": "kg",
+                "fr": "kg"
+              }
+            },
+            {
+              "value": "L",
+              "label": {
+                "en": "litres",
+                "fr": "litres"
+              }
+            },
+            {
+              "value": "m",
+              "label": {
+                "en": "metres",
+                "fr": "mètres"
+              }
+            },
+            {
+              "value": "pair",
+              "label": {
+                "en": "pairs",
+                "fr": "paires"
+              }
+            },
+            {
+              "value": "set",
+              "label": {
+                "en": "sets",
+                "fr": "jeux"
+              }
+            },
+            {
+              "value": "box",
+              "label": {
+                "en": "boxes",
+                "fr": "cartons"
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [
+        "QTY.001"
+      ],
+      "summary": {
+        "en": "Line {line_no}: {actual_quantity} {unit} found, {declared_quantity} declared",
+        "fr": "Article {line_no} : quantité constatée {actual_quantity} {unit}, quantité déclarée {declared_quantity}"
+      },
+      "keywords": {
+        "en": [
+          "excess quantity",
+          "surplus",
+          "more than declared",
+          "overage"
+        ],
+        "fr": [
+          "excédent",
+          "quantité supérieure",
+          "surplus",
+          "plus que déclaré"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "line.quantity",
+          "direction": "increase",
+          "prefill": {
+            "line_no": "$line_no",
+            "declared_quantity": "$declared",
+            "actual_quantity": "$found"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "WCO Risk Compendium Chap. 6",
+        "verified": false
+      }
+    },
+    {
+      "code": "QTY.003",
+      "category": "QTY",
+      "label": {
+        "en": "Undeclared goods (concealment)",
+        "fr": "Marchandises non déclarées (dissimulation)"
+      },
+      "description": {
+        "en": "Goods present in the shipment that were not declared at all (smuggling / concealment).",
+        "fr": "Marchandises présentes dans l'envoi qui n'ont pas du tout été déclarées (contrebande / dissimulation)."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": false,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          },
+          "hint": {
+            "en": "The line added for these goods, if one was.",
+            "fr": "L'article ajouté pour ces marchandises, le cas échéant."
+          }
+        },
+        {
+          "name": "undeclared_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Undeclared goods description",
+            "fr": "Désignation des marchandises non déclarées"
+          }
+        },
+        {
+          "name": "undeclared_quantity",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Undeclared quantity",
+            "fr": "Quantité non déclarée"
+          }
+        },
+        {
+          "name": "location_in_shipment",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Location in shipment",
+            "fr": "Emplacement dans l'envoi"
+          }
+        },
+        {
+          "name": "suspected_purpose",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Suspected purpose",
+            "fr": "Objectif présumé"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{undeclared_quantity} of {undeclared_description} concealed",
+        "fr": "Marchandises dissimulées : {undeclared_quantity} × {undeclared_description}"
+      },
+      "keywords": {
+        "en": [
+          "undeclared goods",
+          "concealment",
+          "smuggling",
+          "hidden goods"
+        ],
+        "fr": [
+          "marchandises non déclarées",
+          "dissimulation",
+          "contrebande",
+          "cache aménagée"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "line.added",
+          "direction": "any",
+          "prefill": {
+            "line_no": "$line_no"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "WCO SAFE; WCO Risk Compendium Chap. 7",
+        "verified": false
+      }
+    },
+    {
+      "code": "QTY.004",
+      "category": "QTY",
+      "label": {
+        "en": "Description does not match physical goods",
+        "fr": "Désignation non conforme aux marchandises"
+      },
+      "description": {
+        "en": "Declared description does not correspond to what was inspected.",
+        "fr": "La désignation déclarée ne correspond pas aux marchandises vérifiées."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
+          "name": "declared_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Declared description",
+            "fr": "Désignation déclarée"
+          }
+        },
+        {
+          "name": "observed_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Observed description",
+            "fr": "Désignation constatée"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Line {line_no}: declared \"{declared_description}\" / observed \"{observed_description}\"",
+        "fr": "Article {line_no} : déclaré « {declared_description} » / constaté « {observed_description} »"
+      },
+      "keywords": {
+        "en": [
+          "description mismatch",
+          "goods description",
+          "wrong description",
+          "misdescription"
+        ],
+        "fr": [
+          "désignation non conforme",
+          "désignation des marchandises",
+          "désignation erronée",
+          "fausse désignation"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "line.description",
+          "direction": "any",
+          "prefill": {
+            "line_no": "$line_no",
+            "declared_description": "$declared",
+            "observed_description": "$found"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "WCO Risk Compendium Chap. 5",
+        "verified": false
+      }
+    },
+    {
+      "code": "QTY.005",
+      "category": "QTY",
+      "label": {
+        "en": "Wrong unit of measure",
+        "fr": "Unité de mesure erronée"
+      },
+      "description": {
+        "en": "Unit of measure declared (e.g. kg vs unit) is incorrect for the goods type.",
+        "fr": "L'unité de mesure déclarée (par exemple kg au lieu d'unités) est inadaptée au type de marchandises."
+      },
+      "infraction": true,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "line_no",
+          "type": "line",
+          "required": true,
+          "label": {
+            "en": "Affected line",
+            "fr": "Article concerné"
+          }
+        },
+        {
+          "name": "declared_unit",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Declared unit",
+            "fr": "Unité déclarée"
+          }
+        },
+        {
+          "name": "correct_unit",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Correct unit",
+            "fr": "Unité correcte"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Line {line_no}: {declared_unit} → {correct_unit}",
+        "fr": "Article {line_no} : {declared_unit} → {correct_unit}"
+      },
+      "keywords": {
+        "en": [
+          "unit of measure",
+          "wrong unit",
+          "supplementary unit",
+          "kilograms"
+        ],
+        "fr": [
+          "unité de mesure",
+          "unité erronée",
+          "unité supplémentaire",
+          "kilogrammes"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "line.unit",
+          "direction": "any",
+          "prefill": {
+            "line_no": "$line_no",
+            "declared_unit": "$declared",
+            "correct_unit": "$found"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "WCO HS Convention",
+        "verified": false
+      }
+    },
+    {
+      "code": "QTY.006",
+      "category": "QTY",
+      "label": {
+        "en": "Other quantity / description finding",
+        "fr": "Autre constatation sur la quantité ou la désignation"
+      },
+      "description": {
+        "en": "Any other quantity or description issue.",
+        "fr": "Toute autre irrégularité de quantité ou de désignation."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "free_text_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{free_text_description}",
+        "fr": "{free_text_description}"
+      },
+      "keywords": {
+        "en": [
+          "quantity",
+          "description",
+          "other"
+        ],
+        "fr": [
+          "quantité",
+          "désignation",
+          "autre"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRO.001",
+      "category": "PRO",
+      "label": {
+        "en": "Prohibited goods",
+        "fr": "Marchandises prohibées"
+      },
+      "description": {
+        "en": "Goods are prohibited from import / export under national or international law.",
+        "fr": "Marchandises dont l'importation ou l'exportation est prohibée par le droit national ou international."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "prohibition_basis",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Legal basis for prohibition",
+            "fr": "Fondement juridique de la prohibition"
+          }
+        },
+        {
+          "name": "goods_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Goods description",
+            "fr": "Désignation des marchandises"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Prohibited: {goods_description}",
+        "fr": "Marchandises prohibées : {goods_description}"
+      },
+      "keywords": {
+        "en": [
+          "prohibited goods",
+          "prohibition",
+          "banned goods",
+          "import ban"
+        ],
+        "fr": [
+          "marchandises prohibées",
+          "prohibition",
+          "marchandises interdites",
+          "interdiction d'importation"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO SAFE Framework; national prohibition list",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRO.002",
+      "category": "PRO",
+      "label": {
+        "en": "Restricted goods without licence",
+        "fr": "Marchandises soumises à restriction sans licence"
+      },
+      "description": {
+        "en": "Goods require a specific licence or authorisation that is missing or invalid.",
+        "fr": "Les marchandises nécessitent une licence ou une autorisation spécifique absente ou non valable."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "restriction_type",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Restriction type",
+            "fr": "Type de restriction"
+          }
+        },
+        {
+          "name": "missing_authorisation",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Missing authorisation",
+            "fr": "Autorisation manquante"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Missing {missing_authorisation}",
+        "fr": "Autorisation manquante : {missing_authorisation}"
+      },
+      "keywords": {
+        "en": [
+          "licence",
+          "permit",
+          "restricted goods",
+          "missing authorisation"
+        ],
+        "fr": [
+          "licence",
+          "autorisation",
+          "marchandises soumises à restriction",
+          "autorisation manquante"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "Relevant national legislation",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRO.003",
+      "category": "PRO",
+      "label": {
+        "en": "Quota exceeded",
+        "fr": "Contingent dépassé"
+      },
+      "description": {
+        "en": "Imported quantity exceeds the applicable quota.",
+        "fr": "La quantité importée dépasse le contingent applicable."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "quota_reference",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Quota reference",
+            "fr": "Référence du contingent"
+          }
+        },
+        {
+          "name": "declared_quantity",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Declared quantity",
+            "fr": "Quantité déclarée"
+          }
+        },
+        {
+          "name": "quota_remaining",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Quota remaining",
+            "fr": "Solde du contingent"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Quota {quota_reference} exceeded",
+        "fr": "Contingent {quota_reference} dépassé"
+      },
+      "keywords": {
+        "en": [
+          "quota",
+          "quota exceeded",
+          "tariff quota",
+          "ceiling"
+        ],
+        "fr": [
+          "contingent",
+          "contingent dépassé",
+          "contingent tarifaire",
+          "plafond"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "Relevant trade agreements",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRO.004",
+      "category": "PRO",
+      "label": {
+        "en": "Sanctions / embargo violation",
+        "fr": "Violation de sanctions ou d'embargo"
+      },
+      "description": {
+        "en": "Goods, originator, or destination subject to sanctions or embargo.",
+        "fr": "Marchandises, expéditeur ou destination soumis à des sanctions ou à un embargo."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "sanction_regime",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Sanction regime",
+            "fr": "Régime de sanctions"
+          },
+          "options": [
+            {
+              "value": "un",
+              "label": {
+                "en": "United Nations",
+                "fr": "Nations unies"
+              }
+            },
+            {
+              "value": "eu",
+              "label": {
+                "en": "European Union",
+                "fr": "Union européenne"
+              }
+            },
+            {
+              "value": "ofac",
+              "label": {
+                "en": "OFAC (US)",
+                "fr": "OFAC (États-Unis)"
+              }
+            },
+            {
+              "value": "national",
+              "label": {
+                "en": "National regime",
+                "fr": "Régime national"
+              }
+            }
+          ]
+        },
+        {
+          "name": "sanction_target_kind",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Target kind",
+            "fr": "Objet de la sanction"
+          },
+          "options": [
+            {
+              "value": "goods",
+              "label": {
+                "en": "Goods",
+                "fr": "Marchandises"
+              }
+            },
+            {
+              "value": "origin",
+              "label": {
+                "en": "Origin",
+                "fr": "Origine"
+              }
+            },
+            {
+              "value": "destination",
+              "label": {
+                "en": "Destination",
+                "fr": "Destination"
+              }
+            },
+            {
+              "value": "party",
+              "label": {
+                "en": "Party (importer / exporter)",
+                "fr": "Partie (importateur / exportateur)"
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{sanction_regime} sanction on {sanction_target_kind}",
+        "fr": "Sanction ({sanction_regime}) visant : {sanction_target_kind}"
+      },
+      "keywords": {
+        "en": [
+          "sanctions",
+          "embargo",
+          "restrictive measures",
+          "sanctioned party"
+        ],
+        "fr": [
+          "sanctions",
+          "embargo",
+          "mesures restrictives",
+          "partie sanctionnée"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "UN Security Council, EU, OFAC sanctions registries",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRO.005",
+      "category": "PRO",
+      "label": {
+        "en": "Sanitary / phytosanitary non-compliance",
+        "fr": "Non-conformité sanitaire ou phytosanitaire"
+      },
+      "description": {
+        "en": "Goods do not meet sanitary or phytosanitary requirements.",
+        "fr": "Les marchandises ne satisfont pas aux exigences sanitaires ou phytosanitaires."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "norm_failed",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Norm failed",
+            "fr": "Norme non respectée"
+          }
+        },
+        {
+          "name": "evidence_summary",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Evidence",
+            "fr": "Éléments de preuve"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "SPS norm {norm_failed} not met",
+        "fr": "Norme SPS {norm_failed} non respectée"
+      },
+      "keywords": {
+        "en": [
+          "sanitary",
+          "phytosanitary",
+          "SPS",
+          "health certificate"
+        ],
+        "fr": [
+          "sanitaire",
+          "phytosanitaire",
+          "SPS",
+          "certificat sanitaire"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WTO SPS Agreement; national health authority",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRO.006",
+      "category": "PRO",
+      "label": {
+        "en": "Technical norms non-compliance (e.g. CE)",
+        "fr": "Non-conformité aux normes techniques (par exemple CE)"
+      },
+      "description": {
+        "en": "Goods do not meet technical or safety standards required for import.",
+        "fr": "Les marchandises ne respectent pas les normes techniques ou de sécurité exigées à l'importation."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "norm_failed",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Norm failed",
+            "fr": "Norme non respectée"
+          }
+        },
+        {
+          "name": "evidence_summary",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Evidence",
+            "fr": "Éléments de preuve"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{norm_failed} non-compliance",
+        "fr": "Non-conformité : {norm_failed}"
+      },
+      "keywords": {
+        "en": [
+          "technical standards",
+          "safety standard",
+          "CE marking",
+          "conformity"
+        ],
+        "fr": [
+          "normes techniques",
+          "norme de sécurité",
+          "marquage CE",
+          "conformité"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "Relevant technical regulation",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRO.007",
+      "category": "PRO",
+      "label": {
+        "en": "CITES non-compliance",
+        "fr": "Non-conformité CITES"
+      },
+      "description": {
+        "en": "Goods are listed under CITES; documentation is missing or invalid.",
+        "fr": "Les marchandises relèvent de la CITES ; les documents requis sont absents ou non valables."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "cites_appendix",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "CITES appendix",
+            "fr": "Annexe CITES"
+          }
+        },
+        {
+          "name": "species",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Species",
+            "fr": "Espèce"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "CITES {cites_appendix} — {species}",
+        "fr": "CITES, annexe {cites_appendix} — {species}"
+      },
+      "keywords": {
+        "en": [
+          "CITES",
+          "endangered species",
+          "wildlife",
+          "ivory"
+        ],
+        "fr": [
+          "CITES",
+          "espèces menacées",
+          "faune sauvage",
+          "ivoire"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "CITES Convention",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRO.008",
+      "category": "PRO",
+      "label": {
+        "en": "Dual-use goods without authorisation",
+        "fr": "Biens à double usage sans autorisation"
+      },
+      "description": {
+        "en": "Dual-use goods imported without the required authorisation.",
+        "fr": "Biens à double usage importés sans l'autorisation requise."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "dual_use_class",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Dual-use class",
+            "fr": "Catégorie de biens à double usage"
+          }
+        },
+        {
+          "name": "missing_authorisation",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Missing authorisation",
+            "fr": "Autorisation manquante"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Dual-use {dual_use_class} without {missing_authorisation}",
+        "fr": "Double usage {dual_use_class} sans {missing_authorisation}"
+      },
+      "keywords": {
+        "en": [
+          "dual-use",
+          "export control",
+          "strategic goods",
+          "authorisation"
+        ],
+        "fr": [
+          "double usage",
+          "contrôle des exportations",
+          "biens stratégiques",
+          "autorisation"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "Wassenaar Arrangement; national export control law",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRO.009",
+      "category": "PRO",
+      "label": {
+        "en": "Hazardous waste / dangerous goods",
+        "fr": "Déchets dangereux ou marchandises dangereuses"
+      },
+      "description": {
+        "en": "Goods are hazardous; appropriate regime not respected.",
+        "fr": "Les marchandises sont dangereuses ; le régime applicable n'a pas été respecté."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "hazard_class",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Hazard class",
+            "fr": "Classe de danger"
+          },
+          "options": [
+            {
+              "value": "1",
+              "label": {
+                "en": "Class 1 — Explosives",
+                "fr": "Classe 1 — Matières et objets explosibles"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "Class 2 — Gases",
+                "fr": "Classe 2 — Gaz"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "en": "Class 3 — Flammable liquids",
+                "fr": "Classe 3 — Liquides inflammables"
+              }
+            },
+            {
+              "value": "4",
+              "label": {
+                "en": "Class 4 — Flammable solids",
+                "fr": "Classe 4 — Matières solides inflammables"
+              }
+            },
+            {
+              "value": "5",
+              "label": {
+                "en": "Class 5 — Oxidising substances",
+                "fr": "Classe 5 — Matières comburantes"
+              }
+            },
+            {
+              "value": "6",
+              "label": {
+                "en": "Class 6 — Toxic substances",
+                "fr": "Classe 6 — Matières toxiques"
+              }
+            },
+            {
+              "value": "7",
+              "label": {
+                "en": "Class 7 — Radioactive material",
+                "fr": "Classe 7 — Matières radioactives"
+              }
+            },
+            {
+              "value": "8",
+              "label": {
+                "en": "Class 8 — Corrosives",
+                "fr": "Classe 8 — Matières corrosives"
+              }
+            },
+            {
+              "value": "9",
+              "label": {
+                "en": "Class 9 — Miscellaneous dangerous",
+                "fr": "Classe 9 — Matières et objets dangereux divers"
+              }
+            }
+          ]
+        },
+        {
+          "name": "regime_violation",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Regime violation",
+            "fr": "Manquement au régime"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Hazard class {hazard_class} — {regime_violation}",
+        "fr": "Classe de danger {hazard_class} — {regime_violation}"
+      },
+      "keywords": {
+        "en": [
+          "dangerous goods",
+          "hazardous waste",
+          "Basel Convention",
+          "hazard class"
+        ],
+        "fr": [
+          "marchandises dangereuses",
+          "déchets dangereux",
+          "convention de Bâle",
+          "classe de danger"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "Basel Convention; ADR / IMDG / IATA-DGR",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRO.010",
+      "category": "PRO",
+      "label": {
+        "en": "Other prohibition / restriction finding",
+        "fr": "Autre constatation en matière de prohibitions ou de restrictions"
+      },
+      "description": {
+        "en": "Any other prohibition or restriction issue.",
+        "fr": "Toute autre irrégularité relative aux prohibitions ou aux restrictions."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "free_text_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{free_text_description}",
+        "fr": "{free_text_description}"
+      },
+      "keywords": {
+        "en": [
+          "prohibition",
+          "restriction",
+          "other"
+        ],
+        "fr": [
+          "prohibition",
+          "restriction",
+          "autre"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "Relevant legislation",
+        "verified": false
+      }
+    },
+    {
+      "code": "IPR.001",
+      "category": "IPR",
+      "label": {
+        "en": "Counterfeit trademark",
+        "fr": "Contrefaçon de marque"
+      },
+      "description": {
+        "en": "Goods bear a trademark that infringes a registered right.",
+        "fr": "Les marchandises portent une marque qui porte atteinte à un droit enregistré."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "trademark_infringed",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Trademark infringed",
+            "fr": "Marque contrefaite"
+          }
+        },
+        {
+          "name": "rights_holder_known",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Rights holder",
+            "fr": "Titulaire du droit"
+          },
+          "hint": {
+            "en": "Name the holder of the right, or write that it is unknown.",
+            "fr": "Nommez le titulaire du droit, ou indiquez qu'il est inconnu."
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Counterfeit {trademark_infringed}",
+        "fr": "Contrefaçon de la marque {trademark_infringed}"
+      },
+      "keywords": {
+        "en": [
+          "counterfeit",
+          "trademark",
+          "fake brand",
+          "brand infringement"
+        ],
+        "fr": [
+          "contrefaçon",
+          "marque",
+          "fausse marque",
+          "atteinte à la marque"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO IPR Strategic Group; TRIPS Agreement",
+        "verified": false
+      }
+    },
+    {
+      "code": "IPR.002",
+      "category": "IPR",
+      "label": {
+        "en": "Copyright piracy",
+        "fr": "Piratage (droit d'auteur)"
+      },
+      "description": {
+        "en": "Goods reproduce protected content without authorisation.",
+        "fr": "Les marchandises reproduisent sans autorisation un contenu protégé."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "work_infringed",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Work infringed",
+            "fr": "Œuvre contrefaite"
+          }
+        },
+        {
+          "name": "rights_holder_known",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Rights holder",
+            "fr": "Titulaire du droit"
+          },
+          "hint": {
+            "en": "Name the holder of the right, or write that it is unknown.",
+            "fr": "Nommez le titulaire du droit, ou indiquez qu'il est inconnu."
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Pirated copy of {work_infringed}",
+        "fr": "Copie pirate : {work_infringed}"
+      },
+      "keywords": {
+        "en": [
+          "piracy",
+          "copyright",
+          "pirated copy",
+          "unauthorised reproduction"
+        ],
+        "fr": [
+          "piratage",
+          "droit d'auteur",
+          "copie pirate",
+          "reproduction non autorisée"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "TRIPS Agreement; national copyright law",
+        "verified": false
+      }
+    },
+    {
+      "code": "IPR.003",
+      "category": "IPR",
+      "label": {
+        "en": "Patent infringement",
+        "fr": "Contrefaçon de brevet"
+      },
+      "description": {
+        "en": "Goods incorporate technology covered by a registered patent.",
+        "fr": "Les marchandises intègrent une technologie protégée par un brevet enregistré."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "patent_reference",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Patent reference",
+            "fr": "Référence du brevet"
+          }
+        },
+        {
+          "name": "evidence_summary",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Evidence",
+            "fr": "Éléments de preuve"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Patent {patent_reference} infringed",
+        "fr": "Contrefaçon du brevet {patent_reference}"
+      },
+      "keywords": {
+        "en": [
+          "patent",
+          "patent infringement",
+          "protected technology",
+          "invention"
+        ],
+        "fr": [
+          "brevet",
+          "contrefaçon de brevet",
+          "technologie protégée",
+          "invention"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "TRIPS Agreement; national patent law",
+        "verified": false
+      }
+    },
+    {
+      "code": "IPR.004",
+      "category": "IPR",
+      "label": {
+        "en": "Geographical indication misuse",
+        "fr": "Usurpation d'une indication géographique"
+      },
+      "description": {
+        "en": "Goods misuse a protected geographical indication.",
+        "fr": "Les marchandises utilisent abusivement une indication géographique protégée."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "gi_misused",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "GI misused",
+            "fr": "Indication géographique usurpée"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "GI misuse — {gi_misused}",
+        "fr": "Indication géographique usurpée — {gi_misused}"
+      },
+      "keywords": {
+        "en": [
+          "geographical indication",
+          "GI",
+          "protected name",
+          "appellation"
+        ],
+        "fr": [
+          "indication géographique",
+          "IG",
+          "appellation d'origine",
+          "dénomination protégée"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "TRIPS Agreement; national GI legislation",
+        "verified": false
+      }
+    },
+    {
+      "code": "IPR.005",
+      "category": "IPR",
+      "label": {
+        "en": "Misleading packaging",
+        "fr": "Emballage trompeur"
+      },
+      "description": {
+        "en": "Packaging is misleading about origin, brand, or composition.",
+        "fr": "L'emballage induit en erreur sur l'origine, la marque ou la composition."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "misleading_aspect",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Misleading aspect",
+            "fr": "Élément trompeur"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Misleading: {misleading_aspect}",
+        "fr": "Élément trompeur : {misleading_aspect}"
+      },
+      "keywords": {
+        "en": [
+          "misleading packaging",
+          "deceptive label",
+          "look-alike",
+          "packaging"
+        ],
+        "fr": [
+          "emballage trompeur",
+          "étiquetage trompeur",
+          "imitation",
+          "emballage"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO IPR Strategic Group",
+        "verified": false
+      }
+    },
+    {
+      "code": "IPR.006",
+      "category": "IPR",
+      "label": {
+        "en": "Other IPR finding",
+        "fr": "Autre constatation en matière de propriété intellectuelle"
+      },
+      "description": {
+        "en": "Any other IPR issue.",
+        "fr": "Toute autre atteinte aux droits de propriété intellectuelle."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "free_text_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{free_text_description}",
+        "fr": "{free_text_description}"
+      },
+      "keywords": {
+        "en": [
+          "intellectual property",
+          "IPR",
+          "other"
+        ],
+        "fr": [
+          "propriété intellectuelle",
+          "DPI",
+          "autre"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "TRIPS Agreement",
+        "verified": false
+      }
+    },
+    {
+      "code": "SEC.001",
+      "category": "SEC",
+      "label": {
+        "en": "Drugs / narcotics / precursors",
+        "fr": "Drogues, stupéfiants ou précurseurs"
+      },
+      "description": {
+        "en": "Detection of narcotic substances or precursor chemicals.",
+        "fr": "Détection de stupéfiants ou de précurseurs chimiques."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "substance_suspected",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Substance",
+            "fr": "Substance"
+          }
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        },
+        {
+          "name": "unit",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Unit",
+            "fr": "Unité"
+          },
+          "options": [
+            {
+              "value": "pcs",
+              "label": {
+                "en": "pieces",
+                "fr": "pièces"
+              }
+            },
+            {
+              "value": "kg",
+              "label": {
+                "en": "kg",
+                "fr": "kg"
+              }
+            },
+            {
+              "value": "L",
+              "label": {
+                "en": "litres",
+                "fr": "litres"
+              }
+            },
+            {
+              "value": "m",
+              "label": {
+                "en": "metres",
+                "fr": "mètres"
+              }
+            },
+            {
+              "value": "pair",
+              "label": {
+                "en": "pairs",
+                "fr": "paires"
+              }
+            },
+            {
+              "value": "set",
+              "label": {
+                "en": "sets",
+                "fr": "jeux"
+              }
+            },
+            {
+              "value": "box",
+              "label": {
+                "en": "boxes",
+                "fr": "cartons"
+              }
+            }
+          ]
+        },
+        {
+          "name": "packaging_notes",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Packaging notes",
+            "fr": "Observations sur le conditionnement"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{quantity} {unit} of {substance_suspected}",
+        "fr": "{substance_suspected} : {quantity} {unit}"
+      },
+      "keywords": {
+        "en": [
+          "drugs",
+          "narcotics",
+          "precursors",
+          "cocaine"
+        ],
+        "fr": [
+          "drogue",
+          "stupéfiants",
+          "précurseurs",
+          "cocaïne"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO/UNODC Container Control Programme; UN Single Convention",
+        "verified": false
+      }
+    },
+    {
+      "code": "SEC.002",
+      "category": "SEC",
+      "label": {
+        "en": "Weapons / ammunition",
+        "fr": "Armes ou munitions"
+      },
+      "description": {
+        "en": "Weapons, parts of weapons, or ammunition not declared or not authorised.",
+        "fr": "Armes, parties d'armes ou munitions non déclarées ou non autorisées."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "weapon_type",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Weapon type",
+            "fr": "Type d'arme"
+          }
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        },
+        {
+          "name": "serial_numbers_observed",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Serial numbers observed",
+            "fr": "Numéros de série relevés"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{quantity} × {weapon_type}",
+        "fr": "{quantity} × {weapon_type}"
+      },
+      "keywords": {
+        "en": [
+          "weapons",
+          "firearms",
+          "ammunition",
+          "weapon parts"
+        ],
+        "fr": [
+          "armes",
+          "armes à feu",
+          "munitions",
+          "pièces d'armes"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO SAFE Framework; UN Programme of Action on Small Arms",
+        "verified": false
+      }
+    },
+    {
+      "code": "SEC.003",
+      "category": "SEC",
+      "label": {
+        "en": "Explosives / precursors of explosives",
+        "fr": "Explosifs ou précurseurs d'explosifs"
+      },
+      "description": {
+        "en": "Explosive materials or their precursors.",
+        "fr": "Matières explosives ou leurs précurseurs."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "substance_suspected",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Substance",
+            "fr": "Substance"
+          }
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        },
+        {
+          "name": "unit",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Unit",
+            "fr": "Unité"
+          },
+          "options": [
+            {
+              "value": "pcs",
+              "label": {
+                "en": "pieces",
+                "fr": "pièces"
+              }
+            },
+            {
+              "value": "kg",
+              "label": {
+                "en": "kg",
+                "fr": "kg"
+              }
+            },
+            {
+              "value": "L",
+              "label": {
+                "en": "litres",
+                "fr": "litres"
+              }
+            },
+            {
+              "value": "m",
+              "label": {
+                "en": "metres",
+                "fr": "mètres"
+              }
+            },
+            {
+              "value": "pair",
+              "label": {
+                "en": "pairs",
+                "fr": "paires"
+              }
+            },
+            {
+              "value": "set",
+              "label": {
+                "en": "sets",
+                "fr": "jeux"
+              }
+            },
+            {
+              "value": "box",
+              "label": {
+                "en": "boxes",
+                "fr": "cartons"
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{quantity} {unit} of {substance_suspected}",
+        "fr": "{substance_suspected} : {quantity} {unit}"
+      },
+      "keywords": {
+        "en": [
+          "explosives",
+          "explosive precursors",
+          "detonators",
+          "ammonium nitrate"
+        ],
+        "fr": [
+          "explosifs",
+          "précurseurs d'explosifs",
+          "détonateurs",
+          "nitrate d'ammonium"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO SAFE Framework",
+        "verified": false
+      }
+    },
+    {
+      "code": "SEC.004",
+      "category": "SEC",
+      "label": {
+        "en": "Radioactive material",
+        "fr": "Matières radioactives"
+      },
+      "description": {
+        "en": "Radioactive material not declared or not properly handled.",
+        "fr": "Matières radioactives non déclarées ou manipulées de façon inappropriée."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "detection_method",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Detection method",
+            "fr": "Méthode de détection"
+          }
+        },
+        {
+          "name": "dose_observed",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Dose observed",
+            "fr": "Débit de dose relevé"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Radioactive — dose {dose_observed} via {detection_method}",
+        "fr": "Radioactivité — débit de dose {dose_observed}, détecté par {detection_method}"
+      },
+      "keywords": {
+        "en": [
+          "radioactive",
+          "radiation",
+          "nuclear material",
+          "radiation portal"
+        ],
+        "fr": [
+          "radioactif",
+          "rayonnement",
+          "matières nucléaires",
+          "portique de détection"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "IAEA; WCO/IAEA cooperation",
+        "verified": false
+      }
+    },
+    {
+      "code": "SEC.005",
+      "category": "SEC",
+      "label": {
+        "en": "Undeclared currency above threshold",
+        "fr": "Argent liquide non déclaré au-delà du seuil"
+      },
+      "description": {
+        "en": "Cash, bearer instruments, or precious metals above the declarable threshold not declared.",
+        "fr": "Espèces, instruments au porteur ou métaux précieux d'un montant supérieur au seuil de déclaration, non déclarés."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "amount",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Amount",
+            "fr": "Montant"
+          }
+        },
+        {
+          "name": "currency",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Currency",
+            "fr": "Devise"
+          },
+          "hint": {
+            "en": "The currency of the cash or instruments found, for example as a three-letter ISO 4217 code.",
+            "fr": "La devise des espèces ou instruments découverts, par exemple sous forme de code ISO 4217 à trois lettres."
+          }
+        },
+        {
+          "name": "threshold",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Threshold",
+            "fr": "Seuil"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{currency} {amount} above threshold {threshold}",
+        "fr": "{amount} {currency}, au-delà du seuil de déclaration ({threshold})"
+      },
+      "keywords": {
+        "en": [
+          "cash",
+          "undeclared currency",
+          "bearer instruments",
+          "money laundering"
+        ],
+        "fr": [
+          "argent liquide",
+          "espèces non déclarées",
+          "instruments au porteur",
+          "blanchiment"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "FATF Recommendation 32",
+        "verified": false
+      }
+    },
+    {
+      "code": "SEC.006",
+      "category": "SEC",
+      "label": {
+        "en": "Cultural property",
+        "fr": "Biens culturels"
+      },
+      "description": {
+        "en": "Cultural property without the required export / import authorisation.",
+        "fr": "Biens culturels dépourvus de l'autorisation d'exportation ou d'importation requise."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "cultural_property_type",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Cultural property type",
+            "fr": "Type de bien culturel"
+          }
+        },
+        {
+          "name": "country_of_origin_claimed",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Country of origin claimed",
+            "fr": "Pays d'origine revendiqué"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{cultural_property_type} — origin {country_of_origin_claimed}",
+        "fr": "{cultural_property_type} — origine {country_of_origin_claimed}"
+      },
+      "keywords": {
+        "en": [
+          "cultural property",
+          "antiquities",
+          "artwork",
+          "heritage"
+        ],
+        "fr": [
+          "biens culturels",
+          "antiquités",
+          "œuvres d'art",
+          "patrimoine"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "UNESCO 1970 Convention",
+        "verified": false
+      }
+    },
+    {
+      "code": "SEC.007",
+      "category": "SEC",
+      "label": {
+        "en": "Other security finding",
+        "fr": "Autre constatation en matière de sûreté"
+      },
+      "description": {
+        "en": "Any other security or safety issue.",
+        "fr": "Toute autre irrégularité de sûreté ou de sécurité."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "free_text_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{free_text_description}",
+        "fr": "{free_text_description}"
+      },
+      "keywords": {
+        "en": [
+          "security",
+          "safety",
+          "other"
+        ],
+        "fr": [
+          "sûreté",
+          "sécurité",
+          "autre"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO SAFE Framework",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRC.001",
+      "category": "PRC",
+      "label": {
+        "en": "Required document missing",
+        "fr": "Pièce justificative manquante"
+      },
+      "description": {
+        "en": "A required supporting document is absent.",
+        "fr": "Une pièce justificative exigée fait défaut."
+      },
+      "infraction": true,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "document_kind",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Document kind",
+            "fr": "Type de document"
+          },
+          "options": [
+            {
+              "value": "invoice",
+              "label": {
+                "en": "Commercial invoice",
+                "fr": "Facture commerciale"
+              }
+            },
+            {
+              "value": "packing-list",
+              "label": {
+                "en": "Packing list",
+                "fr": "Liste de colisage"
+              }
+            },
+            {
+              "value": "origin-cert",
+              "label": {
+                "en": "Certificate of origin",
+                "fr": "Certificat d'origine"
+              }
+            },
+            {
+              "value": "transport-doc",
+              "label": {
+                "en": "Transport document",
+                "fr": "Document de transport"
+              }
+            },
+            {
+              "value": "quality-cert",
+              "label": {
+                "en": "Quality / safety certificate",
+                "fr": "Certificat de qualité ou de sécurité"
+              }
+            },
+            {
+              "value": "licence",
+              "label": {
+                "en": "Import licence",
+                "fr": "Licence d'importation"
+              }
+            },
+            {
+              "value": "other",
+              "label": {
+                "en": "Other",
+                "fr": "Autre"
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{document_kind} missing",
+        "fr": "Document manquant : {document_kind}"
+      },
+      "keywords": {
+        "en": [
+          "missing document",
+          "supporting document",
+          "missing invoice",
+          "missing certificate"
+        ],
+        "fr": [
+          "document manquant",
+          "pièce justificative",
+          "facture manquante",
+          "certificat manquant"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Data Model; WTO TFA Art. 7",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRC.002",
+      "category": "PRC",
+      "label": {
+        "en": "Inconsistencies between documents",
+        "fr": "Incohérences entre documents"
+      },
+      "description": {
+        "en": "Two or more supporting documents contradict each other.",
+        "fr": "Deux pièces justificatives ou plus se contredisent."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "documents_involved",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Documents involved",
+            "fr": "Documents concernés"
+          }
+        },
+        {
+          "name": "discrepancy_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Discrepancy",
+            "fr": "Écart constaté"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{documents_involved} disagree — {discrepancy_description}",
+        "fr": "Désaccord entre {documents_involved} — {discrepancy_description}"
+      },
+      "keywords": {
+        "en": [
+          "inconsistent documents",
+          "contradiction",
+          "document mismatch",
+          "discrepancy"
+        ],
+        "fr": [
+          "documents incohérents",
+          "contradiction",
+          "discordance",
+          "écart"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Data Model",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRC.003",
+      "category": "PRC",
+      "label": {
+        "en": "Authority / signature defect",
+        "fr": "Défaut de signature ou d'habilitation"
+      },
+      "description": {
+        "en": "Document signature missing, invalid, or by an unauthorised party.",
+        "fr": "Signature du document absente, non valable ou apposée par une personne non habilitée."
+      },
+      "infraction": true,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "document_kind",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Document kind",
+            "fr": "Type de document"
+          },
+          "options": [
+            {
+              "value": "invoice",
+              "label": {
+                "en": "Commercial invoice",
+                "fr": "Facture commerciale"
+              }
+            },
+            {
+              "value": "packing-list",
+              "label": {
+                "en": "Packing list",
+                "fr": "Liste de colisage"
+              }
+            },
+            {
+              "value": "origin-cert",
+              "label": {
+                "en": "Certificate of origin",
+                "fr": "Certificat d'origine"
+              }
+            },
+            {
+              "value": "transport-doc",
+              "label": {
+                "en": "Transport document",
+                "fr": "Document de transport"
+              }
+            },
+            {
+              "value": "quality-cert",
+              "label": {
+                "en": "Quality / safety certificate",
+                "fr": "Certificat de qualité ou de sécurité"
+              }
+            },
+            {
+              "value": "licence",
+              "label": {
+                "en": "Import licence",
+                "fr": "Licence d'importation"
+              }
+            },
+            {
+              "value": "other",
+              "label": {
+                "en": "Other",
+                "fr": "Autre"
+              }
+            }
+          ]
+        },
+        {
+          "name": "defect_kind",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Defect kind",
+            "fr": "Nature du défaut"
+          },
+          "options": [
+            {
+              "value": "missing",
+              "label": {
+                "en": "Signature missing",
+                "fr": "Signature absente"
+              }
+            },
+            {
+              "value": "invalid",
+              "label": {
+                "en": "Signature invalid",
+                "fr": "Signature non valable"
+              }
+            },
+            {
+              "value": "unauthorised",
+              "label": {
+                "en": "Unauthorised signatory",
+                "fr": "Signataire non habilité"
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{document_kind}: {defect_kind}",
+        "fr": "{document_kind} : {defect_kind}"
+      },
+      "keywords": {
+        "en": [
+          "signature",
+          "unsigned document",
+          "unauthorised signatory",
+          "stamp"
+        ],
+        "fr": [
+          "signature",
+          "document non signé",
+          "signataire non habilité",
+          "cachet"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "Relevant document standards",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRC.004",
+      "category": "PRC",
+      "label": {
+        "en": "Declarant not authorised",
+        "fr": "Déclarant non habilité"
+      },
+      "description": {
+        "en": "The party filing the declaration is not authorised for this importer or regime.",
+        "fr": "La personne qui dépose la déclaration n'est pas habilitée pour cet importateur ou ce régime."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "declarant_id",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Declarant id",
+            "fr": "Identifiant du déclarant"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Declarant {declarant_id} not authorised",
+        "fr": "Déclarant {declarant_id} non habilité"
+      },
+      "keywords": {
+        "en": [
+          "declarant",
+          "customs broker",
+          "not authorised",
+          "representation"
+        ],
+        "fr": [
+          "déclarant",
+          "commissionnaire en douane",
+          "non habilité",
+          "représentation"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WTO TFA Art. 10.6",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRC.005",
+      "category": "PRC",
+      "label": {
+        "en": "Importer identity issue",
+        "fr": "Problème d'identité de l'importateur"
+      },
+      "description": {
+        "en": "Importer identity cannot be verified, is fictitious, or is a shell entity.",
+        "fr": "L'identité de l'importateur ne peut être vérifiée, est fictive ou correspond à une société écran."
+      },
+      "infraction": true,
+      "severity": "high",
+      "fields": [
+        {
+          "name": "issue_kind",
+          "type": "enum",
+          "required": true,
+          "label": {
+            "en": "Issue kind",
+            "fr": "Nature du problème"
+          },
+          "options": [
+            {
+              "value": "unverified",
+              "label": {
+                "en": "Cannot verify identity",
+                "fr": "Identité invérifiable"
+              }
+            },
+            {
+              "value": "fictitious",
+              "label": {
+                "en": "Fictitious entity",
+                "fr": "Entité fictive"
+              }
+            },
+            {
+              "value": "shell",
+              "label": {
+                "en": "Shell entity",
+                "fr": "Société écran"
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Importer — {issue_kind}",
+        "fr": "Importateur — {issue_kind}"
+      },
+      "keywords": {
+        "en": [
+          "importer identity",
+          "shell company",
+          "fictitious importer",
+          "front company"
+        ],
+        "fr": [
+          "identité de l'importateur",
+          "société écran",
+          "importateur fictif",
+          "prête-nom"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO SAFE Framework — AEO due diligence",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRC.006",
+      "category": "PRC",
+      "label": {
+        "en": "Wrong customs regime declared",
+        "fr": "Régime douanier déclaré erroné"
+      },
+      "description": {
+        "en": "The customs regime declared (import, export, transit, temporary admission, etc.) is incorrect.",
+        "fr": "Le régime douanier déclaré (importation, exportation, transit, admission temporaire, etc.) est erroné."
+      },
+      "infraction": true,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "declared_regime",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Declared regime",
+            "fr": "Régime déclaré"
+          }
+        },
+        {
+          "name": "correct_regime",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Correct regime",
+            "fr": "Régime correct"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{declared_regime} → {correct_regime}",
+        "fr": "{declared_regime} → {correct_regime}"
+      },
+      "keywords": {
+        "en": [
+          "customs regime",
+          "procedure code",
+          "temporary admission",
+          "wrong regime"
+        ],
+        "fr": [
+          "régime douanier",
+          "code régime",
+          "admission temporaire",
+          "régime erroné"
+        ]
+      },
+      "correctable_from": [
+        {
+          "field": "declaration.regime_code",
+          "direction": "any",
+          "prefill": {
+            "declared_regime": "$declared",
+            "correct_regime": "$found"
+          }
+        }
+      ],
+      "wco_ref": {
+        "text": "WCO Revised Kyoto Convention",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRC.007",
+      "category": "PRC",
+      "label": {
+        "en": "Filing deadline missed",
+        "fr": "Délai de dépôt dépassé"
+      },
+      "description": {
+        "en": "Declaration filed outside the legal deadline.",
+        "fr": "Déclaration déposée hors du délai légal."
+      },
+      "infraction": true,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "deadline_missed_by_days",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Days late",
+            "fr": "Jours de retard"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{deadline_missed_by_days} day(s) past deadline",
+        "fr": "{deadline_missed_by_days} jour(s) de retard"
+      },
+      "keywords": {
+        "en": [
+          "late filing",
+          "deadline",
+          "overdue declaration",
+          "time limit"
+        ],
+        "fr": [
+          "dépôt tardif",
+          "délai",
+          "déclaration hors délai",
+          "retard"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "Relevant national procedures",
+        "verified": false
+      }
+    },
+    {
+      "code": "PRC.008",
+      "category": "PRC",
+      "label": {
+        "en": "Other procedural finding",
+        "fr": "Autre constatation de procédure"
+      },
+      "description": {
+        "en": "Any other procedural or documentary issue.",
+        "fr": "Toute autre irrégularité de procédure ou documentaire."
+      },
+      "infraction": true,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "free_text_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{free_text_description}",
+        "fr": "{free_text_description}"
+      },
+      "keywords": {
+        "en": [
+          "procedure",
+          "documents",
+          "other"
+        ],
+        "fr": [
+          "procédure",
+          "documents",
+          "autre"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Revised Kyoto Convention",
+        "verified": false
+      }
+    },
+    {
+      "code": "BEH.001",
+      "category": "BEH",
+      "label": {
+        "en": "Declaration fragmentation",
+        "fr": "Fractionnement des déclarations"
+      },
+      "description": {
+        "en": "Apparent splitting of a single shipment into multiple declarations to avoid thresholds or controls.",
+        "fr": "Fractionnement apparent d'un même envoi en plusieurs déclarations pour échapper à des seuils ou à des contrôles."
+      },
+      "infraction": false,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "pattern_observation",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Pattern observed",
+            "fr": "Schéma constaté"
+          }
+        },
+        {
+          "name": "related_declarations",
+          "type": "string",
+          "required": false,
+          "label": {
+            "en": "Related declarations",
+            "fr": "Déclarations liées"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{pattern_observation}",
+        "fr": "{pattern_observation}"
+      },
+      "keywords": {
+        "en": [
+          "fragmentation",
+          "split shipments",
+          "threshold avoidance",
+          "multiple declarations"
+        ],
+        "fr": [
+          "fractionnement",
+          "envois fractionnés",
+          "contournement de seuil",
+          "déclarations multiples"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium — Behavioural patterns",
+        "verified": false
+      }
+    },
+    {
+      "code": "BEH.002",
+      "category": "BEH",
+      "label": {
+        "en": "Last-minute filing pattern",
+        "fr": "Dépôts de dernière minute"
+      },
+      "description": {
+        "en": "Repeated filings just before deadlines, possibly to limit examination time.",
+        "fr": "Dépôts répétés juste avant les échéances, peut-être pour limiter le temps d'examen."
+      },
+      "infraction": false,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "pattern_observation",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Pattern observed",
+            "fr": "Schéma constaté"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{pattern_observation}",
+        "fr": "{pattern_observation}"
+      },
+      "keywords": {
+        "en": [
+          "last-minute filing",
+          "deadline",
+          "timing pattern",
+          "late submission"
+        ],
+        "fr": [
+          "dépôt de dernière minute",
+          "échéance",
+          "schéma temporel",
+          "dépôt tardif"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium — Behavioural patterns",
+        "verified": false
+      }
+    },
+    {
+      "code": "BEH.003",
+      "category": "BEH",
+      "label": {
+        "en": "Declarant change after prior failure",
+        "fr": "Changement de déclarant après un contrôle défavorable"
+      },
+      "description": {
+        "en": "Importer changed declarant after a recent control failure with another declarant.",
+        "fr": "L'importateur a changé de déclarant après un contrôle récent défavorable avec un autre déclarant."
+      },
+      "infraction": false,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "previous_declarant",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Previous declarant",
+            "fr": "Déclarant précédent"
+          }
+        },
+        {
+          "name": "current_declarant",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Current declarant",
+            "fr": "Déclarant actuel"
+          }
+        },
+        {
+          "name": "prior_event_ref",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Prior event reference",
+            "fr": "Référence de l'événement antérieur"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{previous_declarant} → {current_declarant} (prior {prior_event_ref})",
+        "fr": "{previous_declarant} → {current_declarant} (antécédent {prior_event_ref})"
+      },
+      "keywords": {
+        "en": [
+          "declarant change",
+          "new broker",
+          "prior failure",
+          "switching declarant"
+        ],
+        "fr": [
+          "changement de déclarant",
+          "nouveau commissionnaire",
+          "contrôle défavorable",
+          "antécédent"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium — Behavioural patterns",
+        "verified": false
+      }
+    },
+    {
+      "code": "BEH.004",
+      "category": "BEH",
+      "label": {
+        "en": "Apparent port shopping",
+        "fr": "Changement opportuniste de bureau de dédouanement"
+      },
+      "description": {
+        "en": "Importer changed customs office of clearance after prior scrutiny elsewhere.",
+        "fr": "L'importateur a changé de bureau de dédouanement après avoir fait l'objet d'un contrôle approfondi ailleurs."
+      },
+      "infraction": false,
+      "severity": "medium",
+      "fields": [
+        {
+          "name": "previous_office",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Previous office",
+            "fr": "Bureau précédent"
+          }
+        },
+        {
+          "name": "current_office",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Current office",
+            "fr": "Bureau actuel"
+          }
+        },
+        {
+          "name": "prior_event_ref",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Prior event reference",
+            "fr": "Référence de l'événement antérieur"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Office {previous_office} → {current_office}",
+        "fr": "Bureau {previous_office} → {current_office}"
+      },
+      "keywords": {
+        "en": [
+          "port shopping",
+          "office change",
+          "customs office",
+          "clearance office"
+        ],
+        "fr": [
+          "changement de bureau",
+          "bureau de douane",
+          "bureau de dédouanement",
+          "choix du port"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium — Behavioural patterns",
+        "verified": false
+      }
+    },
+    {
+      "code": "BEH.005",
+      "category": "BEH",
+      "label": {
+        "en": "New supplier with no history",
+        "fr": "Nouveau fournisseur sans antécédents"
+      },
+      "description": {
+        "en": "Foreign supplier appears for the first time with this importer; profile is thin.",
+        "fr": "Un fournisseur étranger apparaît pour la première fois avec cet importateur ; son profil est peu documenté."
+      },
+      "infraction": false,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "supplier_identifier",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Supplier identifier",
+            "fr": "Identifiant du fournisseur"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "New supplier {supplier_identifier}",
+        "fr": "Nouveau fournisseur {supplier_identifier}"
+      },
+      "keywords": {
+        "en": [
+          "new supplier",
+          "no history",
+          "first shipment",
+          "unknown exporter"
+        ],
+        "fr": [
+          "nouveau fournisseur",
+          "sans antécédents",
+          "premier envoi",
+          "exportateur inconnu"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium — Behavioural patterns",
+        "verified": false
+      }
+    },
+    {
+      "code": "BEH.006",
+      "category": "BEH",
+      "label": {
+        "en": "Sudden volume surge",
+        "fr": "Hausse soudaine des volumes"
+      },
+      "description": {
+        "en": "Importer's recent volume diverges sharply from its 12-month baseline without obvious commercial explanation.",
+        "fr": "Le volume récent de l'importateur s'écarte fortement de sa référence sur 12 mois sans explication commerciale évidente."
+      },
+      "infraction": false,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "baseline_window",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Baseline window",
+            "fr": "Période de référence"
+          }
+        },
+        {
+          "name": "observed_volume",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Observed volume",
+            "fr": "Volume observé"
+          }
+        },
+        {
+          "name": "baseline_volume",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Baseline volume",
+            "fr": "Volume de référence"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "Volume {observed_volume} against a baseline of {baseline_volume} over {baseline_window}",
+        "fr": "Volume observé : {observed_volume} ; volume de référence sur {baseline_window} : {baseline_volume}"
+      },
+      "keywords": {
+        "en": [
+          "volume surge",
+          "spike",
+          "unusual volume",
+          "trade pattern"
+        ],
+        "fr": [
+          "hausse des volumes",
+          "pic d'activité",
+          "volume inhabituel",
+          "flux commercial"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium — Behavioural patterns",
+        "verified": false
+      }
+    },
+    {
+      "code": "BEH.007",
+      "category": "BEH",
+      "label": {
+        "en": "Other behavioural observation",
+        "fr": "Autre observation comportementale"
+      },
+      "description": {
+        "en": "Any other behavioural pattern worth recording.",
+        "fr": "Tout autre comportement qui mérite d'être consigné."
+      },
+      "infraction": false,
+      "severity": "low",
+      "fields": [
+        {
+          "name": "free_text_description",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "label": {
+            "en": "Comment",
+            "fr": "Commentaire"
+          }
+        }
+      ],
+      "conflicts": [],
+      "summary": {
+        "en": "{free_text_description}",
+        "fr": "{free_text_description}"
+      },
+      "keywords": {
+        "en": [
+          "behaviour",
+          "pattern",
+          "other"
+        ],
+        "fr": [
+          "comportement",
+          "schéma",
+          "autre"
+        ]
+      },
+      "correctable_from": [],
+      "wco_ref": {
+        "text": "WCO Risk Compendium — Behavioural patterns",
+        "verified": false
+      }
+    }
+  ]
+}

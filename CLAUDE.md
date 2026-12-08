@@ -39,6 +39,7 @@ src/portorium/
 ├── decisions/      policy document, sampler, pure decision engine, stored decisions, API
 ├── plugins/        contract (manifest, signal protocol), registry, HTTP client, API
 ├── audit/          hash-chained append-only log
+├── outcomes/       finding taxonomy: document, validation, versions and API
 ├── auth/           token verification, roles and permissions, platform signing keys
 ├── settings.py     every setting, validated at startup
 └── main.py         application factory

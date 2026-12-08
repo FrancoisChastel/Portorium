@@ -18,6 +18,7 @@ from portorium.decisions import api as decisions_api
 from portorium.decisions import policy_api
 from portorium.error_handlers import register_error_handlers
 from portorium.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
+from portorium.outcomes import taxonomy_api
 from portorium.plugins import api as plugins_api
 from portorium.rules import api as rules_api
 from portorium.settings import Settings, get_settings
@@ -27,6 +28,7 @@ _ROUTERS = (
     system_router,
     rules_api.router,
     policy_api.router,
+    taxonomy_api.router,
     plugins_api.router,
     decisions_api.router,
     audit_api.router,
