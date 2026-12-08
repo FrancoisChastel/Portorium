@@ -667,7 +667,7 @@ table.words td:last-child { color: var(--ink); }
     <h1>The declaration at the centre,<br>in words everyone understands</h1>
     <p class="lede">How the console should work before any of it is built: who uses it, the principles every screen follows, how it is organised, and six key screens redrawn in the direction you chose. Revision 3 rebuilt the inspection on the prototype's findings approach, with no chat; revision 4 keeps the declaration on screen throughout and adds the officer's own view of their performance. Nothing here is final until you have reviewed it.</p>
   </div>
-  <div class="stamp"><b>For review · revision 4</b><br>8 December 2026<br>Direction A · verdicts C · colours A</div>
+  <div class="stamp"><b>Revision 5 · all questions answered</b><br>8 December 2026<br>Direction A · verdicts C · colours A</div>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -737,7 +737,7 @@ table.words td:last-child { color: var(--ink); }
     <li><div><b>Protect what we measure</b><p>Random checks are how every statistic is measured. An officer should inspect a randomly selected declaration exactly like any other, so the officer's screen does not say a declaration was picked at random. <a href="#q1">Your decision, Q1.</a></p></div></li>
     <li><div><b>The declaration never leaves the screen</b><p>Through the whole inspection, the declaration stays visible: the finding form opens beside it, validate and close docks it, and a case strip leads back to it from anywhere.</p></div></li>
     <li><div><b>AI proposes, the officer decides</b><p>Suggestions from services and from the assistant are marked as such and need the officer's tap to count. The report records who proposed each finding and who accepted it.</p></div></li>
-    <li><div><b>Figures about people belong to them first</b><p>An officer sees their own figures, in balanced pairs, against targets or their office's usual level; no ranking, no colleague's name, nothing that depends on why a declaration was selected.</p></div></li>
+    <li><div><b>Figures about people belong to them first</b><p>An officer sees their own figures, in balanced pairs, beside their office's usual level and their own months; no ranking, no colleague's name, nothing that depends on why a declaration was selected.</p></div></li>
   </ol>
   <p class="indent" style="margin-top:20px;color:var(--ink-2);font-size:15px">Also applied everywhere: find anything by its number (recognition rather than recall); nothing is lost (results can be corrected and every correction is kept); 16 px text, 44 px touch targets and visible focus (WCAG 2.2 AA); every word comes from a message catalogue so the console can be translated.</p>
 </section>
@@ -825,9 +825,9 @@ table.words td:last-child { color: var(--ink); }
             <div class="card"><h5>You recorded recently</h5>
               <ul class="recent"><li><span class="mono">D-2026-000168</span><span class="pill bad">Problem found</span></li><li><span class="mono">D-2026-000166</span><span class="pill ok">All matched</span></li><li><span class="mono">D-2026-000160</span><span class="pill ok">All matched</span></li></ul></div>
             <div class="card monthcard"><h5>Your month</h5>
-              <div class="mrow"><span>Results the same day</span><span class="st-ok">78% ✓</span></div>
-              <div class="mrow"><span>Reports complete</span><span class="st-ok">94% ✓</span></div>
-              <div class="mrow"><span>Waiting more than 3 days</span><span class="st-att">3 · see</span></div>
+              <div class="mrow"><span>Results the same day</span><span><b>78%</b> <span class="muted">office 71%</span></span></div>
+              <div class="mrow"><span>Reports complete</span><span><b>94%</b> <span class="muted">office 91%</span></span></div>
+              <div class="mrow"><span>Waiting more than 3 days</span><span class="st-att">1 to look at</span></div>
               <a class="btn ghost sm" style="padding:0;margin-top:6px">How your work is going ›</a></div>
           </div>
         </div>
@@ -1265,7 +1265,7 @@ table.words td:last-child { color: var(--ink); }
   <!-- S7 -->
   <figure class="screen">
     <figcaption class="screen-cap"><span class="kicker">Screen 7</span><h3>How your work is going: the officer's own view</h3>
-      <p>Each officer sees their own figures, live, in the spirit of a performance contract they may not have read. Indicators come in balanced pairs, as in the Cameroon customs contracts, so no figure can be pushed without its counterpart showing it. Targets appear when the administration has set them; otherwise the office's usual level is the reference. No colleague's name, no rank, nothing that depends on why a declaration was selected.</p></figcaption>
+      <p>Each officer sees their own figures, live, in the spirit of a performance contract they may not have read. Indicators come in balanced pairs, as in the Cameroon customs contracts, so no figure can be pushed without its counterpart showing it. There are no targets in 0.2: the office's usual level and the officer's own months are the references. No colleague's name, no rank, nothing that depends on why a declaration was selected.</p></figcaption>
     <div class="frame"><div class="ui">
       <div class="bar"><div class="brand"><i></i>Portorium</div>
         <nav class="nav"><a>Home</a><a>Declarations</a><a class="on">How my work is going</a></nav>
@@ -1279,32 +1279,32 @@ table.words td:last-child { color: var(--ink); }
           <div class="seg"><span class="on">This month</span><span>Last 3 months</span><span>This year</span></div>
         </div>
         <div class="frame-note"><svg class="i" style="width:22px;height:22px"><use href="#i-doc"/></svg>
-          <div><b>Your performance framework 2026</b><br><span class="muted">Set by your administration, approved on 3 January 2026. Six indicators have a target; the others are shown for context, next to your office's usual level.</span></div>
+          <div><b>Your figures, your office's usual level, your own trend</b><br><span class="muted">No targets are set: each figure is shown next to your office's usual level and your previous months, so you can see where you stand and where you are going.</span></div>
           <span class="btn ghost sm">How each figure is calculated ›</span></div>
         <div class="pfgrid">
           <section class="pfpair"><h5>Speed and care</h5><p class="why">Quick results matter, but not at the expense of complete reports.</p>
-            <div class="ind"><span class="nm">Results recorded the same day</span><span class="val">78%</span><span class="ref">Target 70% or more</span><span class="chipx ok">On track</span>
+            <div class="ind"><span class="nm">Results recorded the same day</span><span class="val">78%</span><span class="ref">Office usual 71% · you in October 74%</span>
               <div class="spark"><i style="height:55%"></i><i style="height:62%"></i><i style="height:58%"></i><i style="height:70%"></i><i style="height:74%"></i><i style="height:78%"></i></div></div>
-            <div class="ind"><span class="nm">Waiting more than 3 days</span><span class="val">3</span><span class="ref">Target: 2 at most</span><span class="chipx att">Needs attention</span>
+            <div class="ind"><span class="nm">Waiting more than 3 days</span><span class="val">1</span><span class="ref">Office usual 2</span><span class="chipx att">1 to look at</span>
               <span class="act">D-2026-000141 has been waiting 5 days. Open it ›</span></div>
-            <div class="ind"><span class="nm">Reports complete at signing</span><span class="val">94%</span><span class="ref">Target 90% or more</span><span class="chipx ok">On track</span>
+            <div class="ind"><span class="nm">Reports complete at signing</span><span class="val">94%</span><span class="ref">Office usual 91% · you in October 92%</span>
               <span class="ex">Every reason answered, no detail left for the risk office without cause.</span></div>
-            <div class="ind"><span class="nm">Reports corrected after signing</span><span class="val">2 of 61</span><span class="ref">Office usual: 4%</span><span class="chipx ctx">For context</span>
+            <div class="ind"><span class="nm">Reports corrected after signing</span><span class="val">2 of 61</span><span class="ref">Office usual 4%</span>
               <span class="ex">A few corrections are healthy; they show reports are reviewed.</span></div>
           </section>
           <section class="pfpair"><h5>Findings and substance</h5><p class="why">What you find counts with how well it is founded.</p>
-            <div class="ind"><span class="nm">Inspections with a problem found</span><span class="val">31%</span><span class="ref">Office usual: 27%</span><span class="chipx ctx">For context</span>
+            <div class="ind"><span class="nm">Inspections with a problem found</span><span class="val">31%</span><span class="ref">Office usual 27%</span><span class="chipx ctx">For context</span>
               <span class="ex">Never a target: it depends on what you were given to inspect.</span></div>
-            <div class="ind"><span class="nm">Findings with their basis recorded</span><span class="val">96%</span><span class="ref">Target 95% or more</span><span class="chipx ok">On track</span>
+            <div class="ind"><span class="nm">Findings with their basis recorded</span><span class="val">96%</span><span class="ref">Office usual 92% · you in October 93%</span>
               <div class="spark"><i style="height:80%"></i><i style="height:84%"></i><i style="height:88%"></i><i style="height:90%"></i><i style="height:93%"></i><i style="height:96%"></i></div></div>
-            <div class="ind"><span class="nm">Small value findings</span><span class="val">3 of 19</span><span class="ref">Target: 25% at most</span><span class="chipx ok">On track</span>
+            <div class="ind"><span class="nm">Small value findings</span><span class="val">3 of 19</span><span class="ref">Office usual 21%</span>
               <span class="ex">Value differences under 1% of the declared value. Many of them can mean disputes over small amounts.</span></div>
             <div class="ind"><span class="nm">Value found above declared</span><span class="val">+142,300</span><span class="ref">USD, this month</span><span class="chipx ctx">For context</span></div>
           </section>
           <section class="pfpair"><h5>Contribution and independence</h5><p class="why">You improve the rules and the AI by judging them, not by agreeing with them.</p>
-            <div class="ind"><span class="nm">Reasons answered</span><span class="val">97%</span><span class="ref">Target 90% or more</span><span class="chipx ok">On track</span>
+            <div class="ind"><span class="nm">Reasons answered</span><span class="val">97%</span><span class="ref">Office usual 88%</span>
               <span class="ex">"Confirmed" and "not confirmed" count the same.</span></div>
-            <div class="ind"><span class="nm">AI suggestions you rejected, with a reason</span><span class="val">12 of 53</span><span class="ref">Office usual: 19%</span><span class="chipx ctx">For context</span>
+            <div class="ind"><span class="nm">AI suggestions you rejected, with a reason</span><span class="val">12 of 53</span><span class="ref">Office usual 19%</span><span class="chipx ctx">For context</span>
               <span class="ex">Agreeing with the AI is never the goal.</span></div>
             <div class="ind"><span class="nm">Intelligence signals sent</span><span class="val">3</span><span class="ref">This month</span><span class="chipx ctx">For context</span></div>
             <div class="ind na"><span class="nm">Findings upheld after review or appeal</span><span class="val">Not yet available</span>
@@ -1319,8 +1319,8 @@ table.words td:last-child { color: var(--ink); }
       </div>
     </div></div>
     <div class="notes"><div><b>Pairs, not a score</b>Each column pairs figures that pull against each other: speed with completeness, findings with their basis and size, contribution with independence. There is no overall score.</div>
-      <div><b>Targets are data</b>The framework is set by the administration as approved, versioned data. Without it, the office's usual level is the reference, as Cameroon used its offices' own medians.</div>
-      <div><b>Actionable, not judging</b>"Needs attention" always says what to do next and links to it. Context figures carry no colour that means good or bad.</div></div>
+      <div><b>References, not targets</b>0.2 sets no targets. The office's usual level (its median) and the officer's own months are the references, as Cameroon used its offices' own medians. Targets can be added later as approved data.</div>
+      <div><b>Actionable, not judging</b>Only something the officer can act on is flagged, with a link to it. No figure carries a colour that means good or bad.</div></div>
   </figure>
 
 </section>
@@ -1358,7 +1358,7 @@ table.words td:last-child { color: var(--ink); }
 
 <!-- 08 -->
 <section class="part" id="questions">
-  <div class="part-head"><div class="part-no">08</div><div><h2>Decisions taken, and what is still open</h2>
+  <div class="part-head"><div class="part-no">08</div><div><h2>Decisions taken</h2>
     <p>Your answers of 8 December, as they shape the design, and three points that remain.</p></div></div>
   <div class="wrap indent"><table class="words">
     <thead><tr><th>Question</th><th>Decision</th></tr></thead>
@@ -1376,22 +1376,15 @@ table.words td:last-child { color: var(--ink); }
       <tr><td>Duties and fines (N2)</td><td>0.2 reports value differences only; duties and fines come later from the declaration system.</td></tr>
       <tr><td>Rejecting an automatic finding (N3)</td><td>Always with a reason.</td></tr>
       <tr><td>The declaration during an inspection</td><td>Always on screen: beside the finding form, docked in validate and close, one key (D) away, with a case strip leading back to it.</td></tr>
-      <tr><td>Officer's own performance</td><td>A self-view in balanced pairs, framed by the administration's performance framework (screen 7).</td></tr>
+      <tr><td>Officer's own performance</td><td>A self-view in balanced pairs with the office's usual level and the officer's own trend; no targets in 0.2 (screen 7).</td></tr>
+      <tr><td>Supervisors (P1)</td><td>Office-level aggregates only; no individual figures.</td></tr>
+      <tr><td>Targets (P2)</td><td>Optional; not built in 0.2.</td></tr>
+      <tr><td>"Problems found" (P3)</td><td>Shown to the officer, for context only.</td></tr>
+      <tr><td>Guidance or blind checks (P4)</td><td>Reasons stay; every control type has a standard checklist; analysts watch random-check inspection quality.</td></tr>
+      <tr><td>Time (P5)</td><td>Active time recorded by Portorium; paused and idle time excluded; a note can be added.</td></tr>
     </tbody>
   </table></div>
-  <div class="qs indent" style="margin-top:24px">
-    <div class="q"><h3><span>P1</span>Do supervisors see anything in 0.2?</h3>
-      <ol><li><b>No individual figures; office-level aggregates only, with a minimum group size</b><span class="rec">Recommended</span>. Individual views wait for each administration's legal basis.</li><li>Supervisors see their officers' figures.</li></ol></div>
-    <div class="q"><h3><span>P2</span>Who sets the performance framework?</h3>
-      <ol><li><b>Versioned data in the settings, written by one administrator and approved by a second, like the policy</b><span class="rec">Recommended</span>. Without targets, the office's median over the previous 12 months is the reference.</li><li>A file per deployment.</li></ol></div>
-    <div class="q"><h3><span>P3</span>Show "problems found" to the officer?</h3>
-      <ol><li><b>Yes, for context only, next to the office's usual level, never a target and never coloured good or bad</b><span class="rec">Recommended</span>.</li><li>Leave it out of the officer's view.</li></ol></div>
-    <div class="q"><h3><span>P4</span>Guidance or blind checks?</h3>
-      <p>Showing reasons guides officers, but a declaration with no reason at all is very likely a random check, so an observant officer can infer it.</p>
-      <ol><li><b>Keep reasons; give every control type a standard checklist; let analysts watch whether random checks get shallower inspections</b><span class="rec">Recommended</span>.</li><li>Hide all reasons from officers (blind inspections).</li></ol></div>
-    <div class="q"><h3><span>P5</span>Which time counts?</h3>
-      <ol><li><b>Active inspection time recorded by Portorium; paused and idle time excluded; the officer can add a note but not overwrite it</b><span class="rec">Recommended</span>.</li><li>Time typed in by the officer, as in the prototype.</li></ol></div>
-  </div>
+  <p class="indent" style="color:var(--ink-2)">No open question at revision 5.</p>
   <p class="indent" style="margin-top:28px;color:var(--ink-2)">Next: the plan is updated to match (findings list in two languages with its correction mappings, inspections and reports, text-to-finding and automatic findings from plugins, declaration documents, settings with control types and languages), then the findings list (P1) and the console foundation (C0) start.</p>
 </section>
 

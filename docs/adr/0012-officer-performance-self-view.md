@@ -32,11 +32,17 @@ offices' own medians over previous years.
   - speed with care;
   - findings with their substance;
   - contribution with independence.
-- **Behaviour, not luck.** Targets apply to what the officer controls: timeliness, completeness,
-  recorded evidence, answering the reasons for an inspection. Outcomes (problems found, value
-  found, suggestions accepted) are shown for context only and never coloured good or bad.
-- **References.** The administration's targets, held as versioned and approved data. Otherwise the
-  office's median over the previous 12 months, shown only when the office has at least 5 officers.
+- **Behaviour, not luck.** The figures that come first are the ones the officer controls:
+  timeliness, completeness, recorded evidence, answering the reasons for an inspection. Outcomes
+  (problems found, value found, suggestions accepted) are shown for context only and never
+  coloured good or bad.
+- **References, not targets.**
+  - Each figure is shown with the office's median over the previous 12 months (only when the office
+    has at least 5 officers) and with the officer's own previous months.
+  - 0.2 sets no targets and makes no "on track" judgement. Only actionable items are flagged, with a
+    link to what to do.
+  - Targets, if an administration wants them, can be added later as approved, versioned data. That
+    is an additive change.
 - **Integrity.**
   - Every figure pools all of the officer's inspections. Nothing is split by why a declaration was
     selected.
@@ -52,8 +58,8 @@ offices' own medians over previous years.
 
 - Officers get feedback they can act on ("this declaration has waited five days") instead of a
   league table.
-- Administrations can express their contract in Portorium without writing code, and change it with
-  a second person's approval.
+- An administration that wants targets will need a later, additive change. The indicators and
+  their references already exist for it to build on.
 - Some figures an administration may want, such as findings upheld after appeal, are shown as "not
   yet available" until that data reaches Portorium.
 - A supervisor view needs its own decision record, after a legal review, if it ever comes.
@@ -67,5 +73,7 @@ offices' own medians over previous years.
   "compose, never average".
 - **Hit rate and revenue as targets.** Common in practice, but the Cameroon experience had to add
   counter-objectives precisely because of what they cause.
+- **Targets in 0.2.** Deferred by the maintainer: they are optional, and a view without them
+  already gives officers feedback.
 - **No performance view.** Safest, but it leaves officers without feedback, which the maintainer
   rejected.
