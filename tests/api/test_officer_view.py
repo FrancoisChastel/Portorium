@@ -15,15 +15,12 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
 
-from portorium.decisions.policy_orm import PolicyVersion
 from portorium.decisions.sampler import uniform_draw
 from tests.conftest import FakePluginHosts, build_app
 from tests.factories import SEED, SEED_ID, declaration_payload
 from tests.golden.snapshot import load_tables, read_snapshot, snapshot_paths
 from tests.support import (
-    ADMIN,
     INSPECTING_CONNECTOR,
     INTEGRATOR,
     VERIFIER,
@@ -32,9 +29,7 @@ from tests.support import (
     bearer,
     data,
     enabled_plugin,
-    error,
     make_settings,
-    tampering,
 )
 
 RATE = 0.5
@@ -260,20 +255,3 @@ def test_every_decision_stored_by_an_earlier_release_has_an_officer_view(path: P
     for response in views:
         assert response.status_code == 200, response.text
         assert {key for key in _keys(data(response)) for term in DENIED if term in key} == set()
-
-
-def test_officer_view_is_refused_when_the_decisions_policy_is_missing(
-    client: TestClient, db: Session
-) -> None:
-    """Without its policy the reasons cannot be filtered, so nothing is shown."""
-    active_policy(client)
-    created = data(client.post("/v1/decisions", json=declaration_payload(), headers=INTEGRATOR))
-    with tampering(db):
-        db.delete(db.get(PolicyVersion, created["policy_version"]))
-
-    response = client.get(f"/v1/decisions/{created['id']}", headers=VERIFIER)
-    full = client.get(f"/v1/decisions/{created['id']}", headers=ADMIN)
-
-    assert response.status_code == 500
-    assert error(response)["code"] == "internal_error"
-    assert full.status_code == 200

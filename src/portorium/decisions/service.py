@@ -7,6 +7,7 @@ recompute it later.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -15,7 +16,7 @@ from importlib.metadata import version as package_version
 from typing import Any
 
 import httpx
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -29,7 +30,7 @@ from portorium.decisions.policy_orm import PolicyVersion
 from portorium.decisions.policy_service import active_policy, document_of
 from portorium.decisions.reasons import Reason, reasons_for
 from portorium.declarations.models import Declaration
-from portorium.errors import DeclarationConflict, NoActivePolicy, NotFound
+from portorium.errors import DeclarationConflict, InternalError, NoActivePolicy, NotFound
 from portorium.plugins.client import PluginCall, fetch_signals
 from portorium.plugins.service import signal_providers
 from portorium.rules.models import EffectiveRule
@@ -37,6 +38,7 @@ from portorium.rules.service import effective_rules
 from portorium.settings import Settings
 
 ENGINE_VERSION = package_version("portorium")
+logger = logging.getLogger(__name__)
 
 
 class DecisionSummary(BaseModel):
@@ -130,14 +132,31 @@ def list_for_declaration(session: Session, declaration_id: str, limit: int) -> l
     return list(session.execute(statement).scalars())
 
 
+def _unexplainable(decision: Decision, problem: str) -> InternalError:
+    """Without its stored result and policy, a decision's reasons cannot be filtered, so nothing
+    is shown. The log names the decision; the client gets the usual internal error."""
+    logger.error(
+        "decision_unexplainable",
+        extra={
+            "decision_id": decision.id,
+            "policy_version": decision.policy_version,
+            "problem": problem,
+        },
+    )
+    return InternalError()
+
+
 def instruction(session: Session, decision: Decision) -> DecisionInstruction:
     """The officer view, computed from the stored result and the stored policy version."""
     policy = session.get(PolicyVersion, decision.policy_version)
     if policy is None:
-        # Without its vocabulary the reasons cannot be filtered; show nothing rather than guess.
-        raise LookupError(f"decision {decision.id} names a missing policy version")
-    result = DecisionResult.model_validate(decision.result)
-    calls = [PluginCall.model_validate(call) for call in decision.plugin_calls]
+        raise _unexplainable(decision, "policy_missing")
+    try:
+        document = document_of(policy)
+        result = DecisionResult.model_validate(decision.result)
+        calls = [PluginCall.model_validate(call) for call in decision.plugin_calls]
+    except (ValidationError, TypeError):
+        raise _unexplainable(decision, "inputs_unreadable") from None
     return DecisionInstruction(
         id=decision.id,
         declaration_id=decision.declaration_id,
@@ -145,7 +164,7 @@ def instruction(session: Session, decision: Decision) -> DecisionInstruction:
         decided_at=decision.decided_at,
         channel=decision.channel,
         control_type=decision.control_type,
-        reasons=reasons_for(result.rule_hits, result.signals, document_of(policy)),
+        reasons=reasons_for(result.rule_hits, result.signals, document),
         services_unavailable=sorted({call.plugin_id for call in calls if call.status != "ok"}),
     )
 
