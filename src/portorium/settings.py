@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     oidc_audience: str | None = None
     oidc_jwks_url: str | None = None
     oidc_roles_claim: str = Field(default="roles", min_length=1)
+    oidc_office_claim: str = Field(default="office", min_length=1)
     dev_auth_secret: SecretStr | None = None
     sampling_seed: SecretStr
     sampling_seed_id: str = Field(min_length=1, max_length=64)

@@ -141,3 +141,17 @@ def test_index_backfill_indexes_decisions_stored_without_an_index_once(
     assert indexed == f"Indexed {len(variants())} decision(s).\n"
     assert again == "Indexed 0 decision(s).\n"
     assert facts == len(variants())
+
+
+def test_dev_token_can_carry_an_office(
+    environment: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    exit_code = cli.main(["dev-token", "--sub", "flo", "--roles", "verifier", "--office", "NBO"])
+
+    token = capsys.readouterr().out.strip()
+    settings = make_settings()
+    principal = TokenVerifier(settings, PlatformKeys.load(settings)).authenticate(
+        token, lambda _: False
+    )
+    assert exit_code == 0
+    assert (principal.subject, principal.office) == ("flo", "NBO")

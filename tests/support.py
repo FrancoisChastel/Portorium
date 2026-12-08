@@ -56,6 +56,7 @@ def settings_values(**overrides: Any) -> dict[str, Any]:
         "oidc_audience": None,
         "oidc_jwks_url": None,
         "oidc_roles_claim": "roles",
+        "oidc_office_claim": "office",
         "dev_auth_secret": DEV_SECRET,
         "sampling_seed": SEED.decode(),
         "sampling_seed_id": SEED_ID,
@@ -81,6 +82,14 @@ start minutes later, so they must outlive the whole run. Tests of expiry mint th
 def bearer(subject: str, *roles: str) -> dict[str, str]:
     """Authorization header for a development token."""
     token = issue_dev_token(make_settings(), subject, list(roles), TEST_TOKEN_TTL_SECONDS)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def bearer_at(office: str, subject: str, *roles: str) -> dict[str, str]:
+    """Authorization header for a development token scoped to ``office``."""
+    token = issue_dev_token(
+        make_settings(), subject, list(roles), TEST_TOKEN_TTL_SECONDS, office=office
+    )
     return {"Authorization": f"Bearer {token}"}
 
 

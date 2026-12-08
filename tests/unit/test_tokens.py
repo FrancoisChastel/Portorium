@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 
 from portorium.auth.keys import SERVICE_SUBJECT, PlatformKeys
-from portorium.auth.tokens import DEV_ALGORITHM, DEV_ISSUER, TokenVerifier
+from portorium.auth.tokens import DEV_ALGORITHM, DEV_ISSUER, TokenVerifier, issue_dev_token
 from portorium.errors import Unauthenticated
 from portorium.settings import Settings
 from tests.support import DEV_SECRET, PUBLIC_URL, VERIFIER, make_settings
@@ -327,3 +327,63 @@ def test_tokens_minted_when_the_tests_are_imported_outlive_a_slow_run() -> None:
     claims = jwt.decode(token, DEV_SECRET, algorithms=[DEV_ALGORITHM], issuer=DEV_ISSUER)
 
     assert claims["exp"] - claims["iat"] >= 6 * 3600
+
+
+# --- the office claim ----------------------------------------------------------------
+
+
+def test_a_token_without_an_office_claim_has_no_office_restriction(keys: PlatformKeys) -> None:
+    principal = _dev_verifier(keys).authenticate(_dev_token(), _enabled)
+
+    assert principal.office is None
+
+
+def test_dev_token_carries_the_office_it_was_minted_with(keys: PlatformKeys) -> None:
+    token = issue_dev_token(make_settings(), "alice", ["verifier"], 300, office="NBO")
+
+    principal = _dev_verifier(keys).authenticate(token, _enabled)
+
+    assert principal.office == "NBO"
+
+
+@pytest.mark.parametrize(
+    "office",
+    ["", " NBO", "N B O", 7, ["NBO"], {"code": "NBO"}, "x" * 65],
+    ids=["empty", "space-first", "inner-spaces", "number", "list", "object", "too-long"],
+)
+def test_a_malformed_office_claim_refuses_the_token(keys: PlatformKeys, office: object) -> None:
+    """Absent means no restriction, so a claim that cannot be read must not be taken as absent."""
+    with pytest.raises(Unauthenticated):
+        _dev_verifier(keys).authenticate(_dev_token(office=office), _enabled)
+
+
+def test_oidc_token_yields_its_office_from_a_dotted_claim(
+    keys: PlatformKeys, idp_key: rsa.RSAPrivateKey
+) -> None:
+    settings = _oidc_settings(oidc_office_claim="customs.office")
+    verifier = TokenVerifier(settings, keys, _Jwks(idp_key))
+
+    principal = verifier.authenticate(_oidc_token(idp_key, customs={"office": "MSA"}), _enabled)
+    unscoped = verifier.authenticate(_oidc_token(idp_key, office="MSA"), _enabled)
+
+    assert (principal.office, unscoped.office) == ("MSA", None)
+
+
+def test_oidc_token_with_a_malformed_office_claim_is_refused(
+    keys: PlatformKeys, idp_key: rsa.RSAPrivateKey
+) -> None:
+    verifier = TokenVerifier(_oidc_settings(), keys, _Jwks(idp_key))
+
+    with pytest.raises(Unauthenticated):
+        verifier.authenticate(_oidc_token(idp_key, office=["MSA", "NBO"]), _enabled)
+
+
+def test_delegated_token_carries_the_office_of_its_user(keys: PlatformKeys) -> None:
+    token = keys.issue_token("alice", PLUGIN, ["verifier"], 300, office="NBO").token
+    unscoped = keys.issue_token("bob", PLUGIN, ["verifier"], 300).token
+
+    principal = _dev_verifier(keys).authenticate(token, _enabled)
+
+    assert (principal.office, principal.delegated_plugin) == ("NBO", PLUGIN)
+    assert _dev_verifier(keys).authenticate(unscoped, _enabled).office is None
+    assert "office" not in jwt.decode(unscoped, options={"verify_signature": False})
