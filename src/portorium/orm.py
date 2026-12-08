@@ -7,6 +7,7 @@ calling code happens to import.
 from __future__ import annotations
 
 from portorium.audit import orm as audit_orm
+from portorium.configuration import orm as configuration_orm
 from portorium.db import Base
 from portorium.decisions import orm as decisions_orm
 from portorium.decisions import policy_orm
@@ -17,6 +18,7 @@ from portorium.rules import orm as rules_orm
 __all__ = [
     "Base",
     "audit_orm",
+    "configuration_orm",
     "decisions_orm",
     "plugins_orm",
     "policy_orm",

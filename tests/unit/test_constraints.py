@@ -16,6 +16,7 @@ from tests.support import (
     policy_row,
     rule_payload,
     rule_row,
+    settings_row,
     taxonomy_row,
 )
 
@@ -74,6 +75,24 @@ def test_only_one_taxonomy_can_be_active(session: Session) -> None:
     )
     session.flush()
     session.add(taxonomy_row("active"))
+
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_only_one_settings_version_can_be_active(session: Session) -> None:
+    session.add_all(
+        [
+            settings_row("active"),
+            settings_row("superseded"),
+            settings_row("superseded"),
+            settings_row("rejected"),
+            settings_row("draft"),
+            settings_row("draft"),
+        ]
+    )
+    session.flush()
+    session.add(settings_row("active"))
 
     with pytest.raises(IntegrityError):
         session.flush()

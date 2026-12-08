@@ -90,7 +90,7 @@ def test_every_other_route_refuses_a_request_without_a_token(app: FastAPI) -> No
         assert response.status_code == 401, (method, path)
         assert error(response)["code"] == "unauthenticated"
         assert response.headers["WWW-Authenticate"] == "Bearer"
-    assert len(protected) == 39
+    assert len(protected) == 45
     assert {path for _, path in protected if not path.startswith("/v1/")} == set()
 
 

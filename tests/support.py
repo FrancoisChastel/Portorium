@@ -16,7 +16,14 @@ from sqlalchemy.orm import Session
 
 from portorium.auth.tokens import issue_dev_token
 from portorium.settings import Settings
-from tests.factories import SEED, SEED_ID, comparison, policy_payload, taxonomy_payload
+from tests.factories import (
+    SEED,
+    SEED_ID,
+    comparison,
+    policy_payload,
+    settings_payload,
+    taxonomy_payload,
+)
 
 TEST_DATABASE_URL = os.environ.get("PORTORIUM_TEST_DATABASE_URL") or None
 """Set it to a PostgreSQL URL to run the database-backed tests there instead of SQLite."""
@@ -192,6 +199,7 @@ PROTECTED_TABLES = (
     "rule_versions",
     "policy_versions",
     "taxonomy_versions",
+    "settings_versions",
 )
 """Tables whose rows PostgreSQL triggers refuse to change or remove."""
 
@@ -262,6 +270,24 @@ def taxonomy_row(status: str) -> Any:
     reviewed = status != "draft"
     return TaxonomyVersion(
         document=taxonomy_payload(),
+        status=status,
+        created_by="admin",
+        created_at=utcnow(),
+        reviewed_by="reviewer" if reviewed else None,
+        reviewed_at=utcnow() if reviewed else None,
+        review_comment="reviewed" if reviewed else None,
+    )
+
+
+def settings_row(status: str) -> Any:
+    """A settings version row; one that has left draft carries its review, as the service
+    writes it."""
+    from portorium.configuration.orm import SettingsVersion
+    from portorium.db import utcnow
+
+    reviewed = status != "draft"
+    return SettingsVersion(
+        document=settings_payload(),
         status=status,
         created_by="admin",
         created_at=utcnow(),

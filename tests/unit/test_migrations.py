@@ -121,6 +121,44 @@ def test_taxonomy_migration_can_be_rolled_back_and_applied_again_on_postgresql(
 
 
 @postgres_only
+def test_settings_migration_can_be_rolled_back_and_applied_again_on_postgresql(
+    engine: Engine,
+) -> None:
+    from alembic import command
+
+    from tests.support import TEST_DATABASE_URL
+
+    assert TEST_DATABASE_URL is not None
+    function = "SELECT count(*) FROM pg_proc WHERE proname = 'portorium_protect_settings_version'"
+    triggers = (
+        "SELECT count(*) FROM pg_trigger"
+        " WHERE tgrelid = 'settings_versions'::regclass AND NOT tgisinternal"
+    )
+
+    def state() -> tuple[bool, bool, int]:
+        with engine.connect() as connection:
+            tables = inspect(connection).get_table_names()
+            return (
+                "settings_versions" in tables,
+                "taxonomy_versions" in tables,
+                connection.execute(text(function)).scalar_one(),
+            )
+
+    try:
+        command.downgrade(alembic_config(TEST_DATABASE_URL), "0002")
+        rolled_back = state()
+    finally:
+        upgrade_to_head(TEST_DATABASE_URL)
+
+    with engine.connect() as connection:
+        installed = connection.execute(text(triggers)).scalar_one()
+    assert rolled_back == (False, True, 0)
+    assert state() == (True, True, 1)
+    assert installed == 3
+    assert _differences(engine) == []
+
+
+@postgres_only
 @pytest.mark.parametrize(
     "statement",
     [
