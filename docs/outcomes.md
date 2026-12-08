@@ -7,7 +7,9 @@ append-only revisions is in [ADR 0006](adr/0006-outcomes-as-append-only-revision
 
 The implementation is in [`src/portorium/outcomes/`](../src/portorium/outcomes/): `taxonomy.py`,
 `taxonomy_checks.py` and `taxonomy_text.py` (the document and its validation, which are pure),
-`taxonomy_service.py` and `taxonomy_api.py` (versions, approval and the API).
+`taxonomy_service.py` and `taxonomy_api.py` (versions, approval and the API). The checks on
+localized text and the way problems are reported are shared with the deployment settings, in
+[`localized.py`](../src/portorium/localized.py) and [`problems.py`](../src/portorium/problems.py).
 
 ## Contents
 

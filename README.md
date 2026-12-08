@@ -150,6 +150,7 @@ A complete signal provider fits in one file:
 | Rules | `POST /v1/rules`, `.../versions/{v}/submit`, `approve`, `reject`, `pause`, `resume`, `retire`, `GET /v1/features` |
 | Policies | `POST /v1/policies`, `POST /v1/policies/{version}/approve`, `GET /v1/policies/active` |
 | Finding taxonomies | `POST /v1/taxonomies`, `POST /v1/taxonomies/{version}/approve`, `reject`, `GET /v1/taxonomies`, `GET /v1/taxonomies/active`, `GET /v1/taxonomies/{version}` |
+| Deployment settings | `POST /v1/settings`, `POST /v1/settings/{version}/approve`, `reject`, `GET /v1/settings`, `GET /v1/settings/active` (with warnings against the active policy), `GET /v1/settings/{version}` |
 | Plugins | `POST /v1/plugins`, `.../enable`, `.../disable`, `.../health`, `.../token` |
 | Audit | `GET /v1/audit`, `GET /v1/audit/verify` |
 

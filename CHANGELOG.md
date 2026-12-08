@@ -40,11 +40,33 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **Example taxonomy.** `examples/taxonomy/findings-v1.json`: 10 categories and 69 finding types in
   English and French, with correction mappings, valuation estimates based on the methods of the WTO
   Valuation Agreement, and references that are marked to verify.
+- **Deployment settings.** A versioned document that never changes a decision: the languages
+  enabled and the default, the official language in which reports are signed and printed, a
+  localized name and instruction for each channel and control type, and for each control type the
+  inspection sections it shows (documents, scanner result, physical examination with its scopes,
+  declarant presence, seals, samples) and a standard checklist. Every text must be in the default
+  and the report language and only in enabled languages; control and bidirectional characters are
+  refused. Codes are not checked against the policy. See `docs/settings.md`.
+- **Settings lifecycle and API.** `POST /v1/settings`, `GET /v1/settings` (summaries with the
+  document's hash and languages), `GET /v1/settings/active` (with the document's hash, the active
+  policy's version and `warnings` for channels and control types the policy and the settings do
+  not share), `GET /v1/settings/{version}`, `POST .../approve` and `POST .../reject`. A draft is
+  approved by an administrator other than its author, and approval supersedes the active version.
+  Each write is audited with the SHA-256 of the document.
+- **Database migration 0003.** The `settings_versions` table, with the same PostgreSQL triggers as
+  taxonomy versions: no delete or truncate, no change to a document even in draft, status only from
+  draft to active or rejected and from active to superseded, and a review written once.
+- **Settings permissions.** `settings:read` for `verifier`, `rule_author`, `rule_approver`,
+  `risk_admin` and `auditor`; `settings:manage` and `settings:approve` for `risk_admin`. The
+  `integrator` role gets none of them.
+- **Example settings.** `examples/settings/settings-v1.json`: labels and instructions in English
+  and French for the example policy's channels and control types, the sections of each control
+  type, and standard checklists for documentary, scanner and physical controls.
 
 ### Changed
 
-- Tokens delegated to an assistant can also read the finding taxonomy (`outcomes:read`), within
-  what the user's own roles allow.
+- Tokens delegated to an assistant can also read the finding taxonomy (`outcomes:read`) and the
+  deployment settings (`settings:read`), within what the user's own roles allow.
 
 ## [0.1.0] - Unreleased
 
