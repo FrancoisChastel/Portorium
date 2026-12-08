@@ -1,0 +1,376 @@
+{
+ "frozen_inputs": {
+  "control_type": "documentary",
+  "controlling_decision_id": "0253dd56-f0e1-4564-abf6-ce24e8d863c6",
+  "decision_id": "0253dd56-f0e1-4564-abf6-ce24e8d863c6",
+  "declaration_id": "D-GOLD-2",
+  "declaration_version": 1,
+  "documents_checked": [
+   {
+    "date": "2026-06-10",
+    "issuer": "Saigon Shoes Co",
+    "kind": "invoice",
+    "number": "INV-2026-0042",
+    "position": 0,
+    "reference": "https://files.example/declarations/D-2026-000001/invoice.pdf",
+    "sha256": null
+   },
+   {
+    "date": "2026-06-10",
+    "issuer": "Saigon Shoes Co",
+    "kind": "packing_list",
+    "number": "PL-77",
+    "position": 1,
+    "reference": "https://files.example/declarations/D-2026-000001/invoice.pdf",
+    "sha256": null
+   }
+  ],
+  "draft": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "ticked": true
+    }
+   ],
+   "corrections": [
+    {
+     "candidates": [
+      {
+       "line_no": 2,
+       "prefill": {
+        "declared_value": "10000"
+       },
+       "rank": 1,
+       "type": "VAL.002"
+      }
+     ],
+     "declared": "10000",
+     "found": "2600",
+     "id": "C1",
+     "justification": null,
+     "line_no": 2,
+     "path": "line.customs_value",
+     "resolution": {
+      "finding_id": null,
+      "justification": "Freight was keyed into the value by the broker.",
+      "kind": "administrative"
+     }
+    }
+   ],
+   "corrections_made": 1,
+   "details": {
+    "control_performed": "documentary",
+    "declarant_acknowledged": null,
+    "declarant_present": null,
+    "documents_checked": [
+     0,
+     1
+    ],
+    "intelligence": {
+     "category": "document_fraud",
+     "note": "Same handwriting as May."
+    },
+    "observations": "Invoice amended by hand.",
+    "samples": [],
+    "scan": null,
+    "scope": null,
+    "seals_applied": [],
+    "seals_broken": []
+   },
+   "dropped": [
+    {
+     "field": null,
+     "index": 2,
+     "plugin_id": "ml-scorer",
+     "reason": "unknown_type",
+     "type": "XYZ.999"
+    }
+   ],
+   "findings": [
+    {
+     "decision": "confirmed",
+     "fields": {
+      "comment": "Agreed.",
+      "declared_value": "10000",
+      "found_value": "14800"
+     },
+     "id": "F1",
+     "left_for_risk_office": [],
+     "line_no": 1,
+     "locked": [
+      "line_no",
+      "declared_value",
+      "found_value"
+     ],
+     "provenance": {
+      "model_version": "xgb-7",
+      "plugin_id": "ml-scorer",
+      "plugin_version": "1.2.0",
+      "proposal_id": "P1",
+      "source": "automatic"
+     },
+     "severity": "high",
+     "type": "VAL.001"
+    }
+   ],
+   "findings_made": 1,
+   "outcome": null,
+   "proposals": [
+    {
+     "confidence": 0.81,
+     "finding_id": "F1",
+     "id": "P1",
+     "line_no": 1,
+     "model_version": "xgb-7",
+     "plugin_id": "ml-scorer",
+     "plugin_version": "1.2.0",
+     "prefill": {
+      "declared_value": "10000",
+      "found_value": "14800"
+     },
+     "rationale": "Value per kilogram far below comparable imports.",
+     "rejection": null,
+     "status": "confirmed",
+     "type": "VAL.001"
+    },
+    {
+     "confidence": 0.4,
+     "finding_id": null,
+     "id": "P2",
+     "line_no": 2,
+     "model_version": "xgb-7",
+     "plugin_id": "ml-scorer",
+     "plugin_version": "1.2.0",
+     "prefill": {
+      "quantity": "40"
+     },
+     "rationale": "",
+     "rejection": "Forty pieces declared.",
+     "status": "rejected",
+     "type": "QTY.003"
+    }
+   ],
+   "reason_checks": [
+    {
+     "answer": "confirmed",
+     "reason": "rule:R-9D9C9DA409@1"
+    }
+   ]
+  },
+  "head": {
+   "last_hash": "1bb3aa4748ed0340522c7253f786c0b83faa2c4b7bc19030d0076c813aed7d06",
+   "last_sequence": 11
+  },
+  "inspection_id": "bca3a0b1-9401-4b57-94dc-11cb17259fb6",
+  "office": "NBO",
+  "opening": {
+   "note": null,
+   "officer_initiated": false,
+   "reason": "supervisor_instruction",
+   "via": "direct"
+  },
+  "revision": 1,
+  "signer": "officer-flo",
+  "supersedes": null,
+  "times": {
+   "active_seconds": 0,
+   "notes": [
+    {
+     "at": "2026-12-08T15:35:31.118616+00:00",
+     "note": "Waited for the broker."
+    }
+   ],
+   "opened_at": "2026-12-08T15:35:31.093720+00:00",
+   "signed_at": "2026-12-08T15:35:31.121582+00:00"
+  },
+  "versions": {
+   "policy": 1,
+   "report_builder": 1,
+   "settings": 1,
+   "taxonomy": 1
+  }
+ },
+ "report": {
+  "ai_contributions": [
+   {
+    "confirmed": [
+     {
+      "finding_id": "F1",
+      "proposal": "P1",
+      "type": "VAL.001"
+     }
+    ],
+    "dropped": [
+     {
+      "field": null,
+      "index": 2,
+      "reason": "unknown_type",
+      "type": "XYZ.999"
+     }
+    ],
+    "model_version": "xgb-7",
+    "plugin_id": "ml-scorer",
+    "plugin_version": "1.2.0",
+    "proposed": [
+     {
+      "line_no": 1,
+      "proposal": "P1",
+      "type": "VAL.001"
+     },
+     {
+      "line_no": 2,
+      "proposal": "P2",
+      "type": "QTY.003"
+     }
+    ],
+    "rejected": [
+     {
+      "proposal": "P2",
+      "reason": "Forty pieces declared.",
+      "type": "QTY.003"
+     }
+    ]
+   }
+  ],
+  "chain": {
+   "last_hash": "1bb3aa4748ed0340522c7253f786c0b83faa2c4b7bc19030d0076c813aed7d06",
+   "last_sequence": 11
+  },
+  "checklist": [
+   {
+    "item": "invoice",
+    "ticked": true
+   }
+  ],
+  "corrections": [
+   {
+    "administrative": true,
+    "declared": "10000",
+    "found": "2600",
+    "id": "C1",
+    "justification": null,
+    "line_no": 2,
+    "path": "line.customs_value",
+    "proposed_types": [
+     "VAL.002"
+    ],
+    "resolution": {
+     "finding_id": null,
+     "justification": "Freight was keyed into the value by the broker.",
+     "kind": "administrative"
+    }
+   }
+  ],
+  "details": {
+   "declarant_acknowledged": null,
+   "declarant_present": null,
+   "samples": [],
+   "scan": null,
+   "scope": null,
+   "seals_applied": [],
+   "seals_broken": []
+  },
+  "documents_checked": [
+   {
+    "date": "2026-06-10",
+    "issuer": "Saigon Shoes Co",
+    "kind": "invoice",
+    "number": "INV-2026-0042",
+    "position": 0,
+    "reference": "https://files.example/declarations/D-2026-000001/invoice.pdf",
+    "sha256": null
+   },
+   {
+    "date": "2026-06-10",
+    "issuer": "Saigon Shoes Co",
+    "kind": "packing_list",
+    "number": "PL-77",
+    "position": 1,
+    "reference": "https://files.example/declarations/D-2026-000001/invoice.pdf",
+    "sha256": null
+   }
+  ],
+  "findings": [
+   {
+    "category": "VAL",
+    "decision": "confirmed",
+    "fields": {
+     "comment": "Agreed.",
+     "declared_value": "10000",
+     "found_value": "14800"
+    },
+    "id": "F1",
+    "infraction": true,
+    "left_for_risk_office": [],
+    "line_no": 1,
+    "material": true,
+    "provenance": {
+     "model_version": "xgb-7",
+     "plugin_id": "ml-scorer",
+     "plugin_version": "1.2.0",
+     "proposal_id": "P1",
+     "source": "automatic"
+    },
+    "severity": "high",
+    "type": "VAL.001"
+   }
+  ],
+  "frozen_inputs_sha256": "28d576586329373bb73abd7ec4a967da601899fc2841a9d736411e7641b12db0",
+  "header": {
+   "active_seconds": 0,
+   "control_instructed": "documentary",
+   "control_performed": "documentary",
+   "controlling_decision_id": "0253dd56-f0e1-4564-abf6-ce24e8d863c6",
+   "decision_id": "0253dd56-f0e1-4564-abf6-ce24e8d863c6",
+   "declaration_id": "D-GOLD-2",
+   "declaration_version": 1,
+   "office": "NBO",
+   "officer": "officer-flo",
+   "official_language": "en",
+   "opened_at": "2026-12-08T15:35:31.093720+00:00",
+   "signed_at": "2026-12-08T15:35:31.121582+00:00",
+   "versions": {
+    "policy": 1,
+    "settings": 1,
+    "taxonomy": 1
+   }
+  },
+  "inspection_id": "bca3a0b1-9401-4b57-94dc-11cb17259fb6",
+  "intelligence": {
+   "category": "document_fraud",
+   "note": "Same handwriting as May."
+  },
+  "observations": "Invoice amended by hand.",
+  "reason_checks": {
+   "rule:R-9D9C9DA409@1": "confirmed"
+  },
+  "report_builder_version": 1,
+  "result": {
+   "code": "irregularity",
+   "declared": false,
+   "infractions": [
+    "F1"
+   ],
+   "material": [
+    "F1"
+   ],
+   "note": null,
+   "reason": null
+  },
+  "revision": 1,
+  "supersedes": null,
+  "time_notes": [
+   {
+    "at": "2026-12-08T15:35:31.118616+00:00",
+    "note": "Waited for the broker."
+   }
+  ]
+ },
+ "report_id": "1e4501c3-9f25-4163-a29a-2fbc33cd60bd",
+ "report_sha256": "5bbc4e4980e02f241a69d19bc42bc77c0eadf36ad538de5beb2d20be61557742",
+ "scenario": "irregularity",
+ "signature": {
+  "jws": "eyJhbGciOiJSUzI1NiIsImtpZCI6IjNRRW5YRHRfcTYtT3R6V3ZTTnlqUUVhNGl4ZjFhVkdFRU41Z0UyNURITTAiLCJ0eXAiOiJwb3J0b3JpdW0tcmVwb3J0K2p3cyJ9.eyJyZXBvcnRfaWQiOiIxZTQ1MDFjMy05ZjI1LTQxNjMtYTI5YS0yZmJjMzNjZDYwYmQiLCJyZXBvcnRfc2hhMjU2IjoiNWJiYzRlNDk4MGUwMmYyNDFhNjlkMTliYzQyYmM3N2MwZWFkZjM2YWQ1MzhkZTViZWIyZDIwYmU2MTU1Nzc0MiJ9.k_clGG2rzIpZ50DfD32xw1c43erAYQ9ft8_e_Pz6g7WCtpHxHS7vBiGCJY2HSaLZZO9hMzA8a3S8Rimgm7ofiAWZpce8fcMkjgkRS-HHyP6YcHT-zrvOphWUByftOCr39nbaF8wOFuef4gBXmMloFOCGJFL77wS5V2MX_WICkAr8k-ZPxQCOKueA0ofV0drls1jmtXn6J9u_zXuMqZbrI8TIt2xl_YJWseesIhlqJf7L6CF4VhJJwF5_MgAPBAA1eytelh1OavCwOiF5H9fZqZWR6YuObBJDlT1GS0esciSkvl4HoZkbd00FXWpqDx72IGxY70POR5honPo_JMA-9g",
+  "key_id": "3QEnXDt_q6-OtzWvSNyjQEa4ixf1aVGEEN5gE25DHM0"
+ }
+}

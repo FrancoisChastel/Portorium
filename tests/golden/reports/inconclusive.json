@@ -1,0 +1,185 @@
+{
+ "frozen_inputs": {
+  "control_type": "documentary",
+  "controlling_decision_id": "41c4bb1f-43aa-41eb-9469-46937d70b7c6",
+  "decision_id": "41c4bb1f-43aa-41eb-9469-46937d70b7c6",
+  "declaration_id": "D-GOLD-3",
+  "declaration_version": 1,
+  "documents_checked": [],
+  "draft": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "ticked": false
+    }
+   ],
+   "corrections": [],
+   "corrections_made": 0,
+   "details": {
+    "control_performed": "documentary",
+    "declarant_acknowledged": null,
+    "declarant_present": null,
+    "documents_checked": [],
+    "intelligence": null,
+    "observations": null,
+    "samples": [],
+    "scan": null,
+    "scope": null,
+    "seals_applied": [],
+    "seals_broken": []
+   },
+   "dropped": [],
+   "findings": [
+    {
+     "decision": "added",
+     "fields": {
+      "quantity": "12",
+      "unit": "kg"
+     },
+     "id": "F1",
+     "left_for_risk_office": [],
+     "line_no": 2,
+     "locked": [],
+     "provenance": {
+      "source": "officer"
+     },
+     "severity": "high",
+     "type": "QTY.003"
+    }
+   ],
+   "findings_made": 1,
+   "outcome": {
+    "note": "No answer.",
+    "reason": "analysis_inconclusive",
+    "result": "inconclusive"
+   },
+   "proposals": [],
+   "reason_checks": [
+    {
+     "answer": "confirmed",
+     "reason": "rule:R-9D9C9DA409@1"
+    }
+   ]
+  },
+  "head": {
+   "last_hash": "c7bc85cf6fe131d9fa54fdb227e744b2c3dce16c3469d9995303e25a2105c51d",
+   "last_sequence": 6
+  },
+  "inspection_id": "6746d12d-e0cd-4ade-82be-4ea04cc2a6d7",
+  "office": "NBO",
+  "opening": {
+   "note": null,
+   "officer_initiated": false,
+   "reason": "supervisor_instruction",
+   "via": "direct"
+  },
+  "revision": 1,
+  "signer": "officer-flo",
+  "supersedes": null,
+  "times": {
+   "active_seconds": 0,
+   "notes": [],
+   "opened_at": "2026-12-08T15:35:31.129094+00:00",
+   "signed_at": "2026-12-08T15:35:31.142669+00:00"
+  },
+  "versions": {
+   "policy": 1,
+   "report_builder": 1,
+   "settings": 1,
+   "taxonomy": 1
+  }
+ },
+ "report": {
+  "ai_contributions": [],
+  "chain": {
+   "last_hash": "c7bc85cf6fe131d9fa54fdb227e744b2c3dce16c3469d9995303e25a2105c51d",
+   "last_sequence": 6
+  },
+  "checklist": [
+   {
+    "item": "invoice",
+    "ticked": false
+   }
+  ],
+  "corrections": [],
+  "details": {
+   "declarant_acknowledged": null,
+   "declarant_present": null,
+   "samples": [],
+   "scan": null,
+   "scope": null,
+   "seals_applied": [],
+   "seals_broken": []
+  },
+  "documents_checked": [],
+  "findings": [
+   {
+    "category": "QTY",
+    "decision": "added",
+    "fields": {
+     "quantity": "12",
+     "unit": "kg"
+    },
+    "id": "F1",
+    "infraction": true,
+    "left_for_risk_office": [],
+    "line_no": 2,
+    "material": true,
+    "provenance": {
+     "source": "officer"
+    },
+    "severity": "high",
+    "type": "QTY.003"
+   }
+  ],
+  "frozen_inputs_sha256": "22db2e512de18865e9580c4c9319efdcef690716edf772027bf83667e4899cc6",
+  "header": {
+   "active_seconds": 0,
+   "control_instructed": "documentary",
+   "control_performed": "documentary",
+   "controlling_decision_id": "41c4bb1f-43aa-41eb-9469-46937d70b7c6",
+   "decision_id": "41c4bb1f-43aa-41eb-9469-46937d70b7c6",
+   "declaration_id": "D-GOLD-3",
+   "declaration_version": 1,
+   "office": "NBO",
+   "officer": "officer-flo",
+   "official_language": "en",
+   "opened_at": "2026-12-08T15:35:31.129094+00:00",
+   "signed_at": "2026-12-08T15:35:31.142669+00:00",
+   "versions": {
+    "policy": 1,
+    "settings": 1,
+    "taxonomy": 1
+   }
+  },
+  "inspection_id": "6746d12d-e0cd-4ade-82be-4ea04cc2a6d7",
+  "intelligence": null,
+  "observations": null,
+  "reason_checks": {
+   "rule:R-9D9C9DA409@1": "confirmed"
+  },
+  "report_builder_version": 1,
+  "result": {
+   "code": "inconclusive",
+   "declared": true,
+   "infractions": [
+    "F1"
+   ],
+   "material": [
+    "F1"
+   ],
+   "note": "No answer.",
+   "reason": "analysis_inconclusive"
+  },
+  "revision": 1,
+  "supersedes": null,
+  "time_notes": []
+ },
+ "report_id": "3ca94bd4-d81c-42eb-80b1-64fd8abf0098",
+ "report_sha256": "8e9245e0c458023bf2d3b45bb40fcd24a6965d8ef401d7f339c1b3ffbffa7feb",
+ "scenario": "inconclusive",
+ "signature": {
+  "jws": "eyJhbGciOiJSUzI1NiIsImtpZCI6IjNRRW5YRHRfcTYtT3R6V3ZTTnlqUUVhNGl4ZjFhVkdFRU41Z0UyNURITTAiLCJ0eXAiOiJwb3J0b3JpdW0tcmVwb3J0K2p3cyJ9.eyJyZXBvcnRfaWQiOiIzY2E5NGJkNC1kODFjLTQyZWItODBiMS02NGZkOGFiZjAwOTgiLCJyZXBvcnRfc2hhMjU2IjoiOGU5MjQ1ZTBjNDU4MDIzYmYyZDNiNDViYjQwZmNkMjRhNjk2NWQ4ZWY0MDFkN2YzMzljMWIzZmZiZmZhN2ZlYiJ9.AhzBWqk2PGi2Vuc-JC-KR9sYo6TO3pZO5ZqcUZ_qIHBGJ2CIISdqVv2PhxjfLIY_vlz8WTs-NHifdIx5IY0qAb2Hpz75zd9fJRpiNRbL9kSoEP8VKRE4SzeCWQKq4CApLBoGf_pE7xMlHpVMpqdthDZlGdPP4pL69-ksRHKYpfvXl0TagZ_zpCeY41Mibsr9KrEeH1T0o57z5_f0edBpmHzibaOqlX9Sf3VWN6cJ1Ag0DfbAlxWaPgqvyAPsSGrJj8bRoTuEwXK2XQwsW_yStSUiSJuO1M4eIsNJnXouS9M3pt-DBSUdhGaCXDAcqQqxcHf7706RoUgwdbX2WsWEfA",
+  "key_id": "3QEnXDt_q6-OtzWvSNyjQEa4ixf1aVGEEN5gE25DHM0"
+ }
+}

@@ -1,0 +1,189 @@
+{
+ "frozen_inputs": {
+  "control_type": "documentary",
+  "controlling_decision_id": "99713e99-de64-42c7-8fff-4451c9ba5a8c",
+  "decision_id": "99713e99-de64-42c7-8fff-4451c9ba5a8c",
+  "declaration_id": "D-GOLD-1",
+  "declaration_version": 1,
+  "documents_checked": [],
+  "draft": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "ticked": false
+    }
+   ],
+   "corrections": [],
+   "corrections_made": 0,
+   "details": {
+    "control_performed": "documentary",
+    "declarant_acknowledged": null,
+    "declarant_present": null,
+    "documents_checked": [],
+    "intelligence": null,
+    "observations": null,
+    "samples": [],
+    "scan": null,
+    "scope": null,
+    "seals_applied": [],
+    "seals_broken": []
+   },
+   "dropped": [],
+   "findings": [
+    {
+     "decision": "added",
+     "fields": {
+      "quantity": "3",
+      "unit": "pcs"
+     },
+     "id": "F1",
+     "left_for_risk_office": [],
+     "line_no": 2,
+     "locked": [],
+     "provenance": {
+      "source": "officer"
+     },
+     "severity": "high",
+     "type": "QTY.003"
+    }
+   ],
+   "findings_made": 1,
+   "outcome": null,
+   "proposals": [],
+   "reason_checks": [
+    {
+     "answer": "confirmed",
+     "reason": "rule:R-9D9C9DA409@1"
+    }
+   ]
+  },
+  "head": {
+   "last_hash": "55df56a96fe44c911d3d65ecd008ed753f829bf285fc7bdd3c9c9046fd99f171",
+   "last_sequence": 3
+  },
+  "inspection_id": "fe489598-8b9d-479c-a01a-72383d778eb5",
+  "office": "NBO",
+  "opening": {
+   "note": null,
+   "officer_initiated": false,
+   "reason": "supervisor_instruction",
+   "via": "direct"
+  },
+  "revision": 2,
+  "signer": "officer-gus",
+  "supersedes": {
+   "reason": "The laboratory found undeclared goods.",
+   "report_id": "9c6bd8d0-814a-4da5-ac62-8027521b0618",
+   "report_sha256": "31bfd50c0196fadd2a6956d7bbe58487f50e2fffc19beddbd5141c7c490d3c78"
+  },
+  "times": {
+   "active_seconds": 0,
+   "notes": [],
+   "opened_at": "2026-12-08T15:35:31.146730+00:00",
+   "signed_at": "2026-12-08T15:35:31.154181+00:00"
+  },
+  "versions": {
+   "policy": 1,
+   "report_builder": 1,
+   "settings": 1,
+   "taxonomy": 1
+  }
+ },
+ "report": {
+  "ai_contributions": [],
+  "chain": {
+   "last_hash": "55df56a96fe44c911d3d65ecd008ed753f829bf285fc7bdd3c9c9046fd99f171",
+   "last_sequence": 3
+  },
+  "checklist": [
+   {
+    "item": "invoice",
+    "ticked": false
+   }
+  ],
+  "corrections": [],
+  "details": {
+   "declarant_acknowledged": null,
+   "declarant_present": null,
+   "samples": [],
+   "scan": null,
+   "scope": null,
+   "seals_applied": [],
+   "seals_broken": []
+  },
+  "documents_checked": [],
+  "findings": [
+   {
+    "category": "QTY",
+    "decision": "added",
+    "fields": {
+     "quantity": "3",
+     "unit": "pcs"
+    },
+    "id": "F1",
+    "infraction": true,
+    "left_for_risk_office": [],
+    "line_no": 2,
+    "material": true,
+    "provenance": {
+     "source": "officer"
+    },
+    "severity": "high",
+    "type": "QTY.003"
+   }
+  ],
+  "frozen_inputs_sha256": "e7a44d0458d8ed9da1e07cbf038e4d964818fca9f7b00d62a3131b448bd7623c",
+  "header": {
+   "active_seconds": 0,
+   "control_instructed": "documentary",
+   "control_performed": "documentary",
+   "controlling_decision_id": "99713e99-de64-42c7-8fff-4451c9ba5a8c",
+   "decision_id": "99713e99-de64-42c7-8fff-4451c9ba5a8c",
+   "declaration_id": "D-GOLD-1",
+   "declaration_version": 1,
+   "office": "NBO",
+   "officer": "officer-gus",
+   "official_language": "en",
+   "opened_at": "2026-12-08T15:35:31.146730+00:00",
+   "signed_at": "2026-12-08T15:35:31.154181+00:00",
+   "versions": {
+    "policy": 1,
+    "settings": 1,
+    "taxonomy": 1
+   }
+  },
+  "inspection_id": "fe489598-8b9d-479c-a01a-72383d778eb5",
+  "intelligence": null,
+  "observations": null,
+  "reason_checks": {
+   "rule:R-9D9C9DA409@1": "confirmed"
+  },
+  "report_builder_version": 1,
+  "result": {
+   "code": "irregularity",
+   "declared": false,
+   "infractions": [
+    "F1"
+   ],
+   "material": [
+    "F1"
+   ],
+   "note": null,
+   "reason": null
+  },
+  "revision": 2,
+  "supersedes": {
+   "reason": "The laboratory found undeclared goods.",
+   "report_id": "9c6bd8d0-814a-4da5-ac62-8027521b0618",
+   "report_sha256": "31bfd50c0196fadd2a6956d7bbe58487f50e2fffc19beddbd5141c7c490d3c78"
+  },
+  "time_notes": []
+ },
+ "report_id": "1537dc36-a4b8-4968-a226-7a5999b3daae",
+ "report_sha256": "57c515877a8f57597d9c33a8ef8cc8d31b218a5b51adac0cc5c3a27bf407ed7b",
+ "scenario": "revision",
+ "signature": {
+  "jws": "eyJhbGciOiJSUzI1NiIsImtpZCI6IjNRRW5YRHRfcTYtT3R6V3ZTTnlqUUVhNGl4ZjFhVkdFRU41Z0UyNURITTAiLCJ0eXAiOiJwb3J0b3JpdW0tcmVwb3J0K2p3cyJ9.eyJyZXBvcnRfaWQiOiIxNTM3ZGMzNi1hNGI4LTQ5NjgtYTIyNi03YTU5OTliM2RhYWUiLCJyZXBvcnRfc2hhMjU2IjoiNTdjNTE1ODc3YThmNTc1OTdkOWMzM2E4ZWY4Y2M4ZDMxYjIxOGE1YjUxYWRhYzBjYzVjM2EyN2JmNDA3ZWQ3YiJ9.XQWrpHH_orcJ9jipEphbrZTyL3pQ1fqjpVUfthi6USVvmOp0EhCvhMNstKvYBoztXw_kDGoKII2OLC1P1K0JCgUKjtb1rw5NPorHMpuyHVtKR1JcDI8abEeYXOeDiqLlz8qraj-zyMDryBlgTXUiQ_PQ1yd1xJvI2wiLo09P-9IgHr9KoCmovFU7JGE_UsClDftLCQWn5TyYAofzt24D4pZ6gOzA3GNUELmdjjq8ZMHKVT57OgLiewuv_bZ5nM6J2ZfAH15cEgezyK0JtCajkgLKO41HA0Bs4XbrZ5un5489djcxCPGBOBF4lx86JqMQ5ndUlZk7DW4Zuj5btWIfgg",
+  "key_id": "3QEnXDt_q6-OtzWvSNyjQEa4ixf1aVGEEN5gE25DHM0"
+ }
+}
