@@ -12,7 +12,7 @@ To propose a decision, copy `0000-template.md`, give it the next number, and ope
 | [0003](0003-composition-policy-as-data.md) | Composition policy as data |
 | [0004](0004-own-rule-expression-language.md) | Own rule expression language |
 | [0005](0005-secret-seeded-sampling.md) | Secret-seeded sampling for the random control group |
-| [0006](0006-outcomes-as-append-only-revisions.md) | Inspection outcomes as append-only revisions, with findings from a versioned taxonomy |
+| [0006](0006-outcomes-as-append-only-revisions.md) | Inspections captured on the go, AI proposals with provenance, and signed append-only reports |
 | [0007](0007-performance-against-the-control-group.md) | Rule and signal performance measured against the random control group |
 | [0008](0008-signals-and-aggregations-as-rule-inputs.md) | Plugin signals and aggregations over lines as rule inputs |
 | [0009](0009-assistant-protocol.md) | One streaming protocol for assistant plugins |

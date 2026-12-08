@@ -1,4 +1,4 @@
-# 0006. Inspection outcomes as append-only revisions, with findings from a versioned taxonomy
+# 0006. Inspections captured on the go, AI proposals with provenance, and signed append-only reports
 
 - Status: accepted
 - Date: 2026-12-08
@@ -6,44 +6,87 @@
 ## Context
 
 To learn whether a rule or a signal targets well, the core must know what each inspection found.
-An outcome is evidence: the measurement of every rule against the random control group rests on
-it, so it must not be rewritten silently. Officers do make mistakes, though, and need to correct
-what they recorded. Administrations also describe findings in their own words, and the vocabulary
-changes over time, so a finding recorded last year must still read correctly after a change.
+That record is evidence: the measurement of every rule against the random control group rests on
+it, so it must not be rewritten silently.
+
+Officers inspect in yards and warehouses, are interrupted, and have little time. They correct what
+they see on the declaration as they go. AI services and an assistant can propose findings and draft
+text, but the core's rule is that AI advises and a person decides (design rule 6). Administrations
+describe findings in their own words, aligned on WCO categories, and that vocabulary changes over
+time.
 
 The concept documents left open what values an inspection result can take (feature review, §D).
 
 ## Decision
 
-- An outcome belongs to a **decision**, that is, to one declaration version. The decision is what
-  ordered the control.
-- An outcome is never updated in place. A correction is a **new revision** that supersedes the
-  previous one. On PostgreSQL a trigger refuses updates and deletes, as it does for decisions.
-- Each revision names the **taxonomy version** it was recorded against. The taxonomy is a
-  versioned document, written by one person and approved by another, like the policy. The core
-  ships no taxonomy; an example aligned on WCO categories lives under `examples/`.
-- The result is **derived from the findings**: `irregularity` if any finding's type is marked as an
-  infraction, otherwise `compliant`. `inconclusive` and `not_performed` are entered explicitly with
-  a reason. Only `compliant` and `irregularity` count in statistics.
-- In 0.2 one verifier records and signs an outcome. Every revision is written to the audit log with
-  a hash of its content, and verifying a decision also checks its outcomes against those hashes.
+**An inspection is a draft until it is signed.**
+
+- It is opened on a **decision**, that is, on one declaration version. The decision is what
+  ordered the control. There is one open inspection per decision.
+- The draft is saved on the server after every change, and edits carry a version for optimistic
+  concurrency.
+- It holds the officer's **corrections** to the declaration (declared value and value found), the
+  **findings**, a **check of each reason** for the inspection (confirmed, not confirmed, not
+  checked), the inspection performed, a comment and an optional **intelligence signal**.
+
+**Every finding records where it came from.**
+
+- `source` is one of `correction`, `officer`, `assistant` or `plugin:<id>`.
+- `status` is `proposed`, `accepted` or `dismissed`.
+- A correction produces its finding through the **taxonomy's correction mappings**: data, not code.
+  The finding is accepted at once because the officer made the correction, and it can be removed.
+- A proposal from a plugin or from the assistant **always needs the officer's acceptance**.
+- Plugins add proposals to their signal answer as an optional field. The assistant streams them to
+  the officer's client, which posts them as the officer. Delegated tokens stay read-only.
+
+**Signing produces an immutable report.**
+
+- Open proposals must be accepted or dismissed first.
+- The result is **derived from the accepted findings**: `irregularity` if any finding's type is
+  marked as an infraction, otherwise `compliant`. `inconclusive` and `not_performed` are entered
+  explicitly, with a reason. Only `compliant` and `irregularity` count in statistics.
+- The **structured report** is built by a pure, deterministic function from the decision, the
+  inspection and the taxonomy's wording. It is stored as an outcome revision, and an audit entry
+  carries its hash, in the same transaction.
+- On PostgreSQL a trigger refuses updates and deletes on revisions.
+- A correction after signing reopens a draft from the last revision and produces a new revision.
+  Both are kept.
+
+**The taxonomy is versioned data.** It is written by one person and approved by another, like the
+policy. Each report names the taxonomy version it used. The core ships no taxonomy; an example
+aligned on WCO categories lives under `examples/`.
+
+In 0.2 one officer signs. The report names the officer, and for each finding who proposed it and
+who accepted it.
 
 ## Consequences
 
-- An outcome's history is complete: who recorded what, when, and what replaced it.
-- Changing the taxonomy never changes how an old outcome reads.
-- The result cannot contradict the findings, because it is computed from them.
-- Outcomes identify officers. 0.2 offers no aggregation by officer; any later one must first answer
+- Most findings come from what the officer already did. The final step is a review, not data entry.
+- The report cannot contradict its findings, and it reads the same after the taxonomy changes.
+- AI's contribution is visible in every report. Acceptance and dismissal rates per plugin can be
+  measured later.
+- Reason checks let analysts see whether each rule's hypothesis held, not only whether something was
+  found.
+- Plugin proposals live in the plugin-call record, outside the decision result, so replaying a
+  decision is unaffected.
+- Drafts are mutable working state. Only their opening, signing and abandoning are audited; the
+  signed report is the record.
+- Reports identify officers. 0.2 offers no aggregation by officer; any later one must first answer
   the legal question of monitoring staff performance (gap G15).
-- Four-eyes sign-off is not enforced yet; it arrives with verifier allocation.
+- Four-eyes sign-off, photo evidence and sending corrections back to the declaration system are not
+  in 0.2.
 
 ## Alternatives considered
 
+- **A form filled in at the end.** Simple to build, but slow, and officers forget or skip details.
+  It was the prototype's model.
+- **Letting plugins or the assistant write findings directly.** Fast, but it would let AI decide
+  what an inspection found, against design rule 6.
+- **Editable reports with an audit trail.** The audit log would show the change, but statistics
+  computed earlier would silently stop matching the rows.
 - **One outcome per declaration, across versions.** An amendment can change what was inspected, so
   the outcome would no longer match the decision that ordered the control.
-- **Editable outcomes with an audit trail.** The audit log would show the change, but statistics
-  computed earlier would silently stop matching the rows.
 - **A result entered by the officer, independent of the findings.** It invites contradictions
-  between the result and the findings, and it was the source of inconsistencies in the prototype.
-- **The taxonomy as code.** It would put one administration's vocabulary in the core, against
-  design rule 7.
+  between the result and the findings.
+- **Correction-to-finding rules in code.** Faster to write, but it would put one administration's
+  practice in the core, against design rule 7.
