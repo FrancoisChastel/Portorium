@@ -160,16 +160,50 @@ user's `roles`. The assistant can use it in two ways:
   settings, or mint another token. The core stops accepting it as soon as the assistant is
   disabled.
 
-What a delegated token sees of a decision is what its user would see. The core has two views:
+What a delegated token sees of a decision is what its user would see. The core has three views,
+and a caller gets the first one its permissions allow:
 
 | View | Contains | Needs |
 |---|---|---|
-| Summary | `id`, `declaration_id`, `declaration_version`, `channel`, `control_type`, `policy_version`, `decided_at` | `decisions:read` |
+| Officer | `id`, `declaration_id`, `declaration_version`, `decided_at`, `channel`, `control_type`, `reasons` and `services_unavailable` (below) | `decisions:instruct` |
 | Full | The summary plus the declaration snapshot, the baseline, the result (basis, rule hits with triggers, signals, random draw), the evaluated rule versions and the plugin calls | `decisions:inspect` |
+| Summary | `id`, `declaration_id`, `declaration_version`, `channel`, `control_type`, `policy_version`, `decided_at` | `decisions:read` |
 
-Officers (`verifier`), rule authors, rule approvers, administrators and auditors have both
-permissions, so an assistant acting for one of them receives the full view. Delegation never adds a
-permission: the token's rights are the user's own, restricted to reading.
+In the officer view, `reasons` lists the rule hits the policy defines, in their stored order, then
+the signals that met at least one threshold, by name. The `data` of a response looks like this:
+
+```json
+{
+  "id": "6f1c…",
+  "declaration_id": "D-2026-000001",
+  "declaration_version": 1,
+  "decided_at": "2026-06-15T09:30:02Z",
+  "channel": "orange",
+  "control_type": "documentary",
+  "reasons": [
+    {
+      "kind": "rule",
+      "rule_id": "R-1A2B3C4D5E",
+      "version": 1,
+      "title": "Footwear, chapter 64",
+      "triggers": [{ "field": "hs.chapter", "op": "equals", "expected": "64", "actual": "64" }]
+    },
+    { "kind": "signal", "signal": "ml-scorer.p_fraud", "plugin_id": "ml-scorer", "score": 0.5 }
+  ],
+  "services_unavailable": ["value-outlier"]
+}
+```
+
+`services_unavailable` names the plugins whose call did not succeed. The officer view never
+contains the baseline, the basis, the random draw, the seed, the evaluated rules, the declaration
+snapshot, or a reason's recommended channel, control type, mandatory flag or threshold, so an
+officer is not told which declarations are random checks (ADR 0013).
+
+Officers (`verifier`) have `decisions:instruct`. Rule authors, rule approvers, administrators and
+auditors have `decisions:inspect`. `decisions:instruct` takes precedence whatever other roles the
+user holds, so an assistant acting for an officer receives the officer view, and one acting for
+anyone else who may inspect receives the full view. Delegation never adds a permission: the token's
+rights are the user's own, restricted to reading.
 
 ## Assistants
 

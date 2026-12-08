@@ -9,6 +9,7 @@ calls for a channel, and the random control group. See
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -41,6 +42,11 @@ class SignalThreshold(_Frozen):
     at_least: Rate
     channel: Code
     control_type: Code
+
+    def met_by(self, signals: Mapping[str, float]) -> bool:
+        """An absent signal meets no threshold: it is not assumed low, nor high."""
+        score = signals.get(self.signal)
+        return score is not None and score >= self.at_least
 
 
 SEGMENT_SEPARATOR = ":"

@@ -11,7 +11,7 @@ EXPECTED = {
     "integrator": {P.DECISIONS_CREATE, P.DECISIONS_READ},
     "verifier": {
         P.DECISIONS_READ,
-        P.DECISIONS_INSPECT,
+        P.DECISIONS_INSTRUCT,
         P.PLUGINS_READ,
         P.PLUGINS_USE,
         P.OUTCOMES_READ,
@@ -98,11 +98,19 @@ def test_roles_combine() -> None:
     assert principal.has(P.AUDIT_READ)
 
 
-def test_integrator_is_the_only_decision_reader_that_cannot_inspect() -> None:
+def test_integrator_and_verifier_are_the_only_decision_readers_that_cannot_inspect() -> None:
     readers = {role for role, granted in EXPECTED.items() if P.DECISIONS_READ in granted}
     inspectors = {role for role, granted in EXPECTED.items() if P.DECISIONS_INSPECT in granted}
 
-    assert readers - inspectors == {"integrator"}
+    assert readers - inspectors == {"integrator", "verifier"}
+
+
+def test_only_the_verifier_is_instructed_and_it_cannot_also_inspect() -> None:
+    instructed = {role for role, granted in EXPECTED.items() if P.DECISIONS_INSTRUCT in granted}
+
+    assert instructed == {"verifier"}
+    assert P.DECISIONS_INSPECT not in EXPECTED["verifier"]
+    assert P.DECISIONS_VERIFY not in EXPECTED["verifier"]
 
 
 def test_delegated_principal_is_limited_to_reading_decisions_rules_policies_outcomes_settings() -> (
@@ -116,6 +124,7 @@ def test_delegated_principal_is_limited_to_reading_decisions_rules_policies_outc
     assert set(DELEGATED_PERMISSIONS) == {
         P.DECISIONS_READ,
         P.DECISIONS_INSPECT,
+        P.DECISIONS_INSTRUCT,
         P.RULES_READ,
         P.POLICIES_READ,
         P.OUTCOMES_READ,
@@ -129,6 +138,18 @@ def test_delegation_never_adds_a_permission_the_roles_lack() -> None:
     )
 
     assert {p for p in Permission if principal.has(p)} == {P.DECISIONS_READ}
+
+
+def test_token_delegated_by_a_verifier_keeps_the_officer_view_and_gains_no_full_view() -> None:
+    principal = Principal(
+        subject="someone", roles=frozenset({"verifier"}), delegated_plugin="legal-assistant"
+    )
+
+    assert {p for p in Permission if principal.has(p)} == {
+        P.DECISIONS_READ,
+        P.DECISIONS_INSTRUCT,
+        P.OUTCOMES_READ,
+    }
 
 
 def test_only_the_risk_admin_governs_the_taxonomy_and_every_role_but_the_integrator_reads_it() -> (

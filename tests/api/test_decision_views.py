@@ -2,6 +2,9 @@
 
 A connector can submit any declaration it likes. If it also saw the rule
 hits and the random draw, it could probe the rules and the control group.
+An officer is told why a declaration is controlled, and no decision route
+tells them whether the random control group selected it (ADR 0013), whatever
+other roles they hold.
 """
 
 from __future__ import annotations
@@ -46,6 +49,53 @@ FULL_ONLY = {
     "engine_version",
     "requested_by",
 }
+FULL = SUMMARY | FULL_ONLY
+INSTRUCTION = {
+    "id",
+    "declaration_id",
+    "declaration_version",
+    "decided_at",
+    "channel",
+    "control_type",
+    "reasons",
+    "services_unavailable",
+}
+READERS = [
+    (("integrator",), SUMMARY),
+    (("verifier",), INSTRUCTION),
+    (("rule_author",), FULL),
+    (("rule_approver",), FULL),
+    (("risk_admin",), FULL),
+    (("auditor",), FULL),
+    (("verifier", "rule_author"), INSTRUCTION),
+    (("verifier", "rule_approver"), INSTRUCTION),
+    (("verifier", "risk_admin"), INSTRUCTION),
+    (("verifier", "auditor"), INSTRUCTION),
+    (("integrator", "verifier"), INSTRUCTION),
+    (("integrator", "auditor"), FULL),
+]
+"""Every role, and the combinations where an officer also holds a role that may inspect."""
+CREATORS = [
+    (("integrator",), SUMMARY),
+    (("integrator", "verifier"), INSTRUCTION),
+    (("integrator", "auditor"), FULL),
+    (("integrator", "verifier", "auditor"), INSTRUCTION),
+]
+DELEGATORS = [
+    (("verifier",), INSTRUCTION),
+    (("verifier", "rule_author"), INSTRUCTION),
+    (("verifier", "auditor"), INSTRUCTION),
+    (("rule_author",), FULL),
+    (("rule_approver",), FULL),
+    (("risk_admin",), FULL),
+]
+"""Users who may obtain a delegated token (``plugins:use``), and the view their token gets."""
+
+
+def _name(roles: tuple[str, ...]) -> str:
+    return "+".join(roles)
+
+
 ASSISTANT = {
     "id": "legal-assistant",
     "kind": "assistant",
@@ -97,10 +147,10 @@ def test_connector_gets_the_same_summary_on_replay_by_id_and_in_the_list(
 
 @pytest.mark.parametrize(
     "headers",
-    [VERIFIER, AUTHOR, APPROVER, ADMIN, AUDITOR],
-    ids=["verifier", "rule_author", "rule_approver", "risk_admin", "auditor"],
+    [AUTHOR, APPROVER, ADMIN, AUDITOR],
+    ids=["rule_author", "rule_approver", "risk_admin", "auditor"],
 )
-def test_roles_that_handle_controls_see_the_full_decision(
+def test_roles_that_analyse_or_audit_controls_see_the_full_decision(
     client: TestClient, decided: dict[str, Any], headers: dict[str, str]
 ) -> None:
     by_id = data(client.get(f"/v1/decisions/{decided['id']}", headers=headers))
@@ -108,7 +158,7 @@ def test_roles_that_handle_controls_see_the_full_decision(
         client.get("/v1/decisions", params={"declaration_id": "D-2026-000001"}, headers=headers)
     )
 
-    assert set(by_id) == SUMMARY | FULL_ONLY
+    assert set(by_id) == FULL
     assert listed == by_id
     assert {key: by_id[key] for key in SUMMARY} == decided
     assert (by_id["baseline_channel"], by_id["baseline_control_type"]) == (
@@ -120,16 +170,48 @@ def test_roles_that_handle_controls_see_the_full_decision(
     assert by_id["declaration"]["importer"]["name"] == "Acme Trading"
 
 
-def test_caller_who_may_both_decide_and_inspect_gets_the_full_view_at_once(
-    client: TestClient,
+def test_officer_sees_the_raised_outcome_and_its_reason_but_not_what_the_rule_recommended(
+    client: TestClient, decided: dict[str, Any]
+) -> None:
+    response = client.get(f"/v1/decisions/{decided['id']}", headers=VERIFIER)
+
+    view = data(response)
+    assert set(view) == INSTRUCTION
+    assert (view["channel"], view["control_type"]) == ("red", "physical")
+    (reason,) = view["reasons"]
+    assert (reason["kind"], reason["title"]) == ("rule", "Footwear, chapter 64")
+    assert "orange" not in response.text
+    assert "documentary" not in response.text
+
+
+@pytest.mark.parametrize(("roles", "view"), READERS, ids=[_name(r) for r, _ in READERS])
+def test_reader_gets_one_view_by_id_and_in_the_list(
+    client: TestClient, decided: dict[str, Any], roles: tuple[str, ...], view: set[str]
+) -> None:
+    headers = bearer("someone", *roles)
+
+    by_id = client.get(f"/v1/decisions/{decided['id']}", headers=headers)
+    listing = client.get(
+        "/v1/decisions", params={"declaration_id": "D-2026-000001"}, headers=headers
+    )
+
+    assert set(data(by_id)) == view
+    assert data(listing) == [data(by_id)]
+
+
+@pytest.mark.parametrize(("roles", "view"), CREATORS, ids=[_name(r) for r, _ in CREATORS])
+def test_caller_who_decides_gets_its_view_at_once_and_on_replay(
+    client: TestClient, roles: tuple[str, ...], view: set[str]
 ) -> None:
     active_policy(client)
-    both = bearer("supervisor", "integrator", "verifier")
+    headers = bearer("supervisor", *roles)
 
-    response = client.post("/v1/decisions", json=declaration_payload(), headers=both)
+    created = client.post("/v1/decisions", json=declaration_payload(), headers=headers)
+    replayed = client.post("/v1/decisions", json=declaration_payload(), headers=headers)
 
-    assert response.status_code == 201
-    assert set(data(response)) == SUMMARY | FULL_ONLY
+    assert (created.status_code, replayed.status_code) == (201, 200)
+    assert set(data(created)) == view
+    assert data(replayed) == data(created)
 
 
 def _delegated(client: TestClient, user: dict[str, str]) -> dict[str, str]:
@@ -138,15 +220,20 @@ def _delegated(client: TestClient, user: dict[str, str]) -> dict[str, str]:
     return {"Authorization": f"Bearer {data(issued)['token']}"}
 
 
-def test_assistant_acting_for_a_verifier_sees_the_full_decision(
-    client: TestClient, decided: dict[str, Any]
+@pytest.mark.parametrize(("roles", "view"), DELEGATORS, ids=[_name(r) for r, _ in DELEGATORS])
+def test_assistant_acting_for_a_user_gets_that_users_view(
+    client: TestClient, decided: dict[str, Any], roles: tuple[str, ...], view: set[str]
 ) -> None:
     enabled_plugin(client, **ASSISTANT)
-    delegated = _delegated(client, VERIFIER)
+    delegated = _delegated(client, bearer("someone", *roles))
 
-    view = data(client.get(f"/v1/decisions/{decided['id']}", headers=delegated))
+    by_id = client.get(f"/v1/decisions/{decided['id']}", headers=delegated)
+    listing = client.get(
+        "/v1/decisions", params={"declaration_id": "D-2026-000001"}, headers=delegated
+    )
 
-    assert set(view) == SUMMARY | FULL_ONLY
+    assert set(data(by_id)) == view
+    assert data(listing) == [data(by_id)]
 
 
 def test_plain_connector_cannot_obtain_a_delegated_token_to_widen_its_view(
@@ -157,3 +244,11 @@ def test_plain_connector_cannot_obtain_a_delegated_token_to_widen_its_view(
     refused = client.post("/v1/plugins/legal-assistant/token", headers=INTEGRATOR)
 
     assert refused.status_code == 403
+
+
+def test_officer_still_may_not_verify_a_decision(
+    client: TestClient, decided: dict[str, Any]
+) -> None:
+    response = client.post(f"/v1/decisions/{decided['id']}/verify", headers=VERIFIER)
+
+    assert response.status_code == 403

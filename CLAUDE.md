@@ -55,8 +55,9 @@ persistence together.
 ## The kernel is pure
 
 `rules/expression.py`, `rules/features.py`, `rules/evaluator.py`, `decisions/policy.py`,
-`decisions/sampler.py` and `decisions/engine.py` take values and return values. They do no I/O, read
-no clock and hold no state. Keep them that way: it is what makes a past decision reproducible.
+`decisions/sampler.py`, `decisions/engine.py` and `decisions/reasons.py` take values and return
+values. They do no I/O, read no clock and hold no state. Keep them that way: it is what makes a past
+decision reproducible.
 Anything that needs the database, the network or the time belongs in a `service.py`.
 
 ## Design rules that are not up for negotiation
