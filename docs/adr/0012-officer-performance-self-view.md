@@ -1,6 +1,6 @@
 # 0012. An officer's own performance view, in balanced pairs, without ranking
 
-- Status: accepted
+- Status: accepted, deferred to 0.3 (plan revision 6)
 - Date: 2026-12-08
 
 ## Context
@@ -15,7 +15,7 @@ Measuring people is where systems like this do the most damage:
 - rankings breed cherry-picking.
 
 Two further constraints: figures must never reveal which declarations were random checks
-(ADR 0007, decision R0), and figures about employees are personal data, often covered by labour
+(ADR 0013), and figures about employees are personal data, often covered by labour
 law (gap G15).
 
 The best-documented customs experience is the Cameroon performance contracts. Their eight
@@ -53,6 +53,24 @@ offices' own medians over previous years.
 - **Off by default.** An administrator turns the view on once the administration has settled its
   legal basis, staff consultation, retention and a rule against disciplinary use without a separate
   process.
+
+## Deferred to 0.3, and why
+
+An independent review before release showed that, in 0.2, this view would distort what it
+measures:
+- **A de facto target.** "Problems found" next to the office's usual level would act as a target,
+  and push findings on random checks.
+- **Unfair figures.** Without allocation, they depend on which files an officer picked.
+- **Noise.** Figures on a few dozen inspections are noise without intervals.
+- **Legal question.** Collecting the data already raises the legal question.
+
+The view comes in 0.3, together with:
+- allocation;
+- a "goods presented" time;
+- intervals and minimum samples on each figure's own denominator;
+- a data-protection impact assessment template for administrations.
+
+In 0.2, an officer sees their own open inspections and what is waiting.
 
 ## Consequences
 

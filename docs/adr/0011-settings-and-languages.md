@@ -16,22 +16,23 @@ and that has to work without any integration.
 ## Decision
 
 - **Deployment settings are data in the core**, separate from the decision policy, because they
-  do not change any decision. They are read by everyone, changed by `risk_admin` (one person),
-  versioned, and every change is audited. They hold:
+  do not change any decision. They are read by everyone and versioned. A change is written by one
+  administrator and approved by a second, because the checklist, the inspection sections and the
+  report language change what reports contain. Every change is audited. They hold:
   - the languages enabled and the default;
   - for each channel and control type of the policy, a label and an instruction per language;
   - for each control type, the sections the inspection shows (documents, scanner result, physical
-    examination with its scopes);
-  - whether a scanner integration is switched on (off by default).
+    examination with its scopes) and a standard checklist;
+  - the official language in which reports are signed and printed.
 - **Everything a person reads is translatable.**
   - The console's text is in message catalogues.
   - The taxonomy's labels and summary templates exist per language.
   - Reports are generated in the officer's language, and their data form uses codes, not words.
   - English and French are complete from the start.
-- **Scanner integration follows the WCO Unified File Format (UFF).** A device connector posts a
-  scan result to an open inspection, referring to the UFF dataset, as a proposed finding with
-  evidence. The officer confirms or rejects it like any automatic finding. Without a connector,
-  the officer enters the result by hand.
+- **Scanner integration is deferred to 0.3.** It will follow the WCO Unified File Format (UFF),
+  whose version 3.0.0 technical specification was endorsed in draft by the WCO's technical experts
+  group in 2024. A device connector will post a scan result as a proposed finding with evidence. In
+  0.2, the officer enters the scan result by hand.
 
 ## Consequences
 
@@ -45,7 +46,8 @@ and that has to work without any integration.
 ## Alternatives considered
 
 - **Labels in the policy document.** Versioned with the policy, but every wording fix would need a
-  second approver and a new policy version, for something that never changes a decision.
+  new policy version, for something that never changes a decision.
+- **One-person changes.** Faster, but the checklist and report language shape signed reports.
 - **A configuration file per deployment.** Simple, but not audited, not editable from the console,
   and easy to let drift between environments.
 - **Vendor-specific scanner adapters in the core.** Faster for one vendor, but each vendor would
