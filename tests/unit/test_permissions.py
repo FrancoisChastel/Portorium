@@ -149,6 +149,7 @@ def test_token_delegated_by_a_verifier_keeps_the_officer_view_and_gains_no_full_
         P.DECISIONS_READ,
         P.DECISIONS_INSTRUCT,
         P.OUTCOMES_READ,
+        P.SETTINGS_READ,
     }
 
 
