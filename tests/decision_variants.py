@@ -131,9 +131,9 @@ def _variant_inputs() -> list[dict[str, Any]]:
     ]
 
 
-def variants() -> list[Decision]:
-    """One stored decision per variant, an hour apart, each under its own declaration except
-    the amendment, which is version 2 of the second variant's declaration."""
+def variants(apart: timedelta = timedelta(hours=1)) -> list[Decision]:
+    """One stored decision per variant, ``apart`` from the previous one, each under its own
+    declaration except the amendment, which is version 2 of the second variant's declaration."""
     decisions = []
     for number, inputs in enumerate(_variant_inputs(), start=1):
         signals = inputs.get("signals", {})
@@ -146,7 +146,7 @@ def variants() -> list[Decision]:
                 signals=signals,
                 calls=inputs.get("calls", [call("ml-scorer")] if signals else []),
                 policy_version=inputs.get("policy_version", BASE_POLICY),
-                decided_at=DECIDED_AT + timedelta(hours=number),
+                decided_at=DECIDED_AT + apart * number,
             )
         )
     return decisions
