@@ -20,7 +20,7 @@ from typing import Annotated, Literal
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from portorium.declarations.models import Declaration
+from portorium.declarations.models import MAX_LINE_ITEMS, Declaration
 
 CONTRACT_VERSION: Literal["1"] = "1"
 SIGNALS_PATH = "/v1/signals"
@@ -91,6 +91,35 @@ class Signal(BaseModel):
     explanations: list[Explanation] = Field(default_factory=list, max_length=20)
 
 
+MAX_PROPOSED_FINDINGS = 20
+_PRINTABLE = r"^[\x21-\x7E]{1,%d}$"
+ProposedType = Annotated[str, StringConstraints(pattern=_PRINTABLE % 32)]
+"""Printable ASCII; whether it names a finding type is checked when an inspection opens."""
+ProposedField = Annotated[str, StringConstraints(pattern=_PRINTABLE % 64)]
+ProposedValue = (
+    Annotated[str, StringConstraints(max_length=2000)]
+    | int
+    | Annotated[float, Field(allow_inf_nan=False)]
+)
+
+
+class ProposedFinding(BaseModel):
+    """A finding a signal provider proposes for the inspection of this declaration.
+
+    It is advice: an officer confirms or rejects it when the declaration is inspected. The type
+    and the pre-filled values are checked against the finding taxonomy in force then; what does
+    not fit is dropped and recorded (``docs/inspections.md``).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    type: ProposedType
+    prefill: dict[ProposedField, ProposedValue] = Field(default_factory=dict, max_length=40)
+    line_no: int | None = Field(default=None, ge=1, le=MAX_LINE_ITEMS)
+    confidence: Score | None = None
+    rationale: Annotated[str, StringConstraints(max_length=1000)] = ""
+
+
 class SignalResponse(BaseModel):
     """Returned by a signal provider. Unknown fields are ignored, so a plugin
     can add information without breaking older cores."""
@@ -100,3 +129,7 @@ class SignalResponse(BaseModel):
     contract_version: Literal["1"] = CONTRACT_VERSION
     model_version: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     signals: list[Signal] = Field(max_length=32)
+    proposed_findings: list[ProposedFinding] = Field(
+        default_factory=list, max_length=MAX_PROPOSED_FINDINGS
+    )
+    """Optional, added within contract version 1."""

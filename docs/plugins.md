@@ -122,6 +122,58 @@ The core refers to a signal as `<plugin id>.<signal name>`, for example
 `value-outlier.low_value_per_kg`. That is the name a decision policy uses in a threshold; see
 [decision-policy.md](decision-policy.md).
 
+### Proposed findings
+
+Since 0.2, a signal provider may also propose findings for the inspection of the declaration, in
+an optional `proposed_findings` list. This is an additive change within contract version 1: an
+older core ignores the field, and a plugin that does not send it changes nothing.
+
+```json
+{
+  "contract_version": "1",
+  "model_version": "value-outlier-0.2.0",
+  "signals": [{ "name": "low_value_per_kg", "score": 0.82 }],
+  "proposed_findings": [
+    {
+      "type": "VAL.001",
+      "prefill": { "declared_value": "10000", "estimated_correct_value": "35000" },
+      "line_no": 1,
+      "confidence": 0.7,
+      "rationale": "Value per kilogram is 71% below the reference for HS chapter 64."
+    }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `type` | Required. A finding type code of the administration's finding taxonomy ([outcomes.md](outcomes.md)), for example `VAL.001`: 1 to 32 printable ASCII characters |
+| `prefill` | Optional. Values for the type's fields, by field name: at most 40, names of 1 to 64 printable ASCII characters, values a string of at most 2,000 characters or a number. The line goes in `line_no`, not here |
+| `line_no` | Optional. The declaration line the finding is about, 1 to 999, for a line-level type |
+| `confidence` | Optional. Between 0 and 1 |
+| `rationale` | Optional. Why the plugin proposes it, at most 1,000 characters |
+
+At most 20 proposals are accepted per answer. An answer whose proposals break these rules does
+not match the contract: the call is recorded as `invalid_response`, and its signals are not used
+either, as for any other invalid answer.
+
+What the core does with them:
+
+- **They are stored with the decision, in the plugin's call record**
+  (`plugin_calls[].proposed_findings`), never in the decision's result. Replay does not read
+  them, so they cannot change how a decision verifies. The decision's audit entry hashes the call
+  records (`plugin_calls_sha256`), so a proposal changed afterwards is reported as a mismatch. A
+  call without proposals is stored exactly as before, and call records stored before 0.2 read as
+  having none.
+- **They are advice.** Nothing a plugin proposes is recorded as a finding until an officer
+  confirms it. When an inspection of the decision is opened, the proposals are checked against
+  the finding taxonomy in force then and copied into the inspection. A proposal of a type the
+  taxonomy does not have is dropped, and so is a pre-filled value for a field the type does not
+  declare or that does not fit the field. Everything dropped is recorded in the inspection. See
+  [inspections.md](inspections.md#automatic-findings).
+- **Only the full view of a decision shows them**, inside its plugin calls. Officers see them in
+  the inspection, never in the officer view of the decision.
+
 ### What a signal can and cannot do
 
 A signal never decides. The policy states at which score a signal warrants which channel, and a rule
@@ -289,7 +341,8 @@ repository and licence, and will gain a manifest and, where needed, a thin adapt
 
 - Signal providers are called synchronously within the decision. A service that needs minutes
   (document extraction) cannot yet deliver a late signal that re-evaluates a decision.
-- A signal is a score with explanations. It cannot yet carry a structured finding.
+- A signal is a score with explanations. Structured findings travel beside it, as proposals that
+  an officer confirms or rejects during the inspection; they never change the decision.
 - There is no event feed for plugins to subscribe to.
 - There is no user-interface extension point, because there is no console yet.
 

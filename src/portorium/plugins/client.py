@@ -13,16 +13,24 @@ import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    ValidationError,
+    model_serializer,
+)
 
 from portorium.declarations.models import Declaration
 from portorium.plugins.contract import (
     SIGNALS_PATH,
     PluginKind,
     PluginManifest,
+    ProposedFinding,
     SignalRequest,
     SignalResponse,
 )
@@ -50,6 +58,18 @@ class PluginCall(BaseModel):
     error: str | None = None
     dropped_signals: list[str] = Field(default_factory=list)
     """Signals the plugin returned without having declared them in its manifest."""
+    proposed_findings: list[ProposedFinding] = Field(default_factory=list)
+    """Findings the plugin proposed with its answer, for the inspection. Outside the decision
+    result, so they play no part in replay; ``plugin_calls_sha256`` in the audit entry covers
+    them. A record stored before they existed has none."""
+
+    @model_serializer(mode="wrap")
+    def _without_empty_proposals(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A call without proposals is stored exactly as before proposals existed."""
+        stored: dict[str, Any] = handler(self)
+        if not self.proposed_findings:
+            stored.pop("proposed_findings", None)
+        return stored
 
 
 class _Failure(Exception):
@@ -151,7 +171,12 @@ def _call(
         for signal in answer.signals
         if signal.name in manifest.signals
     }
-    return signals, record("ok", model_version=answer.model_version, dropped_signals=dropped)
+    return signals, record(
+        "ok",
+        model_version=answer.model_version,
+        dropped_signals=dropped,
+        proposed_findings=answer.proposed_findings,
+    )
 
 
 def _timed_out(manifest: PluginManifest, started: float) -> tuple[dict[str, float], PluginCall]:
