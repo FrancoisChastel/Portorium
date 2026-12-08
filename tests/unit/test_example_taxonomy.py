@@ -236,3 +236,26 @@ def test_french_summaries_put_no_elidable_word_before_a_value(example: TaxonomyD
     offending = [kind.code for kind in example.types if elidable.search(kind.summary["fr"])]
 
     assert offending == []
+
+
+def test_no_search_word_is_a_single_generic_word(example: TaxonomyDocument) -> None:
+    generic = {"documents", "other", "autre"}
+
+    found = [
+        (kind.code, word)
+        for kind in example.types
+        for words in kind.keywords.values()
+        for word in words
+        if word.casefold() in generic
+    ]
+
+    assert found == []
+
+
+def test_everyday_words_find_their_type(example: TaxonomyDocument) -> None:
+    words = {kind.code: {w for ws in kind.keywords.values() for w in ws} for kind in example.types}
+
+    assert {"undervalued", "too cheap"} <= words["VAL.001"]
+    assert {"hidden", "concealed", "not declared", "smuggled", "compartment"} <= words["QTY.003"]
+    assert {"unsigned", "non sign\u00e9"} <= words["PRC.003"]
+    assert {"do not match", "ne concordent pas"} <= words["PRC.002"]

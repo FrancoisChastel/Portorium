@@ -475,13 +475,23 @@
           "undervaluation",
           "under-invoicing",
           "low price",
-          "low declared value"
+          "low declared value",
+          "undervalued",
+          "too cheap",
+          "underpriced",
+          "price too low",
+          "value too low"
         ],
         "fr": [
           "sous-évaluation",
           "minoration de valeur",
           "sous-facturation",
-          "valeur déclarée trop basse"
+          "valeur déclarée trop basse",
+          "sous-évalué",
+          "trop bas",
+          "prix trop bas",
+          "valeur trop basse",
+          "sous-facturé"
         ]
       },
       "correctable_from": [
@@ -638,13 +648,21 @@
           "overvaluation",
           "over-invoicing",
           "money laundering",
-          "capital flight"
+          "capital flight",
+          "overvalued",
+          "inflated",
+          "inflated price",
+          "overpriced"
         ],
         "fr": [
           "surévaluation",
           "surfacturation",
           "blanchiment",
-          "fuite de capitaux"
+          "fuite de capitaux",
+          "surévalué",
+          "gonflé",
+          "prix gonflé",
+          "valeur gonflée"
         ]
       },
       "correctable_from": [
@@ -1108,13 +1126,17 @@
           "pro-forma invoice",
           "commercial invoice",
           "inconsistency",
-          "price difference"
+          "price difference",
+          "proforma",
+          "pro forma"
         ],
         "fr": [
           "facture pro forma",
           "facture commerciale",
           "incohérence",
-          "écart de prix"
+          "écart de prix",
+          "proforma",
+          "pro-forma"
         ]
       },
       "correctable_from": [],
@@ -1231,13 +1253,11 @@
       "keywords": {
         "en": [
           "valuation",
-          "customs value",
-          "other"
+          "customs value"
         ],
         "fr": [
           "valeur en douane",
-          "évaluation",
-          "autre"
+          "évaluation"
         ]
       },
       "correctable_from": [],
@@ -1318,13 +1338,19 @@
           "misclassification",
           "wrong HS code",
           "tariff classification",
-          "intentional"
+          "intentional",
+          "duty evasion",
+          "evade duty",
+          "deliberately misclassified"
         ],
         "fr": [
           "fausse déclaration d'espèce",
           "code SH erroné",
           "classement tarifaire",
-          "intentionnel"
+          "intentionnel",
+          "éluder les droits",
+          "évasion de droits",
+          "délibérément mal classé"
         ]
       },
       "correctable_from": [
@@ -1415,13 +1441,21 @@
           "wrong HS code",
           "classification error",
           "honest mistake",
-          "tariff classification"
+          "tariff classification",
+          "misclassified",
+          "wrong tariff",
+          "wrong classification",
+          "incorrect HS code"
         ],
         "fr": [
           "code SH erroné",
           "erreur de classement",
           "erreur de bonne foi",
-          "classement tarifaire"
+          "classement tarifaire",
+          "mal classé",
+          "mauvais tarif",
+          "mauvais classement",
+          "erreur de tarif"
         ]
       },
       "correctable_from": [
@@ -1719,13 +1753,11 @@
       "keywords": {
         "en": [
           "classification",
-          "HS code",
-          "other"
+          "HS code"
         ],
         "fr": [
           "classement tarifaire",
-          "code SH",
-          "autre"
+          "code SH"
         ]
       },
       "correctable_from": [],
@@ -1808,13 +1840,23 @@
           "false origin",
           "country of origin",
           "origin fraud",
-          "made in"
+          "made in",
+          "wrong origin",
+          "fake origin",
+          "mislabelled origin",
+          "mislabeled origin",
+          "false country of origin"
         ],
         "fr": [
           "fausse origine",
           "pays d'origine",
           "fraude à l'origine",
-          "fabriqué en"
+          "fabriqué en",
+          "mauvaise origine",
+          "origine erronée",
+          "fausse provenance",
+          "origine falsifiée",
+          "faux pays d'origine"
         ]
       },
       "correctable_from": [
@@ -2036,13 +2078,21 @@
           "transhipment",
           "circumvention",
           "routing",
-          "third country"
+          "third country",
+          "transshipment",
+          "transshipped",
+          "rerouted",
+          "re-routed",
+          "routed through"
         ],
         "fr": [
           "transbordement",
           "contournement",
           "itinéraire",
-          "pays tiers"
+          "pays tiers",
+          "transbordé",
+          "réacheminé",
+          "détour par un pays tiers"
         ]
       },
       "correctable_from": [],
@@ -2150,13 +2200,11 @@
       "keywords": {
         "en": [
           "origin",
-          "provenance",
-          "other"
+          "provenance"
         ],
         "fr": [
           "origine",
-          "provenance",
-          "autre"
+          "provenance"
         ]
       },
       "correctable_from": [],
@@ -2288,13 +2336,22 @@
           "short quantity",
           "shortfall",
           "missing goods",
-          "less than declared"
+          "less than declared",
+          "shortage",
+          "fewer than",
+          "fewer than declared",
+          "short shipped",
+          "missing cartons"
         ],
         "fr": [
           "manquant",
           "quantité inférieure",
           "déficit",
-          "moins que déclaré"
+          "moins que déclaré",
+          "en moins",
+          "manque",
+          "quantité manquante",
+          "cartons manquants"
         ]
       },
       "correctable_from": [
@@ -2436,13 +2493,19 @@
           "excess quantity",
           "surplus",
           "more than declared",
-          "overage"
+          "overage",
+          "extra units",
+          "more units",
+          "extra cartons"
         ],
         "fr": [
           "excédent",
           "quantité supérieure",
           "surplus",
-          "plus que déclaré"
+          "plus que déclaré",
+          "unités en plus",
+          "en trop",
+          "cartons en plus"
         ]
       },
       "correctable_from": [
@@ -2544,13 +2607,24 @@
           "undeclared goods",
           "concealment",
           "smuggling",
-          "hidden goods"
+          "hidden goods",
+          "hidden",
+          "concealed",
+          "not declared",
+          "smuggled",
+          "compartment",
+          "hidden compartment"
         ],
         "fr": [
           "marchandises non déclarées",
           "dissimulation",
           "contrebande",
-          "cache aménagée"
+          "cache aménagée",
+          "caché",
+          "dissimulé",
+          "non déclaré",
+          "introduit en fraude",
+          "compartiment"
         ]
       },
       "correctable_from": [
@@ -2780,13 +2854,11 @@
       "keywords": {
         "en": [
           "quantity",
-          "description",
-          "other"
+          "description"
         ],
         "fr": [
           "quantité",
-          "désignation",
-          "autre"
+          "désignation"
         ]
       },
       "correctable_from": [],
@@ -3573,13 +3645,11 @@
       "keywords": {
         "en": [
           "prohibition",
-          "restriction",
-          "other"
+          "restriction"
         ],
         "fr": [
           "prohibition",
-          "restriction",
-          "autre"
+          "restriction"
         ]
       },
       "correctable_from": [],
@@ -3644,13 +3714,21 @@
           "counterfeit",
           "trademark",
           "fake brand",
-          "brand infringement"
+          "brand infringement",
+          "knock-off",
+          "replica",
+          "fake goods",
+          "counterfeited"
         ],
         "fr": [
           "contrefaçon",
           "marque",
           "fausse marque",
-          "atteinte à la marque"
+          "atteinte à la marque",
+          "contrefait",
+          "produits contrefaits",
+          "copie de marque",
+          "imitation de marque"
         ]
       },
       "correctable_from": [],
@@ -3715,13 +3793,19 @@
           "piracy",
           "copyright",
           "pirated copy",
-          "unauthorised reproduction"
+          "unauthorised reproduction",
+          "pirated",
+          "bootleg",
+          "illegal copies"
         ],
         "fr": [
           "piratage",
           "droit d'auteur",
           "copie pirate",
-          "reproduction non autorisée"
+          "reproduction non autorisée",
+          "piraté",
+          "copie illicite",
+          "copies illégales"
         ]
       },
       "correctable_from": [],
@@ -3954,13 +4038,11 @@
       "keywords": {
         "en": [
           "intellectual property",
-          "IPR",
-          "other"
+          "IPR"
         ],
         "fr": [
           "propriété intellectuelle",
-          "DPI",
-          "autre"
+          "DPI"
         ]
       },
       "correctable_from": [],
@@ -4090,13 +4172,41 @@
           "drugs",
           "narcotics",
           "precursors",
-          "cocaine"
+          "cocaine",
+          "heroin",
+          "cannabis",
+          "marijuana",
+          "methamphetamine",
+          "fentanyl",
+          "opium",
+          "hashish",
+          "ecstasy",
+          "MDMA",
+          "khat",
+          "tramadol",
+          "captagon",
+          "amphetamines",
+          "ketamine"
         ],
         "fr": [
           "drogue",
           "stupéfiants",
           "précurseurs",
-          "cocaïne"
+          "cocaïne",
+          "héroïne",
+          "cannabis",
+          "marijuana",
+          "méthamphétamine",
+          "fentanyl",
+          "opium",
+          "haschisch",
+          "ecstasy",
+          "MDMA",
+          "khat",
+          "tramadol",
+          "captagon",
+          "amphétamines",
+          "kétamine"
         ]
       },
       "correctable_from": [],
@@ -4166,13 +4276,27 @@
           "weapons",
           "firearms",
           "ammunition",
-          "weapon parts"
+          "weapon parts",
+          "gun",
+          "pistol",
+          "rifle",
+          "handgun",
+          "revolver",
+          "shotgun",
+          "bullets",
+          "cartridges"
         ],
         "fr": [
           "armes",
           "armes à feu",
           "munitions",
-          "pièces d'armes"
+          "pièces d'armes",
+          "arme",
+          "pistolet",
+          "fusil",
+          "revolver",
+          "carabine",
+          "cartouches"
         ]
       },
       "correctable_from": [],
@@ -4440,13 +4564,17 @@
           "cash",
           "undeclared currency",
           "bearer instruments",
-          "money laundering"
+          "money laundering",
+          "cash not declared",
+          "undeclared cash",
+          "currency not declared"
         ],
         "fr": [
           "argent liquide",
           "espèces non déclarées",
           "instruments au porteur",
-          "blanchiment"
+          "blanchiment",
+          "argent liquide non déclaré"
         ]
       },
       "correctable_from": [],
@@ -4507,13 +4635,24 @@
           "cultural property",
           "antiquities",
           "artwork",
-          "heritage"
+          "heritage",
+          "antique",
+          "artefact",
+          "artifact",
+          "archaeological",
+          "relic",
+          "ancient object"
         ],
         "fr": [
           "biens culturels",
           "antiquités",
           "œuvres d'art",
-          "patrimoine"
+          "patrimoine",
+          "antiquité",
+          "objet ancien",
+          "artefact",
+          "archéologique",
+          "vestige"
         ]
       },
       "correctable_from": [],
@@ -4563,13 +4702,11 @@
       "keywords": {
         "en": [
           "security",
-          "safety",
-          "other"
+          "safety"
         ],
         "fr": [
           "sûreté",
-          "sécurité",
-          "autre"
+          "sécurité"
         ]
       },
       "correctable_from": [],
@@ -4739,13 +4876,21 @@
           "inconsistent documents",
           "contradiction",
           "document mismatch",
-          "discrepancy"
+          "discrepancy",
+          "inconsistent",
+          "do not match",
+          "does not match",
+          "inconsistency between documents"
         ],
         "fr": [
           "documents incohérents",
           "contradiction",
           "discordance",
-          "écart"
+          "écart",
+          "ne concordent pas",
+          "incohérent",
+          "ne correspondent pas",
+          "ne correspond pas"
         ]
       },
       "correctable_from": [],
@@ -4880,13 +5025,20 @@
           "signature",
           "unsigned document",
           "unauthorised signatory",
-          "stamp"
+          "stamp",
+          "unsigned",
+          "not signed",
+          "missing signature",
+          "no signature"
         ],
         "fr": [
           "signature",
           "document non signé",
           "signataire non habilité",
-          "cachet"
+          "cachet",
+          "non signé",
+          "sans signature",
+          "signature manquante"
         ]
       },
       "correctable_from": [],
@@ -5209,13 +5361,15 @@
       "keywords": {
         "en": [
           "procedure",
-          "documents",
-          "other"
+          "procedural",
+          "procedural irregularity",
+          "formality"
         ],
         "fr": [
           "procédure",
-          "documents",
-          "autre"
+          "irrégularité de procédure",
+          "vice de procédure",
+          "formalité"
         ]
       },
       "correctable_from": [],
@@ -5676,13 +5830,11 @@
       "keywords": {
         "en": [
           "behaviour",
-          "pattern",
-          "other"
+          "pattern"
         ],
         "fr": [
           "comportement",
-          "schéma",
-          "autre"
+          "schéma"
         ]
       },
       "correctable_from": [],
