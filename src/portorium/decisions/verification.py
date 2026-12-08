@@ -1,9 +1,11 @@
 """Verify a stored decision.
 
-Two independent checks:
+Three independent checks:
 
 * **binding** — the row, its policy and its rule versions still match the
   hashes written to the audit log when they were created;
+* **index** — the decision's rows in the decision index are exactly those
+  its stored result gives, so statistics count what was decided;
 * **replay** — the pure engine, run again on the stored snapshot, rule
   versions, signals and policy version, gives the stored result. Today's
   rules, plugins and policy play no part.
@@ -23,6 +25,7 @@ from portorium.decisions.policy import PolicyDocument
 from portorium.decisions.policy_orm import PolicyVersion
 from portorium.decisions.service import ENGINE_VERSION
 from portorium.declarations.models import Declaration
+from portorium.index.service import index_differences
 from portorium.rules.models import EffectiveRule
 from portorium.rules.orm import RuleVersion
 from portorium.rules.service import to_effective
@@ -97,12 +100,13 @@ def verify_decision(
 ) -> VerificationOut:
     """Report whether the stored decision is intact and reproducible.
 
-    Binding is checked first and does not need the seed, so a row cannot be
-    made unverifiable, and its tampering hidden, by editing its ``seed_id``.
-    Replay needs the seed the decision was drawn with; when a clean row
-    names another seed than the configured one, nothing more can be said.
+    Binding and the index are checked first and do not need the seed, so a
+    row cannot be made unverifiable, and its tampering hidden, by editing its
+    ``seed_id``. Replay needs the seed the decision was drawn with; when a
+    clean row names another seed than the configured one, nothing more can
+    be said.
     """
-    differences = binding_differences(session, decision)
+    differences = binding_differences(session, decision) + index_differences(session, decision)
     seed_available = decision.seed_id == seed_id
     if not differences and not seed_available:
         return VerificationOut(status="seed_unavailable", differences=[])
