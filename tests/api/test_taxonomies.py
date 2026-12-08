@@ -109,6 +109,20 @@ def test_approval_by_someone_else_activates_and_supersedes_the_previous_taxonomy
     assert data(client.get("/v1/taxonomies/active", headers=VERIFIER))["version"] == second
 
 
+def test_each_version_carries_the_fingerprint_of_its_document(client: TestClient) -> None:
+    created = data(client.post("/v1/taxonomies", json=taxonomy_payload(), headers=ADMIN))
+    version = created["version"]
+    approved = data(client.post(f"/v1/taxonomies/{version}/approve", headers=OTHER_ADMIN))
+
+    read = data(client.get(f"/v1/taxonomies/{version}", headers=VERIFIER))
+    active = data(client.get("/v1/taxonomies/active", headers=VERIFIER))
+    (listed,) = data(client.get("/v1/taxonomies", headers=VERIFIER))
+
+    expected = digest(read["document"])
+    for answer in (created, approved, read, active, listed):
+        assert answer["document_sha256"] == expected
+
+
 def test_author_cannot_approve_their_own_taxonomy(client: TestClient) -> None:
     version = _draft(client)
 

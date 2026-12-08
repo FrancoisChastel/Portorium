@@ -12,6 +12,7 @@ from portorium.envelope import Envelope, page_meta
 from portorium.errors import NotFound
 from portorium.outcomes import taxonomy_service as service
 from portorium.outcomes.taxonomy import TaxonomyDocument
+from portorium.outcomes.taxonomy_orm import TaxonomyVersion
 from portorium.outcomes.taxonomy_service import TaxonomySummaryOut, TaxonomyVersionOut
 from portorium.schemas import MAX_INT32, Comment, OptionalComment, PositiveId
 
@@ -23,8 +24,8 @@ Approver = Annotated[Principal, Depends(require(Permission.TAXONOMY_APPROVE))]
 Version = Annotated[PositiveId, Path()]
 
 
-def _out(taxonomy: object) -> Envelope[TaxonomyVersionOut]:
-    return Envelope(data=TaxonomyVersionOut.model_validate(taxonomy))
+def _out(taxonomy: TaxonomyVersion) -> Envelope[TaxonomyVersionOut]:
+    return Envelope(data=service.version_of(taxonomy))
 
 
 @router.post("", status_code=201)
