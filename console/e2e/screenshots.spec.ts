@@ -1,0 +1,68 @@
+import { test, type Page } from '@playwright/test';
+import { ensureDraft, INVALID_TAXONOMY, LANGS, signIn, WIDTHS, type Lang } from './support';
+
+/**
+ * Each screen at 1024 and 1440 pixels wide, in English and French, under e2e/screenshots/
+ * (ignored by git). They show the window as a person sees it, 900 pixels high.
+ */
+const DIRECTORY = 'e2e/screenshots';
+
+async function shoot(page: Page, name: string, lang: Lang, width: number) {
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: `${DIRECTORY}/${name}-${lang}-${width}.png` });
+}
+
+for (const lang of LANGS) {
+  for (const width of WIDTHS) {
+    test.describe(`${lang} at ${width}px`, () => {
+      test.use({ viewport: { width, height: 900 } });
+
+      test('sign-in, findings list and type detail', async ({ page }) => {
+        await page.goto('sign-in');
+        if (lang === 'fr') {
+          await page.getByRole('button', { name: 'Français' }).click();
+        }
+        await shoot(page, '01-sign-in', lang, width);
+
+        await signIn(page, 'M. Okafor', lang);
+        await page.goto('findings?type=VAL.001');
+        await page.getByRole('heading', { level: 2, name: /Under-valuation|Sous-évaluation/ }).waitFor();
+        await shoot(page, '02-findings', lang, width);
+
+        await page.goto(`findings?category=ORG&q=${lang === 'fr' ? 'origine' : 'origin'}&type=ORG.001`);
+        await page.getByRole('heading', { level: 2 }).filter({ hasText: /origin|origine/ }).first().waitFor();
+        await shoot(page, '03-findings-search', lang, width);
+      });
+
+      test('versions, review and upload', async ({ page, request }) => {
+        const draft = await ensureDraft(request);
+        await signIn(page, 'B. Silva', lang);
+
+        await page.goto('versions');
+        await page.getByRole('table').waitFor();
+        await shoot(page, '04-versions', lang, width);
+
+        await page.goto(`versions/${draft}?type=VAL.001`);
+        await page.getByRole('region', { name: /What changed|Modifications/ }).waitFor();
+        await shoot(page, '05-version-review', lang, width);
+
+        await page.getByRole('button', { name: /Sign out|Se déconnecter/ }).click();
+        await signIn(page, 'A. Novak', lang);
+        await page.goto(`versions/${draft}`);
+        await page.getByText(/You wrote this version|Vous avez rédigé cette version/).waitFor();
+        await shoot(page, '06-version-author', lang, width);
+
+        await page.goto('versions');
+        await page.getByRole('button', { name: /New version|Nouvelle version/ }).click();
+        await page.getByLabel(/JSON file|Fichier JSON/).setInputFiles({
+          name: 'findings.json',
+          mimeType: 'application/json',
+          buffer: Buffer.from(INVALID_TAXONOMY),
+        });
+        await page.getByRole('button', { name: /Create the draft|Créer le projet/ }).click();
+        await page.getByRole('alert').waitFor();
+        await shoot(page, '07-upload-problems', lang, width);
+      });
+    });
+  }
+}
