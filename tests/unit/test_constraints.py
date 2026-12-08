@@ -9,7 +9,15 @@ from sqlalchemy.orm import Session
 
 from portorium.rules import service as rules_service
 from portorium.rules.orm import RuleVersion
-from tests.support import AUTHOR, draft_rule, error, policy_row, rule_payload, rule_row
+from tests.support import (
+    AUTHOR,
+    draft_rule,
+    error,
+    policy_row,
+    rule_payload,
+    rule_row,
+    taxonomy_row,
+)
 
 
 @pytest.mark.parametrize(
@@ -49,6 +57,23 @@ def test_only_one_policy_can_be_active(session: Session) -> None:
     session.add_all([policy_row("active"), policy_row("superseded"), policy_row("draft")])
     session.flush()
     session.add(policy_row("active"))
+
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_only_one_taxonomy_can_be_active(session: Session) -> None:
+    session.add_all(
+        [
+            taxonomy_row("active"),
+            taxonomy_row("superseded"),
+            taxonomy_row("superseded"),
+            taxonomy_row("rejected"),
+            taxonomy_row("draft"),
+        ]
+    )
+    session.flush()
+    session.add(taxonomy_row("active"))
 
     with pytest.raises(IntegrityError):
         session.flush()
