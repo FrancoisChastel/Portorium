@@ -150,15 +150,6 @@ def _create_tables() -> None:
         sa.Column("last_hash", _HASH, nullable=False),
         sa.PrimaryKeyConstraint("id"),
         sa.ForeignKeyConstraint(["decision_id"], ["decisions.id"], name="fk_inspections_decision"),
-        sa.ForeignKeyConstraint(
-            ["taxonomy_version"], ["taxonomy_versions.version"], name="fk_inspections_taxonomy"
-        ),
-        sa.ForeignKeyConstraint(
-            ["settings_version"], ["settings_versions.version"], name="fk_inspections_settings"
-        ),
-        sa.ForeignKeyConstraint(
-            ["policy_version"], ["policy_versions.version"], name="fk_inspections_policy"
-        ),
     )
     op.create_table(
         "inspection_events",

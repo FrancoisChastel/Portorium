@@ -51,15 +51,11 @@ class Inspection(Base):
     opened_at: Mapped[datetime] = mapped_column(UTCDateTime)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
-    taxonomy_version: Mapped[int] = mapped_column(
-        Integer, ForeignKey("taxonomy_versions.version", name="fk_inspections_taxonomy")
-    )
-    settings_version: Mapped[int] = mapped_column(
-        Integer, ForeignKey("settings_versions.version", name="fk_inspections_settings")
-    )
-    policy_version: Mapped[int] = mapped_column(
-        Integer, ForeignKey("policy_versions.version", name="fk_inspections_policy")
-    )
+    taxonomy_version: Mapped[int] = mapped_column(Integer)
+    """Like a decision's policy version, the versions in force are not foreign keys: versions
+    are never removed (migrations 0001 to 0003), and the opening event records them too."""
+    settings_version: Mapped[int] = mapped_column(Integer)
+    policy_version: Mapped[int] = mapped_column(Integer)
     last_sequence: Mapped[int] = mapped_column(Integer)
     last_hash: Mapped[str] = mapped_column(String(_HASH))
 
