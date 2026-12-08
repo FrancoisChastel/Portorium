@@ -147,9 +147,10 @@ these does not hold is a valid vulnerability.
   decision, so a row rewritten consistently with itself is still reported as a mismatch.
 - On PostgreSQL, triggers refuse: any `UPDATE`, `DELETE` or `TRUNCATE` on the audit log and on
   decisions; any `DELETE` or `TRUNCATE` on rule versions, policy versions and taxonomy versions;
-  any change to the content of a rule version or the document of a taxonomy version that has left
-  draft; any change to a policy document. See the limits below for what these triggers do not
-  protect against.
+  any change to the content of a rule version that has left draft; any change to a policy document
+  or to a taxonomy document, even in draft; a taxonomy status change other than draft to active,
+  draft to rejected and active to superseded; and rewriting a taxonomy version's review. See the
+  limits below for what these triggers do not protect against.
 
 ### Data handling
 

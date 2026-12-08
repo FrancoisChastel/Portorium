@@ -170,9 +170,9 @@ references unknown, so the referencing rules stop firing, without a warning from
   cannot be predicted or avoided by resubmitting.
 - **Audit.** Each entry includes the hash of the previous one. Altering or removing an entry breaks
   the chain, which `GET /v1/audit/verify` detects. On PostgreSQL, triggers also refuse changes to
-  the audit log, to decisions, to published rule content, to policy documents and to taxonomy
-  documents that have left draft. Neither stops a role that owns the tables: it can remove the
-  triggers and rewrite the unkeyed chain consistently.
+  the audit log, to decisions, to published rule content, and to policy and taxonomy documents.
+  Neither stops a role that owns the tables: it can remove the triggers and rewrite the unkeyed
+  chain consistently.
 - **Limits.** No rate limiting and no circuit breaker around plugins; a slow plugin delays each
   decision up to its timeout; every write takes one lock on the audit head, which serialises
   writes; the interactive documentation is open in development mode.
