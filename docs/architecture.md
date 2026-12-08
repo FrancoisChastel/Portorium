@@ -130,27 +130,34 @@ A decision has three views, and each caller gets exactly one of them:
 | **Summary** | Decision and declaration identifiers, declaration version, channel, control type, policy version, time | `decisions:read` | a connector's `integrator` role |
 
 The officer view takes precedence: a caller holding `decisions:instruct` gets it on every route
-that returns a decision (creating, reading and listing), whatever other roles they hold, so an
-officer who is also a rule author still never sees the draw. Otherwise `decisions:inspect` gives
-the full view, and `decisions:read` alone the summary.
+that returns a decision (creating, reading and listing), whatever other roles they hold. Otherwise
+`decisions:inspect` gives the full view, and `decisions:read` alone the summary.
 
 - **A connector** can submit any declaration it likes. It learns the outcome, not which rule fired
   or whether the random control group selected it.
-- **An officer** learns what to check and why, but never whether a declaration was a random check
-  ([ADR 0013](adr/0013-officer-view-not-labelled.md)). The officer view holds no baseline, basis,
+- **An officer** learns what to check and why, but is not told whether a declaration was a random
+  check ([ADR 0013](adr/0013-officer-view-not-labelled.md)). The officer view holds no baseline, basis,
   random draw, seed, evaluated rules or declaration snapshot, and no reason's recommended channel,
   control type, mandatory flag or threshold: a recommendation below the outcome would reveal that
   the draw raised it. A signal that met several thresholds is one reason. The reasons are computed
   from the stored result and its policy version, and a rule hit the policy does not define is left
   out.
-- **What remains.** Under the composition algorithm a declaration reaches a stricter channel only
-  through a rule hit, a met threshold or the draw, so a controlled declaration shown with no reason
-  is a random check, and an attentive officer can tell. This is accepted and documented; the rest is
-  withheld.
-- **Not a decision view.** The audit log (`audit:read`) records each decision's baseline, and
-  verification (`decisions:verify`) can report differences in the stored result. Neither changes
-  with `decisions:instruct`: an officer who is also given the `auditor` or `risk_admin` role can
-  read a decision's baseline there.
+
+The officer view hides the draw. It does not make random checks undetectable, and two exposures are
+accepted and documented:
+
+- **Inference from the outcome.** Under the composition algorithm a declaration reaches a stricter
+  outcome only through a rule hit, a met threshold or the draw. An outcome stricter than its reasons
+  would usually give is therefore a hint of a random check, and a controlled declaration shown with
+  no reason is one. This cannot be closed without hiding the outcome, which the officer needs.
+- **Other roles.** A person who also holds a role that can read rules or policies (`rule_author`,
+  `rule_approver`, `risk_admin`, `auditor`), the audit log (`auditor`, `risk_admin`) or decision
+  verification (`auditor`, `risk_admin`) can reconstruct the baseline: a reason's rule version
+  gives its recommendation, the policy gives the random outcome, and the audit log records the
+  baseline itself. Those roles need these reads, so code cannot close this. The control is account
+  separation: officers have their own accounts, with only the `verifier` role. A token an officer
+  delegates reaches no more than the officer: from a `verifier`-only account it cannot read rules,
+  policies, the audit log or verification. `tests/api/test_officer_view.py` pins both.
 
 ## Governance of change
 

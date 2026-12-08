@@ -49,9 +49,9 @@ DecisionView = DecisionInstruction | DecisionOut | DecisionSummary
 
 
 def _view(session: Session, decision: Decision, principal: Principal) -> DecisionView:
-    """Officers get the officer view whatever other roles they hold, so an officer never sees
-    the random draw (ADR 0013). How a decision was reached is shown only to callers allowed to
-    inspect it; anyone else gets the outcome."""
+    """Officers get the officer view whatever other roles they hold, so no decision route shows
+    an officer the random draw (ADR 0013). How a decision was reached is shown only to callers
+    allowed to inspect it; anyone else gets the outcome."""
     if principal.has(Permission.DECISIONS_INSTRUCT):
         return service.instruction(session, decision)
     if principal.has(Permission.DECISIONS_INSPECT):

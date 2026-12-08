@@ -21,7 +21,7 @@ green, orange or red) and a **control type** (documentary, scanner, physical). T
 (which rule fired on which values, which signals counted, whether the random control group selected
 it) are stored with the decision and shown to the analysts and auditors allowed to inspect it, not
 to the system that submitted the declaration. Officers are told which rules fired and which signals
-counted, but never whether the random control group selected a declaration.
+counted, but not whether the random control group selected a declaration.
 
 The decision is composed from independent layers:
 

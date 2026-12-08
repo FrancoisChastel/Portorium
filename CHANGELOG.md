@@ -63,6 +63,10 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **`decisions:instruct` takes precedence over `decisions:inspect`.** A caller holding both, such as
   an officer who is also a rule author, gets the officer view. Delegated tokens may carry
   `decisions:instruct`.
+- **Upgrade note: give officer accounts only the `verifier` role.** Precedence covers the decision
+  routes only. Combined with `rule_author`, `rule_approver`, `risk_admin` or `auditor`, an account
+  can read rule versions, policies, the audit log or verification, and reconstruct the draw. See
+  `SECURITY.md`.
 - The quickstart's officer reads the officer view, and the auditor shows the random draw.
 
 ## [0.1.0] - Unreleased

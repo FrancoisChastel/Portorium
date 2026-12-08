@@ -2,8 +2,9 @@
 
 A connector can submit any declaration it likes. If it also saw the rule
 hits and the random draw, it could probe the rules and the control group.
-An officer is told why a declaration is controlled, but never whether the
-random control group selected it (ADR 0013), whatever other roles they hold.
+An officer is told why a declaration is controlled, and no decision route
+tells them whether the random control group selected it (ADR 0013), whatever
+other roles they hold.
 """
 
 from __future__ import annotations
