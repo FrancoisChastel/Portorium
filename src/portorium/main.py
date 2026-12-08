@@ -10,6 +10,7 @@ import httpx
 from fastapi import FastAPI
 
 from portorium.audit import api as audit_api
+from portorium.auth import dev_sign_in
 from portorium.auth.keys import PlatformKeys
 from portorium.auth.tokens import TokenVerifier
 from portorium.context import AppContext
@@ -73,6 +74,8 @@ def create_app(
     register_error_handlers(app)
     for router in _ROUTERS:
         app.include_router(router)
+    if settings.env == "development" and settings.auth_mode == "dev":
+        app.include_router(dev_sign_in.router)
     # Added last, so outermost: the request id and the 500 fallback wrap everything.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(RequestContextMiddleware)

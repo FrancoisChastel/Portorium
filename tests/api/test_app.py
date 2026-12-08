@@ -30,7 +30,8 @@ from tests.support import (
     rule_payload,
 )
 
-PUBLIC_PATHS = {"/health", "/ready", "/.well-known/jwks.json"}
+PUBLIC_PATHS = {"/health", "/ready", "/.well-known/jwks.json", "/v1/dev/sign-in"}
+"""The development sign-in route exists only with development sign-in, as in these tests."""
 DOCUMENTATION_PATHS = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 
 
