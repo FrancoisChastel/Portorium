@@ -286,8 +286,11 @@ Properties:
 - **Reproducible.** Anyone who holds the seed can recompute a past draw.
 - **Unpredictable.** Without the seed, nobody can tell whether a declaration will be selected.
 - **Stable across amendments.** The draw depends on the declaration identifier only, not on its
-  version or content. Amending a selected declaration does not unselect it, and resubmitting does
-  not give a second chance.
+  version or content, and resubmitting does not give a second chance. Each version is compared
+  with the rate of its own segment under the policy it is decided with: an amendment that keeps
+  the segment and the rate keeps the selection, but one that moves the declaration to a segment
+  with another rate, or a new policy with another rate, can change it. Statistics count each
+  declaration once, at one version; see the decision index in `architecture.md`.
 - **Independent of every other layer.** The draw is computed for every declaration, whether or not a
   rule fired or a signal was high. Nothing filters declarations before the draw.
 

@@ -43,6 +43,7 @@ decision policy, decisions and the audit log. Everything else is a plugin reache
 | `declarations` | The canonical declaration model. Connectors translate into it |
 | `rules` | Expression language, feature catalogue, evaluator; rule versions and their lifecycle |
 | `decisions` | Policy document, sampler and the pure engine; policy versions; stored decisions and replay |
+| `index` | The decision index: narrow append-only rows per decision, the control-group unit and daily counts |
 | `outcomes` | The finding taxonomy and its versions; see [outcomes.md](outcomes.md) |
 | `configuration` | Deployment settings: languages, labels, inspection sections and checklists, and their versions; see [settings.md](settings.md) |
 | `plugins` | Contract, registry, signal client, delegated tokens |
@@ -75,7 +76,7 @@ sequenceDiagram
     end
     A->>E: decide(declaration, rules, signals, policy, seed)
     E-->>A: outcome, baseline, basis, hits, random draw
-    A->>D: decision + audit entry (one transaction)
+    A->>D: decision + audit entry + index rows (one transaction)
     A-->>X: decision
 ```
 
@@ -92,7 +93,8 @@ sequenceDiagram
 5. **Random control group.** A draw is made for every declaration, from its id and a secret seed.
    A selected declaration is raised to at least the sampling channel. The outcome it would otherwise
    have had is kept as the baseline, so the control group can be analysed without bias.
-6. **Persistence.** The decision and its audit entry are written in one transaction.
+6. **Persistence.** The decision, its audit entry and its rows in the decision index are written in
+   one transaction.
 
 The exact algorithm is specified in [decision-policy.md](decision-policy.md) and the rule semantics
 in [rule-language.md](rule-language.md).
@@ -109,16 +111,19 @@ in [rule-language.md](rule-language.md).
 | Outcome, baseline, basis, rule hits with triggers | The rationale shown to an officer or an auditor |
 | Engine version | Which code produced it |
 
-`POST /v1/decisions/{id}/verify` makes two checks and reports every difference it finds:
+`POST /v1/decisions/{id}/verify` makes three checks and reports every difference it finds:
 
 - **Binding.** When a decision is written, hashes of its snapshot, result, evaluated rule versions
   and plugin calls go into its audit entry, with its outcome, policy version and seed identifier.
   The audit entries of a policy and of a rule version carry a hash of their content. Verification
   recomputes these from the stored rows. A row that was changed afterwards no longer matches, even
   when it was changed consistently with itself.
+- **Index.** The decision's rows in the [decision index](#the-decision-index) are derived again
+  from the stored decision and must be exactly the rows stored. A missing, extra or different row
+  is reported as a difference named `index.<table>`.
 - **Replay.** The engine is run again on the stored inputs and must give the stored result. This
   needs the seed the decision was drawn with; when another seed is configured the answer is
-  `seed_unavailable`, unless the binding check already found a difference.
+  `seed_unavailable`, unless the binding or index check already found a difference.
 
 ### Who sees what
 
@@ -128,6 +133,53 @@ role has. The **full** view adds everything in the table above and needs `decisi
 officers, rule authors, approvers, administrators and auditors have. A system that can submit any
 declaration it likes therefore learns the outcome, not which rule fired or whether the random
 control group selected it.
+
+## The decision index
+
+Statistics need to count decisions by segment, rule version or signal without opening the JSON of
+every stored decision. The index holds the same facts in narrow, append-only tables, written in
+the transaction that stores the decision.
+
+| Table | One row per | Holds |
+|---|---|---|
+| `rule_sets` | Distinct set of rule versions evaluated together | Its members, keyed by the SHA-256 of the sorted list. Shared by every decision that evaluated that set, and inserted only if missing |
+| `decision_facts` | Decision | Declaration id and version, `decided_at`, policy version, rule set, the draw's `segment`, `rate` and `selected`, the baseline and final channel and control type, the basis layer |
+| `decision_rule_hits` | Rule hit | Rule id and version, recommended channel and control type, `mandatory`. Hits outside the policy's vocabulary are included |
+| `decision_signal_scores` | Score received, signal the policy expected and did not get, or plugin call that gave neither | Plugin id, signal, score (none when not received), the plugin call's status (none when it was not called), and whether the score met a threshold of the decision's policy |
+
+Every row follows from the stored decision and its policy's signal thresholds through one pure
+function, `index_rows`. The live writer and verification call it; migration 0004 carries a frozen
+copy that backfills decisions stored before the index existed, and a test checks that both give
+the same rows. Indexes serve the queries statistics make: facts by `decided_at`, by segment and by
+declaration, hits by rule version, scores by signal.
+
+### The unit of the control group
+
+The draw is `HMAC-SHA256(seed, declaration_id)`: every version of a declaration gets the same draw
+under the same seed. A version is selected when the draw is below the rate of its own segment
+under the policy it was decided with. So an amendment that changes a field the policy segments by,
+or a policy that changes the rate, can select one version and not another; a new seed gives a new
+draw. An amended declaration must still count once. `control_group(session, as_of)` returns one row
+per declaration whose **unit version** was selected: the version that was inspected when there is
+one (inspections are recorded from 0.2's P2, which supplies them through a typed parameter), and
+otherwise the highest version decided by `as_of`. Its segment and rate are that version's.
+
+### Daily counts and `as_of`
+
+`portorium index aggregate --through YYYY-MM-DD` counts, for each closed UTC day not counted yet,
+the decisions by policy version, rule set, segment, selection, channel and control type, and the
+hits and selected hits by rule version. A day closes ten minutes after it ends, so that decisions
+taken just before midnight, which are timed before their plugins answer, are written first. A
+day's counts are written once with its row in `daily_count_days` and never changed, so the command
+can run again safely.
+
+Every statistic takes `as_of`. It adds the counts of the counted days that ended by `as_of` and
+counts the facts for everything else, which gives exactly what counting the facts alone gives;
+a test holds the two equal. Because every table is append-only and every fact carries its
+`decided_at`, a figure for a past `as_of` can be computed again later and gives the same answer,
+once the decisions in flight at that moment have been written: a decision is timed before its
+plugins answer, so for up to the longest plugin timeout (30 seconds at most) after `as_of`.
+Daily counts are per decision; the control group is per declaration and is read from the facts.
 
 ## Governance of change
 
@@ -171,8 +223,8 @@ references unknown, so the referencing rules stop firing, without a warning from
   cannot be predicted or avoided by resubmitting.
 - **Audit.** Each entry includes the hash of the previous one. Altering or removing an entry breaks
   the chain, which `GET /v1/audit/verify` detects. On PostgreSQL, triggers also refuse changes to
-  the audit log, to decisions, to published rule content, and to policy, taxonomy and settings
-  documents. Neither stops a role that owns the tables: it can remove the triggers and rewrite the
+  the audit log, to decisions, to the decision index and its daily counts, to published rule
+  content, and to policy, taxonomy and settings documents. Neither stops a role that owns the tables: it can remove the triggers and rewrite the
   unkeyed chain consistently.
 - **Limits.** No rate limiting and no circuit breaker around plugins; a slow plugin delays each
   decision up to its timeout; every write takes one lock on the audit head, which serialises
@@ -256,8 +308,33 @@ erDiagram
         json document
         string status
     }
+    DECISION_FACT {
+        string decision_id PK
+        string segment
+        bool selected
+        string rule_set_id
+    }
+    RULE_SET {
+        string id PK
+        json rules
+    }
+    DECISION_RULE_HIT {
+        string decision_id PK
+        string rule_id PK
+        int version PK
+    }
+    DECISION_SIGNAL_SCORE {
+        string decision_id PK
+        int position PK
+        string signal
+        float score
+    }
     POLICY_VERSION ||--o{ DECISION : "decided under"
     RULE_VERSION }o--o{ DECISION : "evaluated in"
+    DECISION ||--|| DECISION_FACT : "indexed as"
+    RULE_SET ||--o{ DECISION_FACT : "evaluated"
+    DECISION ||--o{ DECISION_RULE_HIT : "hit by"
+    DECISION ||--o{ DECISION_SIGNAL_SCORE : "scored by"
 ```
 
 ## Deployment

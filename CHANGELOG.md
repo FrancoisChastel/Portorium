@@ -70,11 +70,44 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **Example settings.** `examples/settings/settings-v1.json`: labels and instructions in English
   and French for the example policy's channels and control types, the sections of each control
   type, and standard checklists for documentary, scanner and physical controls.
+- **Decision index.** Every decision now writes, in the transaction that stores it, narrow
+  append-only rows that statistics can query: a fact row (declaration and version, `decided_at`,
+  policy version, rule set, the draw's segment, rate and selection, baseline and final channel and
+  control type, basis layer), one row per rule hit, and one row per score received, signal
+  expected but not received, or plugin call that gave neither, with the call's status and whether
+  a threshold was met. Sets of rule versions evaluated together are stored once in `rule_sets`.
+  See "The decision index" in `docs/architecture.md`.
+- **Database migration 0004.** The tables `rule_sets`, `decision_facts`, `decision_rule_hits`,
+  `decision_signal_scores`, `daily_count_days`, `daily_decision_counts` and
+  `daily_rule_hit_counts`. On PostgreSQL, triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` on all
+  seven. **The upgrade backfills the index of every decision already stored**, in batches of
+  1,000, within the migration's transaction. On a shared development machine with PostgreSQL 17 on
+  the same host it indexed 50,000 decisions in 4 to 6 seconds and 200,000 in 45 seconds, between
+  4,500 and 13,000 decisions a second depending on load: plan for one to four minutes per million
+  decisions. Stop the service while it runs: a decision that an older version writes during the
+  backfill gets no index rows, and verification then reports it as a mismatch.
+- **Control-group unit.** The control group counts each declaration once, at the version that was
+  inspected or else at the highest version decided by `as_of`, and with that version's segment,
+  rate and selection.
+- **Daily counts.** `portorium index aggregate --through YYYY-MM-DD` counts decisions (by policy
+  version, rule set, segment, selection, channel and control type) and rule hits (with the hits
+  the random draw also selected) for every closed UTC day not counted yet. A day closes ten
+  minutes after midnight UTC, is counted once and never changed, and the command is safe to run
+  again. Statistics take `as_of` and give the same figures whether or not days were counted.
 
 ### Changed
 
 - Tokens delegated to an assistant can also read the finding taxonomy (`outcomes:read`) and the
   deployment settings (`settings:read`), within what the user's own roles allow.
+- `POST /v1/decisions/{id}/verify` makes a third check: a decision's rows in the decision index
+  must be exactly those its stored result gives. A missing, extra or different row is a
+  `mismatch`, with differences named `index.rule_set`, `index.decision_facts`,
+  `index.decision_rule_hits`, `index.decision_signal_scores`, or `index.inputs` when the decision's
+  policy cannot be read. A decision whose stored result was rewritten now also reports the index
+  rows that no longer match it.
+- `docs/decision-policy.md` now states that an amendment keeps its draw but is selected against
+  the rate of its own segment, so it can change selection when it changes segment or rate. The
+  behaviour is that of 0.1.
 
 ## [0.1.0] - Unreleased
 

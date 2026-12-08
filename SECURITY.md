@@ -131,7 +131,10 @@ these does not hold is a valid vulnerability.
 
 - Selection is `HMAC-SHA256(seed, declaration id)` compared with the sampling rate. Without the seed
   a selection cannot be predicted, and resubmitting or amending a declaration does not change its
-  draw.
+  draw. Each version is compared with the rate of its own segment under the policy it is decided
+  with, so an amendment that moves a declaration to a segment with another rate can change whether
+  that version is selected. Statistics count each declaration once, at the version inspected or
+  else the latest one.
 - The seed is a secret of at least 32 bytes. A decision records the seed's public identifier
   (`PORTORIUM_SAMPLING_SEED_ID`), never the seed.
 - Declaration identifiers are restricted to plain ASCII letters, digits and `. _ / : -`, so an
@@ -149,9 +152,14 @@ these does not hold is a valid vulnerability.
   identifier. The entries of a policy, a taxonomy, a settings version and a rule version record a
   hash of their content. `POST /v1/decisions/{id}/verify` compares the stored rows with those
   hashes before it replays the decision, so a row rewritten consistently with itself is still
-  reported as a mismatch.
+  reported as a mismatch. It also derives the decision's rows in the decision index again and
+  reports any index row that is missing, extra or different, so statistics cannot be skewed by
+  editing the index alone.
 - On PostgreSQL, triggers refuse:
   - any `UPDATE`, `DELETE` or `TRUNCATE` on the audit log and on decisions;
+  - any `UPDATE`, `DELETE` or `TRUNCATE` on the decision index (`rule_sets`, `decision_facts`,
+    `decision_rule_hits`, `decision_signal_scores`) and on the daily counts (`daily_count_days`,
+    `daily_decision_counts`, `daily_rule_hit_counts`);
   - any `DELETE` or `TRUNCATE` on rule versions, policy versions, taxonomy versions and settings
     versions;
   - any change to the content of a rule version that has left draft;
@@ -227,11 +235,11 @@ Before a deployment handles real declarations:
 - [ ] **Production mode.** Set `PORTORIUM_ENV=production`. The service then refuses development
       sign-in, a non-PostgreSQL database and a missing signing key.
 - [ ] **PostgreSQL, with two roles.** Apply migrations with `portorium db upgrade` as a role that
-      owns the tables; this also installs the triggers that protect the audit log, decisions, rule
-      versions, policy versions, taxonomy versions and settings versions. Run the service as a
-      different role that does not own them and has only the grants it needs. A role that owns the
-      tables can remove the triggers. Restrict who else can connect to the database, and back it
-      up.
+      owns the tables; this also installs the triggers that protect the audit log, decisions, the
+      decision index and its daily counts, rule versions, policy versions, taxonomy versions and
+      settings versions. Run the service as a different role that does not own them and has only
+      the grants it needs. A role that owns the tables can remove the triggers. Restrict who else
+      can connect to the database, and back it up.
 - [ ] **Anchor the audit log outside the database.** On a schedule, store the latest audit entry's
       sequence number and hash somewhere the database administrators cannot write. Compare on the
       next run.
