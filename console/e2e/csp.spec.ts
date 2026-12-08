@@ -7,7 +7,9 @@ import { API } from './support';
  */
 test('the built console works under the content security policy', async ({ page, request }) => {
   const served = await request.get(`${API}/console/`);
-  test.skip(served.status() !== 200, 'No build is served: run `npm run build`, then `make dev`.');
+  // Locally, `make dev` may run without a build; in CI the build must be there.
+  test.skip(!process.env.CI && served.status() !== 200, 'No build is served: run `npm run build`, then `make dev`.');
+  expect(served.status(), 'the API must serve the built console').toBe(200);
   expect(served.headers()['content-security-policy']).toContain("script-src 'self'");
 
   const refused: string[] = [];

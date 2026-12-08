@@ -2,12 +2,11 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 /** The API that `make dev` starts. */
 export const API = process.env.PORTORIUM_API_URL ?? 'http://127.0.0.1:18080';
-export const WIDTHS = [1024, 1440] as const;
+export const WIDTHS = [768, 1024, 1440] as const;
 export const LANGS = ['en', 'fr'] as const;
 export type Lang = (typeof LANGS)[number];
 
-const NAMES = { 'A. Novak': 'admin-a', 'B. Silva': 'admin-b', 'M. Okafor': 'officer-m' } as const;
-export type Person = keyof typeof NAMES;
+export type Person = 'A. Novak' | 'B. Silva' | 'M. Okafor';
 
 /** Sign in through the development sign-in page, in `lang`. */
 export async function signIn(page: Page, person: Person, lang: Lang = 'en'): Promise<void> {

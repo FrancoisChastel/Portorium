@@ -2,14 +2,15 @@ import { test, type Page } from '@playwright/test';
 import { ensureDraft, INVALID_TAXONOMY, LANGS, signIn, WIDTHS, type Lang } from './support';
 
 /**
- * Each screen at 1024 and 1440 pixels wide, in English and French, under e2e/screenshots/
- * (ignored by git). They show the window as a person sees it, 900 pixels high.
+ * Each screen at 768, 1024 and 1440 pixels wide, in English and French, under e2e/screenshots/
+ * (ignored by git). They show the window as a person sees it, 900 pixels high; the review of a
+ * draft is also captured whole.
  */
 const DIRECTORY = 'e2e/screenshots';
 
-async function shoot(page: Page, name: string, lang: Lang, width: number) {
+async function shoot(page: Page, name: string, lang: Lang, width: number, fullPage = false) {
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: `${DIRECTORY}/${name}-${lang}-${width}.png` });
+  await page.screenshot({ path: `${DIRECTORY}/${name}-${lang}-${width}.png`, fullPage });
 }
 
 for (const lang of LANGS) {
@@ -45,6 +46,9 @@ for (const lang of LANGS) {
         await page.goto(`versions/${draft}?type=VAL.001`);
         await page.getByRole('region', { name: /What changed|Modifications/ }).waitFor();
         await shoot(page, '05-version-review', lang, width);
+        if (width === 1440) {
+          await shoot(page, '05-version-review-full', lang, width, true);
+        }
 
         await page.getByRole('button', { name: /Sign out|Se déconnecter/ }).click();
         await signIn(page, 'A. Novak', lang);
