@@ -245,3 +245,96 @@ def test_nothing_inspected_gives_nothing_to_compare() -> None:
     result = quality([], CONFIG)
 
     assert (result.network, result.offices, result.folded, result.officers) == (None, (), (), 0)
+
+
+def _check(office: str, officer: str, checked: bool, seconds: float, control: str) -> Inspected:
+    return replace(
+        BASE,
+        office=office,
+        officer=officer,
+        kind="random" if checked else "targeted",
+        control_type=control,
+        active_seconds=seconds,
+    )
+
+
+def _offices(offices: dict[str, int], control: str = "documentary") -> list[Inspected]:
+    """80 checks per officer, half random, at ``control``."""
+    return [
+        _check(office, f"{office}-{officer}", number % 2 == 0, 900.0, control)
+        for office, officers in offices.items()
+        for officer in range(officers)
+        for number in range(80)
+    ]
+
+
+def _cell(group: QualityGroup | None, control_type: str) -> ControlQuality | None:
+    if group is None:
+        return None
+    found = [item for item in group.by_control_type if item.control_type == control_type]
+    return found[0] if found else None
+
+
+def test_a_control_type_one_officer_works_alone_is_withheld_in_the_office_and_the_network() -> None:
+    """The re-review's probe F: offices of 6 officers, where only A-0 performs physical checks."""
+    inspected = _offices({"A": 6, "B": 6}) + [
+        _check("A", "A-0", number % 2 == 0, 200.0 if number % 2 == 0 else 950.0, "physical")
+        for number in range(80)
+    ]
+
+    result = quality(inspected, CONFIG)
+
+    office_a = next(item.figures for item in result.offices if item.office == "A")
+    for physical in (_cell(office_a, "physical"), _cell(result.network, "physical")):
+        assert physical is not None
+        assert (physical.random, physical.targeted) == (None, None)
+        assert physical.active_seconds.random is None
+        assert physical.active_seconds.withheld == ("random", "targeted")
+    documentary = _cell(office_a, "documentary")
+    assert documentary is not None
+    assert documentary.active_seconds.withheld == ()
+
+
+def test_a_folded_offices_lone_officer_is_not_shown_in_the_network_row() -> None:
+    """Probe F2: the only physical checks are D-0's, D being folded into the network."""
+    inspected = _offices({"A": 6, "B": 6, "C": 3, "D": 2}) + [
+        _check("D", "D-0", number % 2 == 0, 222.0, "physical") for number in range(80)
+    ]
+
+    result = quality(inspected, CONFIG)
+
+    physical = _cell(result.network, "physical")
+    assert physical is not None
+    assert physical.active_seconds.random is None
+    assert physical.active_seconds.withheld == ("random", "targeted")
+
+
+def test_cells_of_a_control_type_are_folded_until_the_rest_has_five_officers() -> None:
+    """Three offices of 6 officers; at physical, A and B have 5 officers each and C 2. C's physical
+    cell is withheld, and so must be one of A's and B's, or the network minus them gives C's."""
+    inspected = _offices({"A": 6, "B": 6, "C": 6})
+    for office, officers in (("A", 5), ("B", 5), ("C", 2)):
+        inspected += [
+            _check(office, f"{office}-{officer}", number % 2 == 0, 600.0, "physical")
+            for officer in range(officers)
+            for number in range(40)
+        ]
+
+    result = quality(inspected, CONFIG)
+
+    shown = [
+        item.office
+        for item in result.offices
+        if (cell := _cell(item.figures, "physical")) is not None
+        and cell.active_seconds.withheld == ()
+    ]
+    assert len(shown) == 1
+    rest = {
+        item.officer
+        for item in inspected
+        if item.control_type == "physical" and item.office not in shown
+    }
+    assert len(rest) >= MIN_OFFICERS
+    network = _cell(result.network, "physical")
+    assert network is not None
+    assert network.active_seconds.withheld == ()

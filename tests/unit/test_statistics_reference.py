@@ -40,7 +40,6 @@ from portorium.statistics.units import (
 )
 
 CONFIG = Config(weighting="inverse_rate", confidence=0.95, minimum=Minimum(10, 30))
-RANDOM_TYPES = frozenset({"documentary"})
 R, OTHER = RuleKey("R", 1), RuleKey("O", 1)
 OLD, NEW = RuleKey("R", 1), RuleKey("R", 2)
 EVERYWHERE = Evaluated(rule_sets=frozenset({"RS-1", "RS-2"}))
@@ -66,7 +65,7 @@ def _member(control: str, rule_set: str = "RS-1") -> Member:
 def _measure(
     rows: list[DeclarationRow], key: FlagKey, evaluated: Evaluated = EVERYWHERE
 ) -> FlagPerformance:
-    drawn = draw(rows, None, CONFIG, RANDOM_TYPES)
+    drawn = draw(rows, None, CONFIG)
     return flag_performance(rows, drawn, key, "hybrid", evaluated, None, CONFIG)
 
 
@@ -247,3 +246,102 @@ def test_inconclusive_is_non_response_counted_apart_in_its_cell() -> None:
     assert performance.control_group_response.n == 125
     assert performance.census_response is not None
     assert (performance.census_response.events, performance.census_response.n) == (40, 50)
+
+
+def _late_response_population(late_response: float) -> list[DeclarationRow]:
+    """The re-review's probe G: segments A (20% irregular) and B (4%), both drawn at 10%; a rule
+    version evaluated only on the last 3,000 random checks (rule set RS-2), when segment A
+    responded at ``late_response`` while everything else responded fully. The truth for the late
+    period is 12%."""
+    draws = random.Random(1)  # noqa: S311 - a reproducible simulation
+    rows = []
+    for number in range(30_000):
+        late = number >= 27_000
+        segment = "A" if draws.random() < 0.5 else "B"
+        irregular = draws.random() < (0.20 if segment == "A" else 0.04)
+        responded = draws.random() < late_response if late and segment == "A" else True
+        member = Member(
+            1,
+            segment,
+            0.10,
+            "orange",
+            "documentary",
+            "documentary",
+            (Decided(1, "RS-2" if late else "RS-1", 1),),
+        )
+        report = _report(irregular, "documentary") if responded else None
+        rows.append(DeclarationRow(f"D{number}", member, {}, report))
+    return rows
+
+
+@pytest.mark.parametrize("late_response", [1.0, 0.3])
+def test_a_late_version_weighs_its_random_checks_by_the_response_of_its_own_period(
+    late_response: float,
+) -> None:
+    late = Evaluated(rule_sets=frozenset({"RS-2"}))
+
+    performance = _measure(_late_response_population(late_response), NEW, late)
+
+    base = _shown(_by_type(performance)["documentary"].all.base_rate)
+    assert base.lower <= 0.12 <= base.upper
+    response = performance.control_group_response
+    assert response.n == 3000
+    assert response.events == sum(
+        1 for row in _late_response_population(late_response)[27_000:] if row.report is not None
+    )
+
+
+def test_a_segment_silent_in_a_versions_period_is_unrepresented_for_it() -> None:
+    late = Evaluated(rule_sets=frozenset({"RS-2"}))
+
+    performance = _measure(_late_response_population(0.0), NEW, late)
+
+    assert performance.unrepresented == ("A",)
+    assert _measure(_late_response_population(0.0), OLD).unrepresented == ()
+
+
+@pytest.mark.parametrize(
+    "evaluated",
+    [Evaluated(), Evaluated(rule_sets=frozenset({"RS-9"}))],
+    ids=["held-nowhere", "held-elsewhere"],
+)
+def test_a_random_check_with_no_decided_version_could_be_flagged_by_nothing(
+    evaluated: Evaluated,
+) -> None:
+    undecided = Member(1, "S", 0.10, "orange", "documentary", "documentary", ())
+    rows = [
+        DeclarationRow(f"U{n}", undecided, {}, _report(n < 12, "documentary")) for n in range(200)
+    ]
+
+    performance = _measure(rows, R, evaluated)
+
+    assert (performance.control_group_response.events, performance.control_group_response.n) == (
+        0,
+        0,
+    )
+
+
+def test_a_rule_that_sends_its_flags_past_the_random_control_type_has_no_recall_there() -> None:
+    """A physical rule's flagged random checks are checked physically, never at the documentary
+    random check: a recall of 0 there would be structural, not a finding."""
+    rows = _physical_population(other_rule=False)
+    drawn = draw(rows, None, CONFIG)
+
+    performance = flag_performance(
+        rows, drawn, R, "hybrid", EVERYWHERE, None, CONFIG, sent_past=frozenset({"documentary"})
+    )
+
+    documentary = _by_type(performance)["documentary"]
+    assert documentary.all.recall == NoRandomReference("wilson")
+    assert documentary.material_irregularity.recall == NoRandomReference("wilson")
+    _shown(documentary.all.base_rate)
+
+
+def test_only_the_random_control_types_members_were_drawn_at_are_references() -> None:
+    rows = [
+        DeclarationRow(f"M{n}", _member("documentary"), {}, _report(n < 20, "documentary"))
+        for n in range(100)
+    ]
+
+    assert draw(rows, None, CONFIG).random_control_types == frozenset({"documentary"})
+    assert draw([], None, CONFIG).random_control_types == frozenset()

@@ -37,7 +37,6 @@ CONFIG = Config(weighting="inverse_rate", confidence=0.95, minimum=Minimum(10, 3
 UNWEIGHTED = replace(CONFIG, weighting="unweighted")
 RULE_SET = "RS-1"
 EVERYWHERE = Evaluated(rule_sets=frozenset({RULE_SET}))
-RANDOM_TYPES = frozenset({"documentary"})
 
 
 def report(
@@ -112,5 +111,5 @@ def measure(
     segment: str | None = None,
     config: Config = CONFIG,
 ) -> FlagPerformance:
-    drawn = draw(rows, segment, config, RANDOM_TYPES)
+    drawn = draw(rows, segment, config)
     return flag_performance(rows, drawn, RULE, method, EVERYWHERE, segment, config)

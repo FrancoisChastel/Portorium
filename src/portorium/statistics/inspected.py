@@ -8,18 +8,19 @@ the risk office, from the report row and paths of its frozen inputs (``reports.p
 opening time from its inspection; and from the decision index, whether it was a random check or a
 targeted one, and when its first version with a control outcome was decided, for the time waited.
 
-**Random or targeted** follows what the officer saw: the controlling decision's draw and basis.
-It is a random check when that decision was selected and nothing else called for a control (its
-basis is the default layer, so it carried no reason); a targeted inspection when its basis is a
-rule or a signal, so it carried reasons, even if it was drawn as well. Any other first report (a
-declaration opened with no control outcome) is left out.
+**Random or targeted** follows the controlling decision's draw and baseline (its outcome before
+the random raise), as the base rates do. It is a random check when that decision was selected and
+its baseline was the policy's default outcome: nothing but the draw sent it to a control, even if a
+rule on the default outcome hit it. It is a targeted inspection when its baseline was already a
+control (a control type other than the default and ``none``), drawn or not. Any other first report
+(a declaration opened with no control outcome) is left out.
 
 Reads only; the comparison is ``quality.quality``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -27,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import ColumnElement, Select, select
 from sqlalchemy.orm import Session
 
+from portorium.decisions.policy import PolicyDocument
 from portorium.index.orm import DecisionFact
 from portorium.inspections.controlling import NO_CONTROL
 from portorium.inspections.lists import policies
@@ -38,7 +40,6 @@ from portorium.statistics.queries import check_builder, unreadable
 
 CAPTURED = frozenset({"compliant", "irregularity"})
 DIRECT = "direct"
-DEFAULT_BASIS = "default"
 
 
 class _Read(BaseModel):
@@ -96,13 +97,18 @@ def _waited(opened_at: datetime, controlled_at: datetime | None) -> float | None
     return (opened_at - controlled_at).total_seconds()
 
 
-def _kind(selected: bool, basis: str) -> Kind | None:
-    if basis != DEFAULT_BASIS:
+def _kind(selected: bool, baseline: tuple[str, str], policy: PolicyDocument | None) -> Kind | None:
+    if policy is None:
+        return None
+    default = policy.default_outcome
+    if baseline == (default.channel, default.control_type):
+        return RANDOM if selected else None
+    if baseline[1] not in (default.control_type, NO_CONTROL):
         return TARGETED
-    return RANDOM if selected else None
+    return None
 
 
-def _statement(start: datetime, end: datetime) -> Select[Any]:
+def _statement(start: datetime, end: datetime) -> Select[*tuple[Any, ...]]:
     report, frozen = InspectionReport, InspectionReport.frozen_inputs
     return (
         select(
@@ -114,7 +120,9 @@ def _statement(start: datetime, end: datetime) -> Select[Any]:
             report.result,
             Inspection.opened_at,
             DecisionFact.selected,
-            DecisionFact.basis_layer,
+            DecisionFact.baseline_channel,
+            DecisionFact.baseline_control_type,
+            DecisionFact.policy_version,
             frozen[paths.CONTROL_PERFORMED].as_string(),
             frozen[paths.OPENING_VIA].as_string(),
             frozen[paths.ACTIVE_SECONDS].as_integer(),
@@ -127,11 +135,14 @@ def _statement(start: datetime, end: datetime) -> Select[Any]:
     )
 
 
-def _inspected(row: Any, controlled: dict[str, datetime]) -> Inspected | None:
+def _inspected(
+    row: Any, controlled: dict[str, datetime], known: Mapping[int, PolicyDocument]
+) -> Inspected | None:
     report_id, builder, declaration_id, office, officer, result, opened_at = row[:7]
-    selected, basis, performed, via, active, checklist, findings = row[7:]
+    selected, baseline_channel, baseline_control, policy_version = row[7:11]
+    performed, via, active, checklist, findings = row[11:]
     check_builder(report_id, builder)
-    kind = _kind(selected, basis)
+    kind = _kind(selected, (baseline_channel, baseline_control), known.get(policy_version))
     if kind is None:
         return None
     ticks, found = _read(report_id, checklist, findings)
@@ -156,5 +167,6 @@ def first_reports(session: Session, start: datetime, end: datetime) -> list[Insp
     """Every first report signed from ``start`` until ``end``, random or targeted."""
     rows: Sequence[Any] = session.execute(_statement(start, end)).all()
     controlled = _first_controlled(session, start, end)
-    found = (_inspected(row, controlled) for row in rows)
+    known = policies(session)
+    found = (_inspected(row, controlled, known) for row in rows)
     return [item for item in found if item is not None]

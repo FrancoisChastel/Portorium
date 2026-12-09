@@ -115,7 +115,7 @@ def test_an_amendment_into_a_lower_rate_segment_stays_in_the_group_at_its_first_
 
 
 def test_below_the_minimum_every_figure_says_what_is_missing(client: TestClient) -> None:
-    rule = in_force(client)
+    rule = in_force(client, random=DRAWN)
     inspect(client, decide(client)["id"], irregular=True)
 
     figures = cell(performance(client, rule))["all"]
@@ -130,9 +130,23 @@ def test_below_the_minimum_every_figure_says_what_is_missing(client: TestClient)
         "missing": [{"cell": "flagged", "irregularities": 0, "inspections": 29}],
     }
     assert figures["base_rate"]["missing"] == [
-        {"cell": "control_group", "irregularities": 10, "inspections": 30}
+        {"cell": "control_group", "irregularities": 9, "inspections": 29}
     ]
     assert [item["cell"] for item in figures["lift"]["missing"]] == ["flagged", "control_group"]
+
+
+def test_before_any_random_check_is_drawn_there_is_no_random_reference(
+    client: TestClient,
+) -> None:
+    rule = in_force(client)
+    inspect(client, decide(client)["id"], irregular=True)
+
+    figures = cell(performance(client, rule))["all"]
+
+    assert figures["precision"]["status"] == "not_enough_inspections"
+    assert [figures[name]["status"] for name in ("base_rate", "lift", "recall")] == [
+        "no_random_reference"
+    ] * 3
 
 
 def test_a_rule_of_the_default_channel_is_measured_on_the_control_group(
@@ -270,11 +284,15 @@ def test_a_rule_stricter_than_the_random_control_type_has_no_random_reference(
     active_settings(client)
     for number in range(3):
         inspect(client, _decide(client, f"D-RED-{number}")["id"], irregular=number == 0)
+    for number in range(2):
+        inspect(client, _decide(client, f"D-OTHER-{number}", line_items=ELECTRONICS)["id"])
 
     measured = performance(client, physical)
 
-    (by_type,) = measured["by_control_type"]
-    assert by_type["control_type"] == "physical"
+    documentary, by_type = measured["by_control_type"]
+    assert (documentary["control_type"], by_type["control_type"]) == ("documentary", "physical")
+    assert documentary["all"]["recall"]["status"] == "no_random_reference"
+    assert documentary["all"]["base_rate"]["status"] == "not_enough_inspections"
     for figures in (by_type["all"], by_type["material_irregularity"]):
         assert figures["precision"]["status"] == "not_enough_inspections"
         assert [figures[name]["status"] for name in ("base_rate", "lift", "recall")] == [

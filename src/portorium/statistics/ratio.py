@@ -127,12 +127,14 @@ def mapped_lift_interval(
 
     ``flagged`` and ``unflagged`` are ``(events, n)`` of the two parts of the group, independent
     of each other; ``share`` is ``(flagged, n)`` of the group, effective counts when weighted.
-    The ratio ``RR = p_flagged / p_unflagged`` gets Miettinen and Nurminen's interval (unbounded
-    with no unflagged part), the share ``s`` Wilson's, and the lift, which is monotone in each,
+    The ratio ``RR = p_flagged / p_unflagged`` gets Miettinen and Nurminen's interval (with no
+    unflagged part, from Wilson's lower bound for ``p_flagged``, since ``p_unflagged <= 1``, to
+    unbounded), the share ``s`` Wilson's, and the lift, which is monotone in each,
     takes its extremes over the four corners. It is conservative: both uncertainties are counted
     at full confidence."""
     if unflagged is None:
-        relative = Interval(0.0, math.inf)
+        # Nothing unflagged was seen, but its rate is at most 1, so RR is at least p_flagged.
+        relative = Interval(wilson(*flagged, confidence).lower, math.inf)
     else:
         relative = ratio_interval(*flagged, *unflagged, confidence)
     shares = wilson(*share, confidence)

@@ -90,18 +90,15 @@ def _base_rates(
 
 
 def _group(
-    rows: Sequence[DeclarationRow],
-    segment: str | None,
-    config: Config,
-    random_control_types: frozenset[str],
+    rows: Sequence[DeclarationRow], segment: str | None, config: Config
 ) -> tuple[GroupSummary, tuple[str, ...]]:
-    drawn = draw(rows, segment, config, random_control_types)
+    drawn = draw(rows, segment, config)
     members = observe(drawn, None, None, config.confidence)
     by_type = tuple(
         _base_rates(
             members.observed,
             control_type,
-            control_type in random_control_types,
+            control_type in drawn.random_control_types,
             members.response,
             config,
         )
@@ -113,9 +110,7 @@ def _group(
     return summary, drawn.unrepresented
 
 
-def control_group_summary(
-    rows: Sequence[DeclarationRow], config: Config, random_control_types: frozenset[str]
-) -> ControlGroupSummary:
+def control_group_summary(rows: Sequence[DeclarationRow], config: Config) -> ControlGroupSummary:
     """Every segment with a member, by segment, and the whole group."""
     rates: dict[str, set[float]] = {}
     for row in rows:
@@ -125,9 +120,9 @@ def control_group_summary(
         SegmentSummary(
             segment,
             tuple(sorted(rates[segment])),
-            _group(rows, segment, config, random_control_types)[0],
+            _group(rows, segment, config)[0],
         )
         for segment in sorted(rates)
     )
-    overall, left_out = _group(rows, None, config, random_control_types)
+    overall, left_out = _group(rows, None, config)
     return ControlGroupSummary(overall=overall, unrepresented=left_out, segments=segments)

@@ -10,7 +10,9 @@ reference.
 drawn, and its weight (``weights``), with the response counted per segment over every member.
 ``observe`` then keeps, for one rule version or threshold, the members it could have flagged
 (those with a version, up to the one inspected, decided where it was evaluated), and marks those
-it flagged at the version inspected or an earlier one.
+it flagged at the version inspected or an earlier one. When it could have flagged them all, the
+weights of ``draw`` stand; otherwise the response is counted again over the members it could have
+flagged, so the weights and the segments left out are those of its own period.
 
 Pure: values in, values out.
 """
@@ -27,6 +29,7 @@ from portorium.statistics.figures import (
     Figure,
     NotEnough,
     Rate,
+    Weighting,
     missing,
     rate,
     share_count,
@@ -70,15 +73,25 @@ class Drawn:
     members: tuple[DrawnMember, ...]
     unrepresented: tuple[str, ...]
     random_control_types: frozenset[str]
-    """The random control types of the policies in force: where a random reference can exist."""
-    weighted: bool
+    """The random control types of the policies the members were drawn under: the only control
+    types where a random reference exists."""
+    weighting: Weighting
     rule_sets: frozenset[str] = frozenset()
     """Every rule set the members' versions were decided under."""
     policies: frozenset[int] = frozenset()
     """Every policy version the members' versions were decided under."""
+    undecided: bool = False
+    """A member has no decided version, so nothing could have flagged it."""
+
+    @property
+    def weighted(self) -> bool:
+        return self.weighting == "inverse_rate"
 
     def all_evaluated_by(self, evaluated: Evaluated) -> bool:
-        """Every member had every version decided where ``evaluated`` holds: all are eligible."""
+        """Every member had every version decided where ``evaluated`` holds: all are eligible.
+        Never true of a member with no decided version."""
+        if self.undecided:
+            return False
         return self.rule_sets <= evaluated.rule_sets or self.policies <= evaluated.policies
 
 
@@ -89,6 +102,8 @@ class Observations:
     observed: list[Observed]
     response: Rate
     """Usable reports, of those members."""
+    unrepresented: tuple[str, ...]
+    """Segments where those members never responded."""
 
 
 def irregular(observed: Observed) -> bool:
@@ -150,12 +165,7 @@ def in_segment(segment: str | None, of: str) -> bool:
     return segment is None or segment == of
 
 
-def draw(
-    rows: Sequence[DeclarationRow],
-    segment: str | None,
-    config: Config,
-    random_control_types: frozenset[str],
-) -> Drawn:
+def draw(rows: Sequence[DeclarationRow], segment: str | None, config: Config) -> Drawn:
     """The members drawn in ``segment`` (every segment when ``None``), each with its report and
     weight."""
     members = [
@@ -178,10 +188,11 @@ def draw(
     return Drawn(
         members=tuple(drawn),
         unrepresented=unrepresented(responses),
-        random_control_types=random_control_types,
-        weighted=config.weighting == "inverse_rate",
+        random_control_types=frozenset(member.random_control_type for _, member, _ in members),
+        weighting=config.weighting,
         rule_sets=frozenset(version.rule_set for version in decided),
         policies=frozenset(version.policy_version for version in decided),
+        undecided=any(not member.decided for _, member, _ in members),
     )
 
 
@@ -197,28 +208,51 @@ def _observed(member: Member, report: Report, weight_of: float) -> Observed:
     )
 
 
+def _flagged(item: DrawnMember, base: Observed, key: FlagKey | None, weight_of: float) -> Observed:
+    report = item.report
+    flagged = (
+        key is not None
+        and report is not None
+        and key in item.row.flags
+        and item.row.flagged_before(key, report)
+    )
+    if not flagged and weight_of == base.weight:
+        return base
+    return replace(base, flagged=flagged, weight=weight_of)
+
+
+def _reweighed(eligible: list[DrawnMember], drawn: Drawn) -> tuple[list[float], tuple[str, ...]]:
+    """The weights of ``eligible``, with the response counted over them alone."""
+    responses = segment_responses(
+        (item.member.segment, item.report is not None and item.report.usable) for item in eligible
+    )
+    weights = [
+        weight(item.member.rate, responses[item.member.segment], drawn.weighting)
+        if item.report is not None and item.report.usable
+        else 0.0
+        for item in eligible
+    ]
+    return weights, unrepresented(responses)
+
+
 def observe(
     drawn: Drawn, key: FlagKey | None, evaluated: Evaluated | None, confidence: float
 ) -> Observations:
     """The members ``key`` could have flagged (all of them when ``evaluated`` is ``None``)."""
-    eligible = 0
-    observed = []
-    everyone = evaluated is None or drawn.all_evaluated_by(evaluated)
-    for item in drawn.members:
-        if (
-            not everyone
-            and evaluated is not None
-            and not item.row.evaluated_by(evaluated, item.report)
-        ):
-            continue
-        eligible += 1
-        base, report = item.observed, item.report
-        if base is None or report is None:
-            continue
-        flagged = key is not None and key in item.row.flags and item.row.flagged_before(key, report)
-        observed.append(replace(base, flagged=True) if flagged else base)
-    response = rate(len(usable(observed)), eligible, confidence)
-    return Observations(observed, response)
+    if evaluated is None or drawn.all_evaluated_by(evaluated):
+        eligible = list(drawn.members)
+        weights = [item.observed.weight if item.observed else 0.0 for item in eligible]
+        left_out = drawn.unrepresented
+    else:
+        eligible = [item for item in drawn.members if item.row.evaluated_by(evaluated, item.report)]
+        weights, left_out = _reweighed(eligible, drawn)
+    observed = [
+        _flagged(item, item.observed, key, weight_of)
+        for item, weight_of in zip(eligible, weights, strict=True)
+        if item.observed is not None
+    ]
+    response = rate(len(usable(observed)), len(eligible), confidence)
+    return Observations(observed, response, left_out)
 
 
 def census_of(report: Report) -> Observed:

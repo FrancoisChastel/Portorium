@@ -17,11 +17,11 @@ from portorium.statistics.flags import rule_hits, rule_keys
 from portorium.statistics.inspected import first_reports
 from portorium.statistics.queries import latest_reports, members
 from portorium.statistics.units import Flag, Report, RuleKey
-from tests.factories import line
+from tests.factories import comparison, line
 from tests.inspections_support import OFFICER, decide, in_force
 from tests.reports_support import ready, revise, signed, write
 from tests.statistics_support import ANALYST, inspect
-from tests.support import data, error, tampering
+from tests.support import active_rule, data, error, tampering
 
 DRAWN = {"default_rate": 1.0, "channel": "orange", "control_type": "documentary"}
 """Every declaration is a random check."""
@@ -125,6 +125,26 @@ def test_a_random_check_is_one_whose_officer_saw_no_reason(client: TestClient, d
     kinds = sorted(item.kind for item in first_reports(db, *_today()))
 
     assert kinds == ["random", "targeted"]
+
+
+def test_a_drawn_declaration_whose_only_reason_asks_for_no_control_is_a_random_check(
+    client: TestClient, db: Session
+) -> None:
+    """A rule on the default outcome puts its hit in the basis, but the baseline is still the
+    default outcome: the declaration was inspected only because it was drawn."""
+    in_force(client, random=DRAWN)
+    active_rule(
+        client,
+        channel="green",
+        control_type="none",
+        title="Watch only",
+        expression=comparison("hs.chapter", "equals", "85"),
+    )
+    inspect(client, decide(client, declaration_id="D-WATCHED", line_items=ELECTRONICS)["id"])
+
+    (inspected,) = first_reports(db, *_today())
+
+    assert inspected.kind == "random"
 
 
 def test_a_report_whose_findings_do_not_read_is_named(client: TestClient, db: Session) -> None:

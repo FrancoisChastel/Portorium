@@ -16,11 +16,10 @@ reasons is targeted), within each control type performed, on:
 Each difference is random minus targeted. A group needs the minimum number of inspections for its
 comparison to be shown.
 
-**Never per officer, and never by subtraction.** The network figure needs at least
-``MIN_OFFICERS`` officers, and so does each office shown. The offices not shown are folded into
-the network figure; when the folded offices together have fewer than ``MIN_OFFICERS`` officers,
-the network minus the shown offices would give them away, so shown offices are folded too, the
-smallest first, until the folded ones reach the threshold.
+**Never per officer, and never by subtraction.** Each figure is of one cell (the network or an
+office, a control type, a kind) and is shown only if that cell has at least ``MIN_OFFICERS``
+officers, and only if the cells withheld beside it cannot be worked out from the network row
+(``disclosure``). A comparison with a kind withheld is withheld whole.
 
 Pure: values in, values out.
 """
@@ -32,11 +31,17 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from portorium.statistics.disclosure import (
+    MIN_OFFICERS,
+    NETWORK,
+    CellKey,
+    shown_cells,
+    shown_offices,
+)
 from portorium.statistics.figures import NEWCOMBE, WELCH, Cell, Config, Minimum, Missing, missing
 from portorium.statistics.intervals import Difference, newcombe_difference, wilson
 from portorium.statistics.means import Sample, summarise, t_quantile, welch_difference
 
-MIN_OFFICERS = 5
 Kind = Literal["random", "targeted"]
 RANDOM: Kind = "random"
 TARGETED: Kind = "targeted"
@@ -78,13 +83,16 @@ class Comparison:
     targeted: GroupValue | None
     difference: Difference | None
     missing: tuple[Missing, ...]
+    withheld: tuple[str, ...] = ()
+    """The kinds whose cell has too few officers to be shown: the comparison is withheld."""
 
 
 @dataclass(frozen=True, slots=True)
 class ControlQuality:
     control_type: str
-    random: int
-    targeted: int
+    random: int | None
+    """Random checks; ``None`` when their cell is withheld."""
+    targeted: int | None
     waiting_seconds: Comparison
     active_seconds: Comparison
     complete: Comparison
@@ -155,21 +163,28 @@ def _values(group: Sequence[Inspected], of: Callable[[Inspected], float | None])
     return [value for item in group if (value := of(item)) is not None]
 
 
-def _control(inspected: Sequence[Inspected], control_type: str, config: Config) -> ControlQuality:
+def _control(
+    inspected: Sequence[Inspected], control_type: str, config: Config, allowed: frozenset[str]
+) -> ControlQuality:
     within = [item for item in inspected if item.control_type == control_type]
     random = [item for item in within if item.kind == RANDOM]
     targeted = [item for item in within if item.kind == TARGETED]
+    withheld = tuple(kind for kind in (RANDOM, TARGETED) if kind not in allowed)
 
     def means(of: Callable[[Inspected], float | None]) -> Comparison:
+        if withheld:
+            return Comparison(WELCH, None, None, None, (), withheld)
         return _means(_values(random, of), _values(targeted, of), config)
 
     def shares(of: Callable[[Inspected], bool]) -> Comparison:
+        if withheld:
+            return Comparison(NEWCOMBE, None, None, None, (), withheld)
         return _shares([of(item) for item in random], [of(item) for item in targeted], config)
 
     return ControlQuality(
         control_type=control_type,
-        random=len(random),
-        targeted=len(targeted),
+        random=len(random) if RANDOM in allowed else None,
+        targeted=len(targeted) if TARGETED in allowed else None,
         waiting_seconds=means(lambda item: item.waiting_seconds),
         active_seconds=means(lambda item: item.active_seconds),
         complete=shares(lambda item: item.complete),
@@ -179,32 +194,31 @@ def _control(inspected: Sequence[Inspected], control_type: str, config: Config) 
     )
 
 
-def _group(inspected: Sequence[Inspected], config: Config) -> QualityGroup:
-    control_types = sorted({item.control_type for item in inspected})
-    return QualityGroup(
-        officers=len({item.officer for item in inspected}),
-        by_control_type=tuple(_control(inspected, kind, config) for kind in control_types),
+def _allowed(
+    inspected: Sequence[Inspected], control_type: str, cells: frozenset[CellKey], office: str | None
+) -> frozenset[str]:
+    """The kinds that may be shown: a cell that can be shown, or one with nothing in it."""
+    present = {item.kind for item in inspected if item.control_type == control_type}
+    return frozenset(
+        kind
+        for kind in (RANDOM, TARGETED)
+        if kind not in present or (office, control_type, kind) in cells
     )
 
 
-def _shown_offices(inspected: Sequence[Inspected]) -> list[str]:
-    """The offices with enough officers, less those that would give the folded ones away."""
-    officers: dict[str, set[str]] = {}
-    counts: dict[str, int] = {}
-    for item in inspected:
-        officers.setdefault(item.office, set()).add(item.officer)
-        counts[item.office] = counts.get(item.office, 0) + 1
-    shown = [office for office, names in officers.items() if len(names) >= MIN_OFFICERS]
-    folded = [office for office in officers if office not in shown]
-
-    def folded_officers() -> int:
-        return len(set().union(*(officers[office] for office in folded)))
-
-    while folded and shown and folded_officers() < MIN_OFFICERS:
-        smallest = min(shown, key=lambda office: (len(officers[office]), counts[office], office))
-        shown.remove(smallest)
-        folded.append(smallest)
-    return sorted(shown)
+def _group(
+    inspected: Sequence[Inspected], config: Config, cells: frozenset[CellKey], office: str | None
+) -> QualityGroup:
+    control_types = sorted({item.control_type for item in inspected})
+    return QualityGroup(
+        officers=len({item.officer for item in inspected}),
+        by_control_type=tuple(
+            _control(
+                inspected, control_type, config, _allowed(inspected, control_type, cells, office)
+            )
+            for control_type in control_types
+        ),
+    )
 
 
 def quality(inspected: Sequence[Inspected], config: Config) -> Quality:
@@ -213,10 +227,17 @@ def quality(inspected: Sequence[Inspected], config: Config) -> Quality:
     if everyone < MIN_OFFICERS:
         folded = tuple(sorted({item.office for item in inspected}))
         return Quality(officers=everyone, network=None, offices=(), folded=folded)
-    shown = _shown_offices(inspected)
+    shown = shown_offices(inspected)
+    cells = shown_cells(inspected, shown)
     offices = tuple(
-        OfficeQuality(office, _group([item for item in inspected if item.office == office], config))
+        OfficeQuality(
+            office,
+            _group([item for item in inspected if item.office == office], config, cells, office),
+        )
         for office in shown
     )
     folded = tuple(sorted({item.office for item in inspected} - set(shown)))
-    return Quality(everyone, _group(inspected, config), offices, folded)
+    return Quality(everyone, _group(inspected, config, cells, NETWORK), offices, folded)
+
+
+__all__ = ["MIN_OFFICERS", "Comparison", "ControlQuality", "Inspected", "Quality", "quality"]

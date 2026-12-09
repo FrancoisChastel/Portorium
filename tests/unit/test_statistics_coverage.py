@@ -3,9 +3,11 @@
 The single-seed API scenario checks the plumbing; these check the statistics. Each configuration
 draws a control group (or a population with its census) many times with a fixed seed, keeps the
 replications that meet the minimum, and counts how often the 95% interval holds the true value.
-The configurations are those of the independent review (``coverage_probe.py``, ``coverage2.py``),
-including a half-flagged group with a strong ratio, where treating the share flagged as known
-covered only 55 to 80% of the time.
+The configurations are those of the independent reviews (``coverage_probe.py``, ``coverage2.py``,
+``probe2.py``), including a half-flagged group with a strong ratio, where treating the share
+flagged as known covered only 55 to 80% of the time, a rule with no lift at all and a rule that
+flags 3%. A weighted case goes through ``flag_performance`` itself, so that Kish's effective counts
+are covered too.
 """
 
 from __future__ import annotations
@@ -14,10 +16,18 @@ import random
 
 import pytest
 
+from portorium.statistics.figures import Shown
+from portorium.statistics.observed import draw
+from portorium.statistics.performance import Method, flag_performance
 from portorium.statistics.ratio import mapped_lift_interval, ratio_interval
+from portorium.statistics.units import Decided, DeclarationRow, Flag, FlagKey, Member, Report
+from tests.statistics_rows import CONFIG, EVERYWHERE, RULE, RULE_SET
 
 REPLICATIONS = 2000
-MINIMUM_COVERAGE = 0.93
+MINIMUM_COVERAGE = 0.95
+MINIMUM_AT_THE_EDGES = 0.94
+"""For a lift of exactly 1 and for a share flagged of 3%, where the interval is least
+conservative."""
 
 
 def _control_group_coverage(n: int, share: float, flagged_rate: float, other_rate: float) -> float:
@@ -51,10 +61,21 @@ def _control_group_coverage(n: int, share: float, flagged_rate: float, other_rat
         (1000, 0.6, 0.04, 0.12),
     ],
 )
-def test_the_control_group_lift_interval_holds_the_truth_at_least_93_percent_of_the_time(
+def test_the_control_group_lift_interval_holds_the_truth_at_least_95_percent_of_the_time(
     n: int, share: float, flagged_rate: float, other_rate: float
 ) -> None:
     assert _control_group_coverage(n, share, flagged_rate, other_rate) >= MINIMUM_COVERAGE
+
+
+@pytest.mark.parametrize(
+    ("n", "share", "flagged_rate", "other_rate"),
+    [(300, 0.5, 0.1, 0.1), (1500, 0.03, 0.4, 0.05)],
+    ids=["no-lift", "three-percent-flagged"],
+)
+def test_the_control_group_lift_interval_holds_at_the_edges(
+    n: int, share: float, flagged_rate: float, other_rate: float
+) -> None:
+    assert _control_group_coverage(n, share, flagged_rate, other_rate) >= MINIMUM_AT_THE_EDGES
 
 
 def _hybrid_coverage(
@@ -93,3 +114,73 @@ def test_the_hybrid_lift_interval_holds_the_truth_although_the_groups_overlap(
     coverage = _hybrid_coverage(population, drawn_rate, flagged_share, flagged_rate, other_rate)
 
     assert coverage >= MINIMUM_COVERAGE
+
+
+SEGMENTS = {"A": (0.1, 0.3, 0.4, 0.05), "B": (0.4, 0.6, 0.2, 0.02)}
+"""Segment: (sampling rate, share flagged, flagged rate, unflagged rate). The segments have 400
+declarations each, so A's random checks weigh four times B's."""
+PER_SEGMENT = 400
+
+
+def _weighted_truth() -> float:
+    flagged = sum(share for _, share, _, _ in SEGMENTS.values())
+    found_flagged = sum(share * rate for _, share, rate, _ in SEGMENTS.values())
+    found = sum(share * rate + (1 - share) * other for _, share, rate, other in SEGMENTS.values())
+    return (found_flagged / flagged) / (found / len(SEGMENTS))
+
+
+def _segment_rows(
+    draws: random.Random, segment: str
+) -> tuple[list[DeclarationRow], list[DeclarationRow]]:
+    """One draw of a segment: its random checks, and every flagged declaration (the census)."""
+    rate, share, flagged_rate, other_rate = SEGMENTS[segment]
+    flag: dict[FlagKey, Flag] = {RULE: Flag(1, segment, "orange", "documentary")}
+    member = Member(
+        1, segment, rate, "orange", "documentary", "documentary", (Decided(1, RULE_SET, 1),)
+    )
+    drawn, census = [], []
+    for number in range(PER_SEGMENT):
+        flagged, chosen = draws.random() < share, draws.random() < rate
+        found = draws.random() < (flagged_rate if flagged else other_rate)
+        if not (flagged or chosen):
+            continue
+        report = Report(1, "irregularity" if found else "compliant", "documentary", found)
+        row = DeclarationRow(
+            f"{segment}-{number}", member if chosen else None, flag if flagged else {}, report
+        )
+        if chosen:
+            drawn.append(row)
+        if flagged:
+            census.append(row)
+    return drawn, census
+
+
+def _weighted_coverage() -> dict[Method, float]:
+    """Both lifts from the same replications: each draws the two segments once."""
+    draws = random.Random(20261211)  # noqa: S311 - a reproducible simulation
+    truth = _weighted_truth()
+    methods: tuple[Method, ...] = ("hybrid", "control_group")
+    held = dict.fromkeys(methods, 0)
+    used = dict.fromkeys(methods, 0)
+    for _ in range(REPLICATIONS):
+        drawn, census = [], []
+        for segment in SEGMENTS:
+            members, flagged = _segment_rows(draws, segment)
+            drawn += members
+            census += flagged
+        weighed = draw(drawn, None, CONFIG)
+        for method in methods:
+            performance = flag_performance(census, weighed, RULE, method, EVERYWHERE, None, CONFIG)
+            lift = performance.by_control_type[0].all.lift
+            if isinstance(lift, Shown):
+                used[method] += 1
+                held[method] += lift.lower <= truth <= lift.upper
+    assert min(used.values()) > REPLICATIONS * 0.8
+    return {method: held[method] / used[method] for method in methods}
+
+
+def test_weighted_lift_intervals_hold_the_truth_through_kish_counts() -> None:
+    coverage = _weighted_coverage()
+
+    assert coverage["hybrid"] >= MINIMUM_AT_THE_EDGES
+    assert coverage["control_group"] >= MINIMUM_AT_THE_EDGES

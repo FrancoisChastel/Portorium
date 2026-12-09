@@ -12,11 +12,10 @@ from portorium.statistics.summary import ControlGroupSummary, control_group_summ
 from portorium.statistics.units import DeclarationRow, Member, Report
 
 CONFIG = Config(weighting="inverse_rate", confidence=0.95, minimum=Minimum(10, 30))
-RANDOM_TYPES = frozenset({"documentary"})
 
 
 def _summary(rows: list[DeclarationRow]) -> ControlGroupSummary:
-    return control_group_summary(rows, CONFIG, RANDOM_TYPES)
+    return control_group_summary(rows, CONFIG)
 
 
 def _members(

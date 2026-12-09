@@ -76,6 +76,9 @@ from portorium.statistics.ratio import mapped_lift_interval, ratio_interval
 from portorium.statistics.units import DeclarationRow, Evaluated, FlagKey
 
 Method = Literal["hybrid", "control_group"]
+Reference = Literal["random", "sent_past", "none"]
+"""Whether random checks at a control type are a reference: ``random``; one the flags never reach
+because they are sent to a stricter control, ``sent_past``; none at all, ``none``."""
 CENSUS = "flagged"
 CONTROL_GROUP = "control_group"
 FLAGGED_CONTROL_GROUP = "flagged_control_group"
@@ -195,7 +198,13 @@ def _control_group_lift(random: list[Observed], event: Event, at: _Context) -> F
     flagged_rate, base = share(flagged, event), share(random, event)
     response, confidence = at.control_group_response, at.config.confidence
     counts = (
-        share_count(FLAGGED_CONTROL_GROUP, flagged_rate, at.weighted, response),
+        share_count(
+            FLAGGED_CONTROL_GROUP,
+            flagged_rate,
+            at.weighted,
+            response,
+            inconclusive_rate(flagged, confidence),
+        ),
         share_count(
             CONTROL_GROUP, base, at.weighted, response, inconclusive_rate(random, confidence)
         ),
@@ -222,21 +231,26 @@ def _recall(random: list[Observed], event: Event, at: _Context) -> Figure:
 
 
 def _figures(
-    census: list[Observed], random: list[Observed], reference: bool, event: Event, at: _Context
+    census: list[Observed],
+    random: list[Observed],
+    reference: Reference,
+    event: Event,
+    at: _Context,
 ) -> Figures:
     hybrid = at.method == "hybrid"
     lift_method = MIETTINEN_NURMINEN if hybrid else MIETTINEN_NURMINEN_UNFLAGGED
-    if not reference:
+    if reference == "none":
         precision = _precision(census, random, event, at) if hybrid else NoRandomReference(WILSON)
         nothing = NoRandomReference(WILSON)
         return Figures(precision, nothing, NoRandomReference(lift_method), nothing)
+    recall = NoRandomReference(WILSON) if reference == "sent_past" else _recall(random, event, at)
     return Figures(
         precision=_precision(census, random, event, at),
         base_rate=_base_rate(random, event, at),
         lift=_hybrid_lift(census, random, event, at)
         if hybrid
         else _control_group_lift(random, event, at),
-        recall=_recall(random, event, at),
+        recall=recall,
     )
 
 
@@ -268,11 +282,14 @@ def flag_performance(
     evaluated: Evaluated,
     segment: str | None,
     config: Config,
+    sent_past: frozenset[str] = frozenset(),
 ) -> FlagPerformance:
     """The figures of the rule version or threshold ``key``, evaluated where ``evaluated``
     says, within ``segment`` when given: the census of what it flagged there (among ``rows``,
     which may be only those ``flagged_by`` gives for ``key``), and the members ``drawn`` there
-    that it could have flagged."""
+    that it could have flagged. ``sent_past`` are the random control types weaker than the one
+    ``key`` recommends: its flagged random checks are checked past them, so its recall there would
+    be 0 by construction and is withheld."""
     members = observe(drawn, key, evaluated, config.confidence)
     census_response: Rate | None
     flagged, census, census_response = _census(rows, key, segment, config.confidence)
@@ -287,7 +304,13 @@ def flag_performance(
             for item in members.observed
             if item.control_type == control_type and item.reference
         ]
-        reference = control_type in drawn.random_control_types
+        reference: Reference = (
+            "none"
+            if control_type not in drawn.random_control_types
+            else "sent_past"
+            if control_type in sent_past
+            else "random"
+        )
         by_type.append(
             ControlTypeFigures(
                 control_type=control_type,
@@ -302,6 +325,6 @@ def flag_performance(
         flagged=flagged,
         census_response=census_response,
         control_group_response=members.response,
-        unrepresented=drawn.unrepresented,
+        unrepresented=members.unrepresented,
         by_control_type=tuple(by_type),
     )

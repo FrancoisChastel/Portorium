@@ -203,7 +203,9 @@ def test_the_power_helper_refuses_a_question_without_an_answer(
     assert (response.status_code, error(response)["code"]) == (422, "invalid_request")
 
 
-@pytest.mark.parametrize("month", [None, "2026-13", "26-01", "2026-1", "3000-01"])
+@pytest.mark.parametrize(
+    "month", [None, "2026-13", "26-01", "2026-1", "3000-01", "0000-01", "9999-12"]
+)
 def test_the_monitor_answers_only_for_a_calendar_month_that_has_ended(
     client: TestClient, month: str | None
 ) -> None:

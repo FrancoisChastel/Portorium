@@ -68,9 +68,18 @@ def config_of(settings: Settings) -> Config:
     )
 
 
-def random_control_types(known: Mapping[int, PolicyDocument]) -> frozenset[str]:
-    """The control types random checks are given: the only ones with a random reference."""
-    return frozenset(policy.random.control_type for policy in known.values())
+def sent_past(
+    control_type: str, random_control_types: frozenset[str], known: Mapping[int, PolicyDocument]
+) -> frozenset[str]:
+    """The random control types weaker than ``control_type`` in the policies that give them:
+    what a key recommending ``control_type`` flags is checked past them."""
+    return frozenset(
+        policy.random.control_type
+        for policy in known.values()
+        if policy.random.control_type in random_control_types
+        and control_type in policy.control_types
+        and policy.control_rank(control_type) > policy.control_rank(policy.random.control_type)
+    )
 
 
 def _count(counter: Counter[str], segment: str | None) -> int:
@@ -89,13 +98,14 @@ def _measure(
     known = policies(session)
     flags = hits(session, as_of, keys, known)
     rows = assemble(members(session, as_of, known), flags, latest_reports(session, as_of))
-    drawn = draw(rows, segment, config, random_control_types(known))
+    drawn = draw(rows, segment, config)
     census = flagged_by(rows)
     measured = []
     for key, flagged in keys.items():
         method = method_for(flagged.channel, flagged.default_channels)
+        past = sent_past(flagged.control_type, drawn.random_control_types, known)
         performance = flag_performance(
-            census.get(key, []), drawn, key, method, flagged.evaluated_in, segment, config
+            census.get(key, []), drawn, key, method, flagged.evaluated_in, segment, config, past
         )
         shown = selectivity(
             _count(flagged.flagged, segment), _count(flagged.evaluated, segment), config.confidence
@@ -169,7 +179,7 @@ def control_group_figures(
     if segment is not None:
         drawn = {key: member for key, member in drawn.items() if member.segment == segment}
     rows = assemble(drawn, {}, latest_reports(session, as_of))
-    return control_group_summary(rows, config, random_control_types(known))
+    return control_group_summary(rows, config)
 
 
 def random_quality(session: Session, start: datetime, end: datetime, config: Config) -> Quality:

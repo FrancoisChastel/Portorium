@@ -194,12 +194,16 @@ def power(
 
 def _month(month: str) -> tuple[datetime, datetime]:
     """The start and end (UTC) of a calendar month that has ended."""
+    message = "month must be a calendar month that has ended."
+    refused = InvalidRequest(message, details=[{"path": "month", "message": message}])
     year, number = (int(part) for part in month.split("-"))
-    start = datetime(year, number, 1, tzinfo=UTC)
-    end = datetime(year + number // 12, number % 12 + 1, 1, tzinfo=UTC)
+    try:
+        start = datetime(year, number, 1, tzinfo=UTC)
+        end = datetime(year + number // 12, number % 12 + 1, 1, tzinfo=UTC)
+    except ValueError:
+        raise refused from None
     if end > utcnow():
-        message = "month must be a calendar month that has ended."
-        raise InvalidRequest(message, details=[{"path": "month", "message": message}])
+        raise refused
     return start, end
 
 

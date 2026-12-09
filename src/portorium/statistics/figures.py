@@ -8,9 +8,9 @@ rule whose 500 flagged declarations were all clean must be shown, not hidden. Be
 answer is ``NotEnough``, with what each cell is missing, and no value: a share of 1 in 3 is not a
 finding. The minimum is a deployment setting; no request can lower it.
 
-Outside the policy's random control type, the answer about a base rate, a lift or a recall is
-``NoRandomReference``: the random checks performed there are those something sent to a stricter
-control, not a random sample, and waiting for more of them would not help.
+Outside the random control type of the policies the members were drawn under, the answer about
+a base rate, a lift or a recall is ``NoRandomReference``: the random checks performed there are
+those something sent to a stricter control, not a random sample. More of them would not help.
 
 A shown figure always carries its interval, the method that gave it, and the counts it rests
 on: events, n, Kish's effective n when weighted, and the response rate of the group it was
@@ -116,7 +116,7 @@ class NotEnough:
 
 @dataclass(frozen=True, slots=True)
 class NoRandomReference:
-    """No random check was drawn at this control type: no base rate, lift or recall here."""
+    """No random check is a random sample at this control type: no base rate, lift or recall."""
 
     method: str
 

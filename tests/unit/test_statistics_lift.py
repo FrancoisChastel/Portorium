@@ -118,6 +118,7 @@ def test_control_group_lift_compares_flagged_random_checks_with_all_of_them() ->
 
     expected = mapped_lift_interval((15, 30), (9, 90), (30, 120), 0.95)
     lift, precision = shown(figures.lift), shown(figures.precision)
+    assert lift.counts[0].inconclusive == rate(0, 30, 0.95)
     assert lift.value == pytest.approx(2.5)
     assert (lift.lower, lift.upper) == pytest.approx((expected.lower, expected.upper))
     assert lift.method == "miettinen_nurminen_unflagged"
@@ -149,13 +150,23 @@ def test_a_rule_that_flags_every_irregular_random_check_is_bounded_by_one_over_i
     assert lift.lower < 4.0
 
 
-def test_a_rule_that_flags_every_random_check_says_nothing_beyond_its_share() -> None:
+def test_a_rule_that_flags_every_random_check_is_bounded_by_its_rate_and_its_share() -> None:
+    """With no unflagged random check, their rate is anything up to 1, so the lift is at least
+    p_F / (s p_F + 1 - s) at the lowest p_F and s, and at most 1 / s at the lowest s."""
     rows = many(member, 12, 40, rule=True)
 
     lift = shown(only(measure(rows, "control_group")).all.lift)
 
-    assert (lift.value, lift.lower) == (1.0, 0.0)
-    assert lift.upper == pytest.approx(1 / wilson(40, 40, 0.95).lower)
+    rate_low, share_low = wilson(12, 40, 0.95).lower, wilson(40, 40, 0.95).lower
+    assert lift.value == 1.0
+    assert lift.lower == pytest.approx(rate_low / (share_low * rate_low + 1 - share_low))
+    assert lift.upper == pytest.approx(1 / share_low)
+
+
+def test_the_reviews_example_of_a_group_all_flagged_has_a_lower_bound_of_0_806() -> None:
+    interval = mapped_lift_interval((20, 100), None, (100, 100), 0.95)
+
+    assert interval.lower == pytest.approx(0.8062, abs=1e-4)
 
 
 def test_the_control_group_method_has_no_census() -> None:

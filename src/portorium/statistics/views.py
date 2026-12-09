@@ -228,18 +228,21 @@ class DifferenceOut(Frozen):
 
 
 class ComparisonOut(Frozen):
-    status: Literal["shown", "not_enough_inspections"]
+    status: Literal["shown", "not_enough_inspections", "too_few_officers"]
     method: str
     random: GroupValueOut | None
     targeted: GroupValueOut | None
     difference: DifferenceOut | None
     missing: list[MissingOut]
+    withheld: list[str]
+    """The kinds whose cell has fewer officers than the minimum: the comparison is withheld."""
 
 
 class ControlQualityOut(Frozen):
     control_type: str
-    random_inspections: int
-    targeted_inspections: int
+    random_inspections: int | None
+    """``null`` when the cell of random checks has too few officers to be shown."""
+    targeted_inspections: int | None
     waiting_seconds: ComparisonOut
     active_seconds: ComparisonOut
     complete: ComparisonOut
@@ -266,13 +269,21 @@ def _difference(difference: Difference | None) -> DifferenceOut | None:
 
 
 def _comparison(comparison: Comparison) -> ComparisonOut:
+    status: Literal["shown", "not_enough_inspections", "too_few_officers"] = (
+        "too_few_officers"
+        if comparison.withheld
+        else "shown"
+        if comparison.difference is not None
+        else "not_enough_inspections"
+    )
     return ComparisonOut(
-        status="shown" if comparison.difference is not None else NOT_ENOUGH,
+        status=status,
         method=comparison.method,
         random=_group(comparison.random),
         targeted=_group(comparison.targeted),
         difference=_difference(comparison.difference),
         missing=missing_out(comparison.missing),
+        withheld=list(comparison.withheld),
     )
 
 
