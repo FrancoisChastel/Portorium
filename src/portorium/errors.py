@@ -55,6 +55,14 @@ class SeparationOfDuties(ApiError):
     code = "separation_of_duties"
 
 
+class RoleConflict(ApiError):
+    """The token's roles may not be held together, so it is refused on every route until an
+    operator splits them between accounts. ``details`` names the roles and permissions."""
+
+    status_code = 403
+    code = "role_conflict"
+
+
 class NotFound(ApiError):
     status_code = 404
     code = "not_found"

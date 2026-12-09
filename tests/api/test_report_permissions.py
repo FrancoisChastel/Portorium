@@ -1,9 +1,9 @@
 """Who may sign, revise, read and verify reports, and read the intelligence list.
 
 Signing and revising need ``outcomes:record`` (officers, never a delegated token); reading and
-verifying need ``outcomes:read``. The intelligence list needs ``rules:read`` and is refused to
-anyone holding ``decisions:instruct``: officers, whatever else they hold, and their delegated
-tokens.
+verifying need ``outcomes:read``. The intelligence list needs ``rules:read``, which no officer
+holds: an account that combines it with ``decisions:instruct`` is refused when it authenticates,
+and so is a token it delegated.
 """
 
 from __future__ import annotations
@@ -50,11 +50,8 @@ ROLES: list[tuple[tuple[str, ...], bool, bool, bool, bool]] = [
     (("rule_approver",), False, False, True, True),
     (("risk_admin",), False, False, True, True),
     (("auditor",), False, False, True, True),
-    (("verifier", "auditor"), False, True, True, False),
-    (("verifier", "risk_admin"), False, True, True, False),
     (("integrator", "verifier"), False, True, True, False),
     (("verifier",), True, False, True, False),
-    (("verifier", "risk_admin"), True, False, True, False),
     (("rule_author",), True, False, True, True),
 ]
 IDS = [("delegated-" if d else "") + "+".join(r) for r, d, *_ in ROLES]

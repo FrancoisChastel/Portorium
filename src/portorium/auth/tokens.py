@@ -20,9 +20,15 @@ from pydantic import TypeAdapter, ValidationError
 
 from portorium.auth.jwks import ThrottledJwks
 from portorium.auth.keys import SERVICE_SUBJECT, SIGNING_ALGORITHM, PlatformKeys
+from portorium.auth.permissions import (
+    Permission,
+    conflicting_permissions,
+    conflicting_roles,
+    permissions_for,
+)
 from portorium.auth.principal import Principal
 from portorium.declarations.models import Identifier
-from portorium.errors import Unauthenticated
+from portorium.errors import RoleConflict, Unauthenticated
 from portorium.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -81,6 +87,33 @@ def _subject(claims: dict[str, Any]) -> str:
     if not isinstance(subject, str) or not 0 < len(subject) <= MAX_SUBJECT_LENGTH:
         raise Unauthenticated()
     return subject
+
+
+def _refuse_conflicting_roles(principal: Principal) -> None:
+    """Refuse a caller whose roles may not be held together (ADR 0013), whatever issued the
+    token. No role is dropped instead: an operator has to split the account, and would not
+    notice a role quietly ignored."""
+    roles = sorted(conflicting_roles(principal.roles))
+    if not roles:
+        return
+    held = conflicting_permissions(permissions_for(principal.roles))
+    permissions = sorted(permission.value for permission in held)
+    logger.warning(
+        "role_conflict",
+        extra={
+            "subject": principal.subject,
+            "roles": roles,
+            "permissions": permissions,
+            "delegated_plugin": principal.delegated_plugin,
+        },
+    )
+    revealing = ", ".join(sorted(held - {Permission.DECISIONS_INSTRUCT}))
+    raise RoleConflict(
+        f"This account holds {Permission.DECISIONS_INSTRUCT.value} together with {revealing}, "
+        "which officers may not hold: they would tell the random checks apart. Ask an "
+        "administrator to give these roles to separate accounts.",
+        details={"roles": roles, "permissions": permissions},
+    )
 
 
 class _DevCheck:
@@ -173,15 +206,22 @@ class TokenVerifier:
         self._user_check = _user_check(settings, jwks_client)
 
     def authenticate(self, token: str, is_enabled_plugin: PluginLookup) -> Principal:
-        """Return the caller, or raise ``Unauthenticated`` whatever the reason."""
+        """Return the caller. Raise ``Unauthenticated`` when the token cannot be accepted,
+        whatever the reason, and ``RoleConflict`` when it can but its roles may not be held
+        together, which is said only of a token that verifies."""
         try:
-            issuer = jwt.decode(token, options={"verify_signature": False}).get("iss")
-            if issuer == self._keys.issuer:
-                return self._platform_issued(token, is_enabled_plugin)
-            return self._user_check(token)
+            principal = self._verified(token, is_enabled_plugin)
         except jwt.PyJWTError as error:
             logger.info("token_rejected", extra={"reason": type(error).__name__})
             raise Unauthenticated() from None
+        _refuse_conflicting_roles(principal)
+        return principal
+
+    def _verified(self, token: str, is_enabled_plugin: PluginLookup) -> Principal:
+        issuer = jwt.decode(token, options={"verify_signature": False}).get("iss")
+        if issuer == self._keys.issuer:
+            return self._platform_issued(token, is_enabled_plugin)
+        return self._user_check(token)
 
     def _platform_issued(self, token: str, is_enabled_plugin: PluginLookup) -> Principal:
         claims = jwt.decode(

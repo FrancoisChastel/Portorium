@@ -130,7 +130,7 @@ def test_no_inspection_response_names_anything_about_selection_whoever_reads_it(
         OFFICER,
         AUDITOR,
         ADMIN,
-        bearer("officer", "verifier", "risk_admin"),
+        bearer("officer", "integrator", "verifier"),
         _delegated(client, "verifier"),
     ]
     path = f"/v1/inspections/{selected['id']}"

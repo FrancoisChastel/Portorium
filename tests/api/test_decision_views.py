@@ -3,8 +3,9 @@
 A connector can submit any declaration it likes. If it also saw the rule
 hits and the random draw, it could probe the rules and the control group.
 An officer is told why a declaration is controlled, and no decision route
-tells them whether the random control group selected it (ADR 0013), whatever
-other roles they hold.
+tells them whether the random control group selected it (ADR 0013). An account
+that combines the officer role with one that may inspect is refused when it
+authenticates; past that check, the officer view would still take precedence.
 """
 
 from __future__ import annotations
@@ -12,8 +13,11 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from portorium.auth.dependencies import current_principal
+from portorium.auth.principal import Principal
 from tests.factories import declaration_payload
 from tests.support import (
     ADMIN,
@@ -67,24 +71,17 @@ READERS = [
     (("rule_approver",), FULL),
     (("risk_admin",), FULL),
     (("auditor",), FULL),
-    (("verifier", "rule_author"), INSTRUCTION),
-    (("verifier", "rule_approver"), INSTRUCTION),
-    (("verifier", "risk_admin"), INSTRUCTION),
-    (("verifier", "auditor"), INSTRUCTION),
     (("integrator", "verifier"), INSTRUCTION),
     (("integrator", "auditor"), FULL),
 ]
-"""Every role, and the combinations where an officer also holds a role that may inspect."""
+"""Every role, and the combinations a connector's account may hold."""
 CREATORS = [
     (("integrator",), SUMMARY),
     (("integrator", "verifier"), INSTRUCTION),
     (("integrator", "auditor"), FULL),
-    (("integrator", "verifier", "auditor"), INSTRUCTION),
 ]
 DELEGATORS = [
     (("verifier",), INSTRUCTION),
-    (("verifier", "rule_author"), INSTRUCTION),
-    (("verifier", "auditor"), INSTRUCTION),
     (("rule_author",), FULL),
     (("rule_approver",), FULL),
     (("risk_admin",), FULL),
@@ -244,6 +241,24 @@ def test_plain_connector_cannot_obtain_a_delegated_token_to_widen_its_view(
     refused = client.post("/v1/plugins/legal-assistant/token", headers=INTEGRATOR)
 
     assert refused.status_code == 403
+
+
+@pytest.mark.parametrize("role", ["rule_author", "rule_approver", "risk_admin", "auditor"])
+def test_officer_view_still_takes_precedence_past_authentication(
+    app: FastAPI, client: TestClient, decided: dict[str, Any], role: str
+) -> None:
+    """Defence in depth: should a caller who is both an officer and allowed to inspect get past
+    authentication, every decision route would still give them the officer view."""
+    officer = Principal("officer", frozenset({"integrator", "verifier", role}))
+    app.dependency_overrides[current_principal] = lambda: officer
+
+    by_id = client.get(f"/v1/decisions/{decided['id']}")
+    listing = client.get("/v1/decisions", params={"declaration_id": "D-2026-000001"})
+    replayed = client.post("/v1/decisions", json=declaration_payload())
+
+    assert set(data(by_id)) == INSTRUCTION
+    assert data(listing) == [data(by_id)]
+    assert data(replayed) == data(by_id)
 
 
 def test_officer_still_may_not_verify_a_decision(
