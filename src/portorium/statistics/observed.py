@@ -18,7 +18,7 @@ Pure: values in, values out.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from portorium.statistics.figures import (
     WILSON,
@@ -59,8 +59,8 @@ class DrawnMember:
     member: Member
     report: Report | None
     """The report about the version drawn, usable or inconclusive; ``None`` for non-response."""
-    weight: float
-    """0 unless the report is usable."""
+    observed: Observed | None
+    """Its inspection as figures count it, not flagged; ``None`` for non-response."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +72,14 @@ class Drawn:
     random_control_types: frozenset[str]
     """The random control types of the policies in force: where a random reference can exist."""
     weighted: bool
+    rule_sets: frozenset[str] = frozenset()
+    """Every rule set the members' versions were decided under."""
+    policies: frozenset[int] = frozenset()
+    """Every policy version the members' versions were decided under."""
+
+    def all_evaluated_by(self, evaluated: Evaluated) -> bool:
+        """Every member had every version decided where ``evaluated`` holds: all are eligible."""
+        return self.rule_sets <= evaluated.rule_sets or self.policies <= evaluated.policies
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,24 +172,28 @@ def draw(
         weight_of = (
             weight(member.rate, responses[member.segment], config.weighting) if responds else 0.0
         )
-        drawn.append(DrawnMember(row, member, report, weight_of))
+        observed = None if report is None else _observed(member, report, weight_of)
+        drawn.append(DrawnMember(row, member, report, observed))
+    decided = [version for _, member, _ in members for version in member.decided]
     return Drawn(
         members=tuple(drawn),
         unrepresented=unrepresented(responses),
         random_control_types=random_control_types,
         weighted=config.weighting == "inverse_rate",
+        rule_sets=frozenset(version.rule_set for version in decided),
+        policies=frozenset(version.policy_version for version in decided),
     )
 
 
-def _observed(drawn: DrawnMember, report: Report, key: FlagKey | None) -> Observed:
+def _observed(member: Member, report: Report, weight_of: float) -> Observed:
     return Observed(
         control_type=report.control_performed,
-        weight=drawn.weight,
+        weight=weight_of,
         usable=report.usable,
         irregular=report.irregular,
         material_irregularity=report.material_irregularity,
-        flagged=key is not None and drawn.row.flagged_before(key, report),
-        reference=report.control_performed == drawn.member.random_control_type,
+        flagged=False,
+        reference=report.control_performed == member.random_control_type,
     )
 
 
@@ -189,13 +201,23 @@ def observe(
     drawn: Drawn, key: FlagKey | None, evaluated: Evaluated | None, confidence: float
 ) -> Observations:
     """The members ``key`` could have flagged (all of them when ``evaluated`` is ``None``)."""
-    eligible = [
-        item
-        for item in drawn.members
-        if evaluated is None or item.row.evaluated_by(evaluated, item.report)
-    ]
-    observed = [_observed(item, item.report, key) for item in eligible if item.report is not None]
-    response = rate(len(usable(observed)), len(eligible), confidence)
+    eligible = 0
+    observed = []
+    everyone = evaluated is None or drawn.all_evaluated_by(evaluated)
+    for item in drawn.members:
+        if (
+            not everyone
+            and evaluated is not None
+            and not item.row.evaluated_by(evaluated, item.report)
+        ):
+            continue
+        eligible += 1
+        base, report = item.observed, item.report
+        if base is None or report is None:
+            continue
+        flagged = key is not None and key in item.row.flags and item.row.flagged_before(key, report)
+        observed.append(replace(base, flagged=True) if flagged else base)
+    response = rate(len(usable(observed)), eligible, confidence)
     return Observations(observed, response)
 
 

@@ -31,7 +31,12 @@ from portorium.statistics.flags import (
 )
 from portorium.statistics.inspected import first_reports
 from portorium.statistics.observed import draw
-from portorium.statistics.performance import FlagPerformance, flag_performance, method_for
+from portorium.statistics.performance import (
+    FlagPerformance,
+    flag_performance,
+    flagged_by,
+    method_for,
+)
 from portorium.statistics.quality import Quality, quality
 from portorium.statistics.queries import assemble, latest_reports, members
 from portorium.statistics.summary import ControlGroupSummary, control_group_summary
@@ -85,11 +90,12 @@ def _measure(
     flags = hits(session, as_of, keys, known)
     rows = assemble(members(session, as_of, known), flags, latest_reports(session, as_of))
     drawn = draw(rows, segment, config, random_control_types(known))
+    census = flagged_by(rows)
     measured = []
     for key, flagged in keys.items():
         method = method_for(flagged.channel, flagged.default_channels)
         performance = flag_performance(
-            rows, drawn, key, method, flagged.evaluated_in, segment, config
+            census.get(key, []), drawn, key, method, flagged.evaluated_in, segment, config
         )
         shown = selectivity(
             _count(flagged.flagged, segment), _count(flagged.evaluated, segment), config.confidence

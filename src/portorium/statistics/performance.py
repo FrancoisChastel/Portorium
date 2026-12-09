@@ -251,6 +251,15 @@ def _census(
     return len(flagged), census, rate(len(usable(census)), len(flagged), confidence)
 
 
+def flagged_by(rows: Sequence[DeclarationRow]) -> dict[FlagKey, list[DeclarationRow]]:
+    """The rows each rule version or threshold flagged, so a page of them reads its own."""
+    found: dict[FlagKey, list[DeclarationRow]] = {}
+    for row in rows:
+        for key in row.flags:
+            found.setdefault(key, []).append(row)
+    return found
+
+
 def flag_performance(
     rows: Sequence[DeclarationRow],
     drawn: Drawn,
@@ -261,8 +270,9 @@ def flag_performance(
     config: Config,
 ) -> FlagPerformance:
     """The figures of the rule version or threshold ``key``, evaluated where ``evaluated``
-    says, within ``segment`` when given: the census of what it flagged there, and the members
-    ``drawn`` there that it could have flagged."""
+    says, within ``segment`` when given: the census of what it flagged there (among ``rows``,
+    which may be only those ``flagged_by`` gives for ``key``), and the members ``drawn`` there
+    that it could have flagged."""
     members = observe(drawn, key, evaluated, config.confidence)
     census_response: Rate | None
     flagged, census, census_response = _census(rows, key, segment, config.confidence)

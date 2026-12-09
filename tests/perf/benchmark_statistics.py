@@ -38,8 +38,9 @@ from tests.inspections_support import active_settings, active_taxonomy
 from tests.support import active_policy, active_rule, make_settings, set_triggers
 
 RULES = 100
-MONTH = (datetime(2026, 2, 1, tzinfo=UTC), datetime(2026, 3, 1, tzinfo=UTC))
-"""The month the random-check monitor is timed on; the decisions start on 1 January 2026."""
+MONTH = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC))
+"""The month the random-check monitor is timed on: the first, which 100,000 decisions at one every
+20 seconds (about 23 days) already fill."""
 POLICY = {
     "signal_thresholds": [
         {
