@@ -103,6 +103,13 @@ class DeclarationConflict(Conflict):
     code = "declaration_conflict"
 
 
+class VersionOutOfOrder(Conflict):
+    """A higher version of the declaration is already decided: versions are decided in order, so
+    that what a version stands on never changes after it is decided (ADR 0015)."""
+
+    code = "version_out_of_order"
+
+
 class NoActivePolicy(Conflict):
     code = "no_active_policy"
 

@@ -1,14 +1,18 @@
 """Verify a stored decision.
 
-Three independent checks:
+Four independent checks:
 
 * **binding** — the row, its policy and its rule versions still match the
   hashes written to the audit log when they were created;
 * **index** — the decision's rows in the decision index are exactly those
   its stored result gives, by the derivation version its fact records;
+* **standing** — for a result that holds a standing (ADR 0015), the
+  standing derived again from the declaration's lower versions is the one
+  stored. A result stored without one (every decision of 0.1) is not
+  checked: the key's absence is bound by the result's hash like the rest;
 * **replay** — the pure engine, run again on the stored snapshot, rule
-  versions, signals and policy version, gives the stored result. Today's
-  rules, plugins and policy play no part.
+  versions, signals and policy version, and held at the stored standing,
+  gives the stored result. Today's rules, plugins and policy play no part.
 """
 
 from __future__ import annotations
@@ -19,7 +23,8 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from portorium.decisions.binding import Difference, binding_differences, rule_references
-from portorium.decisions.engine import DecisionResult, decide
+from portorium.decisions.engine import DecisionResult, decide, hold
+from portorium.decisions.holding import LowerVersionsUnreadable, standing_for
 from portorium.decisions.orm import Decision
 from portorium.decisions.policy import PolicyDocument
 from portorium.decisions.policy_orm import PolicyVersion
@@ -30,6 +35,8 @@ from portorium.index.service import index_differences
 from portorium.rules.models import EffectiveRule
 from portorium.rules.orm import RuleVersion
 from portorium.rules.service import to_effective
+
+STANDING = "standing"
 
 
 class VerificationOut(BaseModel):
@@ -59,10 +66,11 @@ def _recompute(session: Session, decision: Decision, seed: bytes) -> DecisionRes
         declaration = Declaration.model_validate(decision.declaration)
         document = PolicyDocument.model_validate(policy.document)
         rules = _stored_rules(session, decision)
-        signals = DecisionResult.model_validate(decision.result).signals
+        stored = DecisionResult.model_validate(decision.result)
     except (ValidationError, AttributeError, TypeError):
         raise _InputsUnavailable from None
-    return decide(declaration, rules, signals, document, seed, decision.seed_id)
+    result = decide(declaration, rules, stored.signals, document, seed, decision.seed_id)
+    return hold(result, stored.standing, document)
 
 
 def _result_differences(decision: Decision, recomputed: DecisionResult) -> list[Difference]:
@@ -96,6 +104,39 @@ def _replay_differences(session: Session, decision: Decision, seed: bytes) -> li
     return _result_differences(decision, recomputed)
 
 
+def _standing_derived(session: Session, decision: Decision) -> dict[str, Any] | None:
+    """The standing the declaration's lower versions give the decision, as stored."""
+    policy = session.get(PolicyVersion, decision.policy_version)
+    if policy is None:
+        raise LowerVersionsUnreadable
+    try:
+        document = PolicyDocument.model_validate(policy.document)
+    except ValidationError:
+        raise LowerVersionsUnreadable from None
+    found = standing_for(session, decision.declaration_id, decision.declaration_version, document)
+    return None if found is None else found.model_dump(mode="json")
+
+
+def standing_differences(session: Session, decision: Decision) -> list[Difference]:
+    """Where the stored standing differs from the one the lower versions give, field by field
+    (``standing.since_version``, ``standing.channel``, ``standing.control_type``,
+    ``standing.warnings``), or ``standing.inputs`` when they cannot be read. Only a result that
+    has a ``standing`` key is checked."""
+    result = decision.result
+    if not isinstance(result, dict) or STANDING not in result:
+        return []
+    try:
+        derived = _standing_derived(session, decision) or {}
+    except LowerVersionsUnreadable:
+        return [Difference(field=f"{STANDING}.inputs", stored="unreadable", recomputed=None)]
+    stored = result[STANDING] if isinstance(result[STANDING], dict) else {}
+    return [
+        Difference(field=f"{STANDING}.{key}", stored=stored.get(key), recomputed=derived.get(key))
+        for key in sorted(stored.keys() | derived.keys())
+        if stored.get(key) != derived.get(key)
+    ]
+
+
 def _index_only(differences: list[Difference]) -> bool:
     return all(difference.field.startswith(f"{INDEX}.") for difference in differences)
 
@@ -105,13 +146,17 @@ def verify_decision(
 ) -> VerificationOut:
     """Report whether the stored decision is intact and reproducible.
 
-    Binding and the index are checked first and do not need the seed, so a
-    row cannot be made unverifiable, and its tampering hidden, by editing its
-    ``seed_id``. Replay needs the seed the decision was drawn with; when a
-    clean row names another seed than the configured one, nothing more can
-    be said.
+    Binding, the index and the standing are checked first and do not need
+    the seed, so a row cannot be made unverifiable, and its tampering hidden,
+    by editing its ``seed_id``. Replay needs the seed the decision was drawn
+    with; when a clean row names another seed than the configured one,
+    nothing more can be said.
     """
-    differences = binding_differences(session, decision) + index_differences(session, decision)
+    differences = [
+        *binding_differences(session, decision),
+        *index_differences(session, decision),
+        *standing_differences(session, decision),
+    ]
     seed_available = decision.seed_id == seed_id
     if not differences and not seed_available:
         return VerificationOut(status="seed_unavailable", differences=[])

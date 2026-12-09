@@ -25,6 +25,7 @@ from portorium.audit import service as audit
 from portorium.db import utcnow
 from portorium.decisions.binding import DECISION_CREATED, ENTITY, bound_facts
 from portorium.decisions.engine import DecisionResult, decide
+from portorium.decisions.holding import ensure_in_order, held
 from portorium.decisions.orm import Decision
 from portorium.decisions.policy import PolicyDocument
 from portorium.decisions.policy_orm import PolicyVersion
@@ -303,12 +304,13 @@ def _new_decision(
 def _store(
     session: Session, decision: Decision, declaration: Declaration, policy: PolicyDocument
 ) -> tuple[Decision, bool]:
-    """Insert the decision, its audit entry and its index rows together.
+    """Insert the decision, its audit entry and its index rows together, under the chain's lock
+    that ``held`` took.
 
     If another request decided the same declaration version first, the
     unique constraint rejects this insert; that request's decision is the
-    one that stands. The index rows are written after the audit entry, whose
-    lock serialises decisions, so writers meet the shared rule set in order.
+    one that stands. The chain's lock serialises decisions, so writers meet
+    the shared rule set in order.
 
     The JSON columns are read back before anything is derived from them: the
     database may not keep every number as it came (PostgreSQL's JSONB turns
@@ -340,13 +342,17 @@ def _store(
 def create_decision(
     session: Session, declaration: Declaration, actor: str, runtime: DecisionRuntime
 ) -> tuple[Decision, bool]:
-    """Decide a declaration version once. Returns the decision and whether it is new."""
+    """Decide a declaration version once. Returns the decision and whether it is new.
+
+    Versions are decided in order (``409 version_out_of_order`` otherwise), and each is held at
+    what its lower versions were given (ADR 0015)."""
     policy = active_policy(session)
     if policy is None:
         raise NoActivePolicy("No decision policy is active.")
     existing = find_decision(session, declaration.declaration_id, declaration.version)
     if existing is not None:
         return _replayed(existing, declaration), False
+    ensure_in_order(session, declaration.declaration_id, declaration.version)
     _ensure_accepted_references(declaration, runtime.settings.document_reference_schemes)
     snapshot = stored_snapshot(declaration)
     decided_at = utcnow()
@@ -369,6 +375,7 @@ def create_decision(
         settings.sampling_seed_bytes,
         settings.sampling_seed_id,
     )
+    result = held(session, declaration.declaration_id, declaration.version, result, document)
     decision = _new_decision(
         declaration, snapshot, policy_version, rules, calls, result, actor, decided_at
     )

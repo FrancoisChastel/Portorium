@@ -1,6 +1,6 @@
 [project]
 name = "portorium"
-version = "0.1.0"
+version = "0.2.0.dev0"
 description = "Open-source customs risk management: explainable channel decisions, governed rules, and a plugin ecosystem."
 readme = "README.md"
 license = "AGPL-3.0-or-later"

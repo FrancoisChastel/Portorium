@@ -80,7 +80,7 @@ def test_declaration_that_nothing_flags_gets_the_default_outcome(client: TestCli
     assert (decision["baseline_channel"], decision["baseline_control_type"]) == ("green", "none")
     assert decision["policy_version"] == policy["version"]
     assert (decision["seed_id"], decision["requested_by"]) == ("test-seed-1", "connector-1")
-    assert decision["engine_version"] == "0.1.0"
+    assert decision["engine_version"] == "0.2.0.dev0"
     assert decision["result"]["basis"] == {"layer": "default", "rule_ids": [], "signals": []}
     assert decision["result"]["outcome"] == {"channel": "green", "control_type": "none"}
     assert decision["declaration"]["importer"]["id"] == "IMP-1"
