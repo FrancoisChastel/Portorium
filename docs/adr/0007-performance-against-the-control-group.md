@@ -107,7 +107,8 @@ After an independent review of the implementation:
   random checks rules had sent to a physical check showed a lift of 1.03 where the truth was about
   6, and a recall of 1. Design rule 3 forbids filtering the control group, and that cell is a
   filtered group. Base rate, lift and recall are withheld there with their own status,
-  `no_random_reference`, distinct from `not_enough_inspections`, since waiting would not help.
+  `no_random_reference`, distinct from `not_enough_inspections`, since more of the same random
+  checks would not help.
   Within the random control type, the lift is one among the declarations that nothing sent to a
   stricter control.
 - **Only the random checks a rule could have flagged.** A version live for the last tenth of the
@@ -118,9 +119,25 @@ After an independent review of the implementation:
   share.
 - **A census needs inspections, not irregularities,** so the worst rules are shown; the score
   interval was chosen for exactly that.
-- **The random-check monitor** compares within each control type, takes "random" to mean what the
-  officer saw (selected, no reason), answers per calendar month that has ended, and never shows a
-  group of fewer than five officers, even by subtraction.
+- **The random-check monitor** compares within each control type and answers per calendar month
+  that has ended.
+
+After a second review:
+
+- **A late version's weights come from its own period.** The response adjustment of the weights
+  had been counted over every random check: with a backlog of 70% in one segment during a
+  version's period, its base rate read 0.081 against 0.120. It is now counted over the random
+  checks the version could have flagged, and so are the segments named unrepresented.
+- **A recall that could only be 0 is withheld.** A rule recommending a control stricter than the
+  random control type never has its flagged random checks at that control type.
+- **The monitor's cells.** Five officers per office did not stop one officer's physical checks from
+  being their office's physical figure. Every figure's cell (office or network, control type,
+  kind) needs five officers, and cells are withheld together until the withheld ones reach five.
+- **The monitor's random checks** are those whose controlling decision was drawn with the default
+  outcome as baseline, the same set the base rates rest on, rather than those with no reason in
+  the basis: a hit on the default outcome is in the basis without sending anything to a control.
+- **Random control types** are those of the policies the members were drawn under, so a type no
+  random check was drawn at has no random reference.
 
 ## Consequences
 
