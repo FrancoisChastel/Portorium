@@ -5,8 +5,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from portorium.decisions.reasons import Reason, RuleReason, SignalReason
-from portorium.inspections.opening import OpenedOn, Versions, opened, proposals_from
+from portorium.decisions.reasons import Reason, RuleReason, SignalReason, StandingReason
+from portorium.inspections.opening import (
+    OpenedOn,
+    Versions,
+    opened,
+    proposals_from,
+    reason_key,
+)
 from portorium.inspections.state import Opening
 from portorium.plugins.client import PluginCall
 from tests.inspection_drafts import context
@@ -105,6 +111,26 @@ def test_calls_that_failed_propose_nothing() -> None:
     failed = _call("value-outlier", status="timeout")
 
     assert proposals_from([failed], context().snapshot, context().taxonomy) == ([], [])
+
+
+def test_a_standing_is_shown_but_not_a_reason_to_check() -> None:
+    """ADR 0015: it names no condition to verify on the goods."""
+    on = context()
+    reasons: list[Reason] = [
+        RuleReason(rule_id="R-1", version=2, title="Footwear", triggers=[]),
+        StandingReason(since_version=1),
+    ]
+
+    event = opened(
+        OpenedOn("decision-2", on.snapshot, "decision-2", "physical", reasons, []),
+        Opening(via="next"),
+        on.taxonomy,
+        on.settings,
+        Versions(taxonomy=3, settings=4, policy=5),
+    )
+
+    assert event.reasons == ["rule:R-1@2"]
+    assert reason_key(StandingReason(since_version=1)) == "standing:1"
 
 
 def test_the_opening_records_reasons_checklist_and_versions() -> None:

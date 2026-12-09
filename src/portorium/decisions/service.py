@@ -92,8 +92,9 @@ class DecisionOut(BaseModel):
 class DecisionInstruction(BaseModel):
     """The officer view: the outcome as an instruction, why, and which services failed.
 
-    It holds nothing that depends on the random draw: no baseline, no basis, no draw, and no
-    reason's recommendation (ADR 0013).
+    It holds nothing that depends on the random draw: no baseline, no basis, no draw, no reason's
+    recommendation (ADR 0013), and neither what a standing holds nor the outcome it raised
+    (ADR 0015).
     """
 
     id: str
@@ -175,7 +176,7 @@ def instruction(session: Session, decision: Decision) -> DecisionInstruction:
         decided_at=decision.decided_at,
         channel=decision.channel,
         control_type=decision.control_type,
-        reasons=reasons_for(result.rule_hits, result.signals, document),
+        reasons=reasons_for(result.rule_hits, result.signals, document, result.standing),
         services_unavailable=sorted({call.plugin_id for call in calls if call.status != "ok"}),
     )
 
