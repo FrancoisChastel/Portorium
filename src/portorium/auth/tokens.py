@@ -89,7 +89,7 @@ def _subject(claims: dict[str, Any]) -> str:
     return subject
 
 
-def _refuse_conflicting_roles(principal: Principal) -> None:
+def refuse_conflicting_roles(principal: Principal) -> None:
     """Refuse a caller whose roles may not be held together (ADR 0014), whatever issued the
     token. No role is dropped instead: an operator has to split the account, and would not
     notice a role quietly ignored. The access log records the refusal."""
@@ -207,7 +207,7 @@ class TokenVerifier:
         except jwt.PyJWTError as error:
             logger.info("token_rejected", extra={"reason": type(error).__name__})
             raise Unauthenticated() from None
-        _refuse_conflicting_roles(principal)
+        refuse_conflicting_roles(principal)
         return principal
 
     def _verified(self, token: str, is_enabled_plugin: PluginLookup) -> Principal:
