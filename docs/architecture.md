@@ -111,9 +111,11 @@ Stored files, officers' photos and documentary control are planned for 0.3.
 
 The expression evaluator, the sampler and the engine are pure functions: no database, no network,
 no clock. `decide(declaration, rules, signals, policy, seed, seed_id)` always returns the same
-`DecisionResult` for the same arguments. The service layer around it gathers the arguments and
-stores the result. This split is what makes replay honest: replay calls the same function with the
-stored arguments.
+`DecisionResult` for the same arguments, and `hold(result, standing, policy)` raises it to what the
+declaration's lower versions were given (`standing_of` derives that standing from their stored
+outcomes, [ADR 0015](adr/0015-a-control-once-ordered-stands.md)). The service layer around them
+gathers the arguments and stores the result. This split is what makes replay honest: replay calls
+the same functions with the stored arguments.
 
 ## How a decision is made
 
@@ -133,13 +135,16 @@ sequenceDiagram
     end
     A->>E: decide(declaration, rules, signals, policy, seed)
     E-->>A: outcome, baseline, basis, hits, random draw
-    A->>D: decision + audit entry + index rows (one transaction)
+    A->>D: lock the audit chain, check the version order, read the lower versions
+    A->>E: hold(result, standing of the lower versions, policy)
+    A->>D: decision + audit entry + index rows (one transaction, under the lock)
     A-->>X: decision
 ```
 
 1. **Idempotency.** A decision is keyed by `(declaration_id, version)`. Sending the same version
    again returns the stored decision. Sending different content under the same version is refused:
-   an amendment carries a higher version.
+   an amendment carries a version higher than every version decided (`409
+   version_out_of_order` otherwise, checked before plugins are called and again under the lock).
 2. **Effective rules.** Rule versions that are active, inside their validity window and in scope for
    the declaration's office and flow.
 3. **Signals.** Each enabled signal provider is called in parallel with its own timeout. A failure is
@@ -150,7 +155,12 @@ sequenceDiagram
 5. **Random control group.** A draw is made for every declaration, from its id and a secret seed.
    A selected declaration is raised to at least the sampling channel. The outcome it would otherwise
    have had is kept as the baseline, so the control group can be analysed without bias.
-6. **Persistence.** The decision, its audit entry and its rows in the decision index are written in
+6. **Standing.** The audit chain's lock is taken (on SQLite, by writing its head, which takes the
+   single write lock) and kept to the commit, so the decisions of a declaration are taken one at a
+   time. The version order is checked again, and the outcome's channel and control type are each
+   raised to at least the strictest any lower version was given. The outcome before is kept as
+   `unheld` ([ADR 0015](adr/0015-a-control-once-ordered-stands.md)).
+7. **Persistence.** The decision, its audit entry and its rows in the decision index are written in
    one transaction. The decision's JSON columns are read back from the database before its audit
    entry and its index rows are derived from them, so the hashes the audit entry binds are those
    of what verification will read: a database may not keep every number as it came (PostgreSQL's
@@ -169,6 +179,7 @@ in [rule-language.md](rule-language.md).
 | Policy version | Policies are immutable once approved |
 | Seed identifier, segment, rate, draw | The random selection can be recomputed by whoever holds the seed |
 | Outcome, baseline, basis, rule hits with triggers | The rationale: an auditor sees all of it, an officer the rule hits and met thresholds |
+| Standing and unheld outcome, in the result, when a lower version was given a control | What the outcome may not go below, and what the version's own content and draw gave |
 | Engine version | Which code produced it |
 
 `POST /v1/decisions/{id}/verify` makes three checks and reports every difference it finds:
@@ -185,7 +196,13 @@ in [rule-language.md](rule-language.md).
   `index.decision_signal_scores`, and a decision whose index cannot be derived as `index.inputs`.
   These names are stable. An index-only mismatch does not add `engine_version`: the index has its
   own version.
-- **Replay.** The engine is run again on the stored inputs and must give the stored result. This
+- **Standing.** When the stored result has a standing, it is derived again from the declaration's
+  lower versions and must be the one stored; differences are named `standing.since_version`,
+  `standing.channel`, `standing.control_type`, `standing.warnings`, or `standing.inputs` when the
+  lower versions cannot be read. A result stored without one (all of 0.1) is not checked: the
+  result's hash binds the key's absence.
+- **Replay.** The engine is run again on the stored inputs, held at the stored standing, and must
+  give the stored result. This
   needs the seed the decision was drawn with; when another seed is configured the answer is
   `seed_unavailable`, unless the binding or index check already found a difference.
 
@@ -195,7 +212,7 @@ A decision has three views, and each caller gets exactly one of them:
 
 | View | Contains | Needs | Who has it |
 |---|---|---|---|
-| **Officer** | Decision and declaration identifiers, declaration version, time, channel and control type; the **reasons**: each rule hit with its title and triggers, and each signal that met a threshold, with its service and score; the services whose call failed | `decisions:instruct` | officers (`verifier`) |
+| **Officer** | Decision and declaration identifiers, declaration version, time, channel and control type; the **reasons**: each rule hit with its title and triggers, each signal that met a threshold, with its service and score, and the version a standing control stands since; the services whose call failed | `decisions:instruct` | officers (`verifier`) |
 | **Full** | The summary, plus everything in the table above | `decisions:inspect` | rule authors, approvers, administrators, auditors |
 | **Summary** | Decision and declaration identifiers, declaration version, channel, control type, policy version, time | `decisions:read` | a connector's `integrator` role |
 
@@ -212,7 +229,9 @@ that returns a decision (creating, reading and listing), whatever other roles th
   control type, mandatory flag or threshold: a recommendation below the outcome would reveal that
   the draw raised it. A signal that met several thresholds is one reason. The reasons are computed
   from the stored result and its policy version, and a rule hit the policy does not define is left
-  out.
+  out. A version held at a standing has a reason of kind `standing` ("since version N") whenever
+  there is a standing, never only when it raised the outcome and never with what it holds: either
+  would tell a draw from an amendment.
 
 The officer view hides the draw. It does not make random checks undetectable: one exposure is
 accepted and documented, and a second is closed by refusing the accounts that would open it.
@@ -239,7 +258,7 @@ the transaction that stores the decision: if writing the index fails, the decisi
 | Table | One row per | Holds |
 |---|---|---|
 | `rule_sets` | Distinct set of rule versions evaluated together | Its members, keyed by the SHA-256 of the sorted list. Shared by every decision that evaluated that set, and inserted only if missing |
-| `decision_facts` | Decision | Declaration id and version, `decided_at`, policy version, rule set, the draw's `segment`, `rate` and `selected`, the baseline and final channel and control type, the basis layer, and the `index_version` the rows were derived with |
+| `decision_facts` | Decision | Declaration id and version, `decided_at`, policy version, rule set, the draw's `segment`, `rate` and `selected`, the baseline and final channel and control type, the basis layer, the `index_version` the rows were derived with, and since version 2 `standing_since_version`, the version a held decision's control stands since |
 | `decision_rule_hits` | Rule hit | Rule id and version, recommended channel and control type, `mandatory`. Hits outside the policy's vocabulary are included |
 | `decision_signal_scores` | Score received, signal the policy expected and did not get, or plugin call that gave neither | Plugin id, signal, score (none when not received), the plugin call's status (none when it was not called), and `threshold_met`: whether the score meets at least one of the decision's policy's thresholds on that signal |
 
@@ -248,10 +267,11 @@ to its fact. Every row follows from the stored decision and its policy's signal 
 one pure function, `index_rows`, which reads only the stored fields it uses. The live writer,
 verification and `portorium index backfill` call it; migration 0004 carries a frozen copy that
 backfills decisions stored before the index existed, and a test checks that both give the same
-rows. The derivation is versioned (`index_version`, today 1): a later change adds a version, and
-each decision keeps verifying against the version it was indexed with. Indexes serve the queries
-statistics make: facts by `decided_at`, by segment and by declaration, selected facts by
-declaration (a partial index), hits by rule version, scores by signal.
+rows. The derivation is versioned (`index_version`, today 2, which added the standing): a later
+change adds a version, and each decision keeps verifying against the version it was indexed with.
+Facts written before migration 0008, including those 0004 backfilled, are version 1. Indexes
+serve the queries statistics make: facts by `decided_at`, by segment and by declaration, selected
+facts by declaration (a partial index), hits by rule version, scores by signal.
 
 Every query on the index takes `as_of` and reads only decisions taken by then. The tables are
 append-only and every fact carries its `decided_at`, so a figure for a past `as_of` gives the same
@@ -284,8 +304,10 @@ never drawn adds no member.
 an earlier version received a control channel (any channel but its policy's default), with the
 first such version and the latest one after it: their channels, segments and selection. An
 amendment into a segment with a lower rate can unselect the new version, and one that changes
-what a rule tests can avoid it; statistics are protected by the rule above, and this list lets an
-analyst see where it happens. It detects; it changes nothing.
+what a rule tests can avoid it. Since ADR 0015 neither lowers the decision, whose channel is held
+at the earlier control (so the later channel listed is that control, or stricter), but each is
+still an attempt worth an analyst's look. Statistics are protected by the rule above. The list
+detects; it changes nothing.
 
 ### Upgrading to 0004
 
@@ -325,7 +347,10 @@ sequenceDiagram
 - **Only opening, taking over and signing are audited.** Drafting appends to the
   inspection's own chain, so autosaves never wait for the audit log's lock.
 - **An inspection is of a declaration.** It is opened on the latest decided version and follows
-  the strictest outcome among the versions, so an amendment never lowers the control.
+  it when a standing holds it, otherwise the strictest outcome among the versions, so an amendment
+  never lowers the control. It shows the reasons of every version up to the one it is on. A
+  version held at a lower version's control brings a reported declaration back to the waiting list
+  only if its own outcome, before the standing, was a control.
 - **Optimistic concurrency.** Each write names the sequence the client last saw; a stale write gets
   `409 inspection_changed`.
 - **The owner writes.** Another officer takes over with a reason. An office claim in the token
@@ -333,9 +358,10 @@ sequenceDiagram
 - **The officer decides.** Findings come from corrections, from proposals a signal provider made
   with its answer, and from the officer; each records where it came from and what the officer
   decided. Reasons are checked one by one and never pre-answered.
-- **No draw.** An inspection embeds the officer view of its controlling decision, whoever reads
-  it, and the waiting list carries no reasons; "start next" serves the oldest declaration first,
-  and opening another one needs a reason, which the audit log records.
+- **No draw.** An inspection embeds the officer view of its controlling decision, with every
+  version's reasons, whoever reads it, and the waiting list carries no reasons; "start next"
+  serves the oldest declaration first, and opening another one needs a reason, which the audit
+  log records.
 
 ## Signed reports
 

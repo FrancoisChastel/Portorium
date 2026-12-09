@@ -35,8 +35,9 @@ The decision is composed from independent layers:
 | Principle | What it means in practice |
 |---|---|
 | Compose, never average | A confident rule hit is never diluted by a weak statistical score. Every decision names the layer that determined it. |
-| Reproducible decisions | Each decision stores the declaration, the rule versions, the signals, the policy version and the seed identifier. Any past decision can be recomputed and checked, and its stored row is compared with hashes written to the audit log when it was taken. |
+| Reproducible decisions | Each decision stores the declaration, the rule versions, the signals, the policy version, the seed identifier and, for an amendment, what its earlier versions were given. Any past decision can be recomputed and checked, and its stored row is compared with hashes written to the audit log when it was taken. |
 | A true random control group | Selection uses a keyed hash of the declaration id and a secret seed: reproducible for an auditor, unpredictable for a trader, stable across amendments. |
+| A control, once ordered, stands | An amendment never lowers an outcome: each version is held at the strictest channel and control type its earlier versions were given, and versions are decided in order. |
 | Rules are hypotheses | A rule has an author, a stated hypothesis and a validity window. It takes effect only when someone else approves it, and a published version never changes. |
 | Policy as data | Channels, control types, thresholds and sampling rates live in a versioned, approved policy document. Nothing country-specific is in the code. |
 | Tamper-evident audit | Every change is written to a hash-chained, append-only log in the same transaction as the change. The chain shows tampering by anyone short of a database owner; [SECURITY.md](SECURITY.md) states the limit. |
@@ -52,9 +53,11 @@ flowchart TD
     R --> P{Decision policy}
     S --> P
     P --> B[Baseline outcome<br/>strictest channel that anything calls for;<br/>rules before signals at the same channel]
-    B --> O[Final outcome]
+    B --> O[Outcome]
     X -- selected: raise to the sampling channel --> O
-    O --> ST[(Stored with everything<br/>needed to reproduce it)]
+    O --> H[Final outcome]
+    L[Outcomes of earlier versions] -- raise to the strictest of them --> H
+    H --> ST[(Stored with everything<br/>needed to reproduce it)]
 ```
 
 ## Quick start

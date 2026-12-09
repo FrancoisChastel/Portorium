@@ -164,8 +164,11 @@ these does not hold is a valid vulnerability.
   reads it, and the waiting list carries no reasons, so inspections do not label random checks
   either. Officers are served the oldest waiting declaration with "start next"; opening a chosen
   declaration instead needs a reason, which the audit log records, so that analysts can compare
-  direct openings on declarations with and without reasons. An inspection follows the strictest
-  outcome among a declaration's versions, so amending a declaration never lowers the control.
+  direct openings on declarations with and without reasons. A decision never lowers the outcome a
+  lower version of the declaration was given (ADR 0015), and an inspection follows the version that
+  carries it, so amending a declaration never lowers the control. The officer view shows that a
+  control stands, and since which version, whenever it does: never only when it raised the
+  outcome, and never what it holds, either of which would tell a random check from an amendment.
 - A delegated token never reaches more than its user: its permissions are the user's own,
   intersected with what delegation allows. A token from an officer's account cannot read rules,
   policies, the audit log or verification, and a token delegated by an account whose roles
@@ -203,9 +206,15 @@ these does not hold is a valid vulnerability.
   a selection cannot be predicted, and resubmitting or amending a declaration does not change its
   draw. Each version is compared with the rate of its own segment under the policy it is decided
   with, so an amendment that moves a declaration to a segment with a lower rate can leave that
-  version unselected. Statistics keep a declaration in the control group once any of its versions
-  was selected, at its first selected version, and the amendments made after a control channel
-  can be listed for analysts. See the known limits.
+  version unselected. It cannot lower the version's outcome, though: every version is held at the
+  strictest channel and control type its lower versions were given (ADR 0015), so an amendment
+  neither escapes a control nor tells the declarant what a rule tests. Statistics keep a
+  declaration in the control group once any of its versions was selected, at its first selected
+  version, and the amendments made after a control channel can be listed for analysts. See the
+  known limits.
+- Versions of a declaration are decided in order (`409 version_out_of_order` for a lower one), one
+  at a time under the audit chain's lock, so the lower versions a decision was held at never
+  change afterwards; verification derives the standing again from them.
 - The seed is a secret of at least 32 bytes. A decision records the seed's public identifier
   (`PORTORIUM_SAMPLING_SEED_ID`), never the seed.
 - Declaration identifiers are restricted to plain ASCII letters, digits and `. _ / : -`, so an
@@ -352,13 +361,17 @@ These are properties of version 0.1, stated so that nobody relies on more than t
 - **Pausing or retiring a rule that other rules reference** makes those references unknown, and a
   rule whose condition depends on an unknown reference does not fire. The API does not warn about
   it.
-- **An amendment can unselect a version, and a new identifier gets a new draw.** A declarant who
-  sees a control channel can amend a declaration into a segment with a lower sampling rate, or
-  lodge it again under another identifier. Statistics are not biased by the first (a declaration
-  stays in the control group at its first selected version), and the amendments are listed for
-  analysts, but the core does not stop either. Refuse amendments after a channel is assigned in
-  the declaration system. Keeping selection across versions in the engine itself would need an
-  ADR.
+- **A declaration lodged again under a new identifier gets a new draw, and no standing.** Since
+  ADR 0015 an amendment can still unselect a version (selection is not sticky) but no longer lowers
+  its outcome. A declarant who sees a control can instead have the declaration invalidated and
+  lodge it again under another identifier: the core cannot link the two, so the new declaration is
+  decided afresh. Refuse invalidation once a control has been notified, in the declaration system,
+  as the Union Customs Code does (Article 174(1)). A connector-supplied link to the declaration
+  replaced could carry the standing across; it would need an ADR.
+- **The standing is checked only where it is stored.** Verification derives a decision's standing
+  again only when its stored result has one. A decision stored by 0.1 has none and is not held,
+  and a result that should have had one but was stored without it is not reported: the result's
+  hash in the audit log binds what was stored, so this would take the service itself to omit it.
 - **Writes are serialised.** Every audited state change appends to the audit log, which takes a
   lock on one row. Throughput of audited writes, including decisions, is bounded by it. Drafting an
   inspection is recorded in the inspection's own chain and takes only that inspection's lock.

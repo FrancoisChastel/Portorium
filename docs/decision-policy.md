@@ -11,9 +11,11 @@ The policy defines:
 - the **thresholds** at which a plugin signal calls for a channel;
 - the **random control group**: its rates, its segments and what a selected declaration gets.
 
-This document is the reference for Portorium 0.1. The implementation is in
-[`src/portorium/decisions/`](../src/portorium/decisions/) (`policy.py`, `sampler.py`, `engine.py`),
-and the behaviour below is pinned by `tests/unit/test_engine.py`. Rule conditions are described in
+This document is the reference for Portorium 0.1, with the standing of 0.2
+([ADR 0015](adr/0015-a-control-once-ordered-stands.md)). The implementation is in
+[`src/portorium/decisions/`](../src/portorium/decisions/) (`policy.py`, `sampler.py`, `engine.py`,
+`standing.py`), and the behaviour below is pinned by `tests/unit/test_engine.py` and
+`tests/unit/test_standing.py`. Rule conditions are described in
 [rule-language.md](rule-language.md) and plugin signals in [plugins.md](plugins.md).
 
 ## Contents
@@ -23,6 +25,7 @@ and the behaviour below is pinned by `tests/unit/test_engine.py`. Rule condition
 - [Composition algorithm](#composition-algorithm)
 - [Plugin signals](#plugin-signals)
 - [The random control group](#the-random-control-group)
+- [The standing: a control, once ordered, stands](#the-standing-a-control-once-ordered-stands)
 - [What a decision contains](#what-a-decision-contains)
 - [What is stored, and how a decision is reproduced](#what-is-stored-and-how-a-decision-is-reproduced)
 - [Lifecycle of a policy](#lifecycle-of-a-policy)
@@ -135,6 +138,10 @@ The engine is a pure function of six inputs:
 | The seed identifier | `PORTORIUM_SAMPLING_SEED_ID`, a public label |
 
 The same inputs always give the same result. The engine reads no clock, no database and no network.
+
+A seventh stored input is applied after the engine: the **standing**, what the declaration's lower
+versions were given ([below](#the-standing-a-control-once-ordered-stands)). It is derived from
+decisions already stored, by a pure function, and stored with the result.
 
 ## Composition algorithm
 
@@ -298,12 +305,13 @@ The seed must be at least 32 bytes. It is a secret: a decision records the seed'
 
 **What an amendment can still do.** In statistics, selection is sticky: a declaration selected at
 any version stays in the control group, counted once at its first selected version (see "The
-decision index" in `architecture.md`), so amendments do not bias the control group. The decision
-itself is not sticky. An amendment into a segment with a lower rate can unselect the new version
-and lower its channel, and a declaration lodged again under a new identifier gets a fresh draw.
-Deployments should refuse amendments after a channel has been assigned, in the declaration
-system. The core lists the declarations amended after a control channel, for analysts. Making
-selection sticky in the engine would change how decisions are made and needs an ADR.
+decision index" in `architecture.md`), so amendments do not bias the control group. Selection
+itself is not sticky: an amendment into a segment with a lower rate can unselect the new version.
+It cannot lower its outcome, though: the version is held at its
+[standing](#the-standing-a-control-once-ordered-stands). A declaration lodged again under a new
+identifier has no standing and gets a fresh draw; deployments should refuse to invalidate a
+declaration once a control has been notified, in the declaration system. The core lists the
+declarations amended after a control channel, for analysts.
 
 ### Segments and rates
 
@@ -355,6 +363,46 @@ selected declarations with their baselines is what measures how well the rules a
 The decision also stores the draw's details: whether the declaration was selected, the seed
 identifier, the segment, the rate applied and the draw value.
 
+## The standing: a control, once ordered, stands
+
+An amendment never lowers an outcome ([ADR 0015](adr/0015-a-control-once-ordered-stands.md)). After
+the engine has decided a version on its own content, its channel and its control type are each
+raised, separately, to at least its **standing**: the strictest channel and the strictest control
+type given to any lower version of the declaration (the outcome stored for it, after its own
+standing), each in the order of the policy the new version is decided under.
+
+- A lower version's channel or control type at its own policy's default gives nothing.
+- A code the current policy defines takes its rank there. One it does not define gives the current
+  policy's strictest, with a warning in `standing.warnings`.
+- There is a standing when one part is above the current policy's default; it stands since the
+  lowest version that gave such a part.
+- Every lower version counts, not only the one before: versions stored before 0.2 were not held.
+
+The standing raises and never lowers; the baseline, the basis and the draw are not changed, so a
+version can be held at a control and not selected. The outcome before the standing is kept as
+`unheld`.
+
+```text
+outcome = engine outcome; if there is a standing, its channel and its control type are each
+          raised to at least the standing's
+```
+
+With the example policy, version 1 sent to `red` / `physical` by a rule, and version 2 amended out
+of it:
+
+| Version 2 | Value |
+|---|---|
+| Baseline | `green` / `none`, basis `default` |
+| Unheld | `green` / `none` |
+| Standing | since version 1, `red` / `physical` |
+| Outcome | `red` / `physical` |
+
+**Versions are decided in order.** A version lower than the highest one already decided is refused
+with `409 version_out_of_order` (`details.highest_version` names it), before any plugin is called.
+A version already decided is answered from what was stored, whatever versions came after it. The
+decisions of a declaration are taken one at a time, so a version's lower versions never change
+after it is decided.
+
 ## What a decision contains
 
 The engine returns a result with these fields. The API stores it in full.
@@ -369,6 +417,10 @@ The engine returns a result with these fields. The API stores it in full.
 | `signals` | The signals received, by name |
 | `unavailable_signals` | Signals the policy has a threshold for that were not received |
 | `warnings` | One message per hit whose recommendation the policy does not define |
+| `unheld` | The engine's outcome, before the standing raised it. Only when there is a standing |
+| `standing` | `since_version`, `channel`, `control_type` and `warnings`: what the lower versions gave. Only when there is a standing |
+
+A result without a standing has neither of the last two keys, exactly as results stored by 0.1.
 
 `basis` describes step 2 only. A control type raised by a mandatory rule (step 3) or by the random
 selection (step 4) does not change it; the mandatory rule appears in `rule_hits` and the selection
@@ -383,7 +435,7 @@ inputs.
 |---|---|
 | The declaration snapshot, with its identifier and version | The exact input. Every feature a rule uses is computed from it. |
 | The list of rule versions evaluated (identifier and version), including those that did not fire | Rule content never changes once published, so the same rules can be loaded again. |
-| The full result, including the signals received | The signals are replayed from here; plugins are not called again. |
+| The full result, including the signals received and the standing | The signals and the standing are replayed from here; plugins are not called again. |
 | One record per plugin call | Which plugins contributed, their versions and model versions, and which failed |
 | The policy version | An approved policy never changes. |
 | The seed identifier | Which seed the draw was made with |
@@ -391,8 +443,11 @@ inputs.
 | The engine version, the time of the decision and who requested it | Provenance |
 
 `POST /v1/decisions/{id}/verify` re-runs the engine on the stored declaration, the stored rule
-versions, the stored signals and the stored policy version, and compares the result with what was
-stored. It answers with one of three statuses:
+versions, the stored signals and the stored policy version, holds the result at the stored
+standing, and compares it with what was stored. When the stored result has a standing, it also
+derives the standing again from the declaration's lower versions and reports any difference as
+`standing.since_version`, `standing.channel`, `standing.control_type` or `standing.warnings`
+(`standing.inputs` when they cannot be read). It answers with one of three statuses:
 
 | Status | Meaning |
 |---|---|
@@ -402,7 +457,8 @@ stored. It answers with one of three statuses:
 
 Decisions are also idempotent. A decision is keyed by the declaration identifier and version:
 sending the same version with the same content returns the stored decision, and an amendment must
-carry a higher version.
+carry a version higher than every version already decided (`409 version_out_of_order`
+otherwise).
 
 ## Lifecycle of a policy
 
