@@ -132,10 +132,17 @@ these does not hold is a valid vulnerability.
 - Statistics (`/v1/performance/...` and `/v1/rules/{id}/versions/{v}/performance`) need
   `rules:read` and are refused to anyone holding `decisions:instruct`, like the intelligence list:
   a rule's lift or the control group's base rate would tell an officer where random checks are
-  measured. The random-check monitor gives office figures only for offices with at least five
-  officers in the period and never figures per officer; an analyst who compares two periods that
-  differ by one inspection still learns about it. The weighting, the confidence level and the
-  minimum are settings, not request parameters.
+  measured. The weighting, the confidence level and the minimum are settings, not request
+  parameters.
+- The random-check monitor never gives a figure per officer. The network figure and each office's
+  need at least five distinct officers; offices below that are folded into the network figure, and
+  while the folded offices together have fewer than five officers the smallest shown office is
+  folded too, so that the network minus the shown offices gives no small group away. It answers
+  for one calendar month that has ended at a time, so no two answers differ by a few inspections.
+  It does not stop an analyst who knows who worked where and when from using that knowledge.
+- Statistics, the monitor included, are not limited by a token's office claim, unlike reports and
+  the intelligence list: an analyst whose token names an office sees the network and every office
+  that can be shown. They are aggregates for analysts, never per declaration or per officer.
 - An inspection embeds the officer view of its controlling decision, never the full view, whoever
   reads it, and the waiting list carries no reasons, so inspections do not label random checks
   either. Officers are served the oldest waiting declaration with "start next"; opening a chosen

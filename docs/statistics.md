@@ -408,28 +408,29 @@ the documentary lift; numbers rounded:
   "settings": {"weighting": "inverse_rate", "confidence": 0.95,
                "min_irregularities": 10, "min_inspections": 30},
   "rule": {
-    "rule_id": "R-6784B06123", "version": 1, "title": "Footwear, chapter 64",
+    "rule_id": "R-FD9A705C3F", "version": 1, "title": "Footwear, chapter 64",
     "method": "hybrid", "channel": "orange", "control_type": "documentary", "flagged": 80,
     "selectivity": {"status": "shown", "method": "wilson", "value": 0.333, "lower": 0.277,
                     "upper": 0.395, "missing": [],
-                    "counts": [{"name": "evaluated", "events": 80, "n": 240,
-                                "effective_n": null, "response": null}]},
-    "census_response": {"events": 80, "n": 80, "value": 1.0, "lower": 0.954, "upper": 1.0,
+                    "counts": [{"name": "evaluated", "events": 80, "n": 240, "effective_n": null,
+                                "response": null, "inconclusive": null}]},
+    "census_response": {"events": 77, "n": 80, "value": 0.963, "lower": 0.895, "upper": 0.987,
                         "method": "wilson"},
-    "control_group_response": {"events": 71, "n": 79, "value": 0.899, "lower": 0.813,
-                               "upper": 0.948, "method": "wilson"},
+    "control_group_response": {"events": 68, "n": 79, "value": 0.861, "lower": 0.768,
+                               "upper": 0.920, "method": "wilson"},
     "unrepresented": [],
     "by_control_type": [{"control_type": "documentary", "all": {
       "lift": {"status": "shown", "method": "miettinen_nurminen",
-               "value": 1.738, "lower": 1.206, "upper": 2.589, "missing": [],
+               "value": 1.879, "lower": 1.268, "upper": 2.893, "missing": [],
                "counts": [
-                 {"name": "flagged", "events": 48, "n": 80, "effective_n": null,
-                  "response": {"events": 80, "n": 80, "value": 1.0, "lower": 0.954,
-                               "upper": 1.0, "method": "wilson"}},
-                 {"name": "control_group", "events": 26, "n": 71, "effective_n": 64.05,
-                  "response": {"events": 71, "n": 79, "value": 0.899, "lower": 0.813,
-                               "upper": 0.948, "method": "wilson"}}]},
-      "precision": "...", "base_rate": "...", "recall": "..."}, "material": "..."}]}},
+                 {"name": "flagged", "events": 46, "n": 77, "effective_n": null,
+                  "response": {"events": 77, "n": 80, "value": 0.963, "...": "..."},
+                  "inconclusive": {"events": 0, "n": 77, "value": 0.0, "...": "..."}},
+                 {"name": "control_group", "events": 24, "n": 68, "effective_n": 60.13,
+                  "response": {"events": 68, "n": 79, "value": 0.861, "...": "..."},
+                  "inconclusive": {"events": 0, "n": 68, "value": 0.0, "...": "..."}}]},
+      "precision": "...", "base_rate": "...", "recall": "..."},
+      "material_irregularity": "..."}]}},
  "error": null, "meta": null}
 ```
 
@@ -476,10 +477,22 @@ do if a store grows well beyond this.
   breaks, when the second group has every event (it answers 0.7857 to 0.7857 for 10/40 against
   100/100, and complex numbers for 30/30 against 30/30), the bounds are checked to be roots of the
   score equation instead. A worked example in the test's docstring follows the arithmetic by hand.
+- **Coverage, by seeded replication** (`tests/unit/test_statistics_coverage.py`): 2,000
+  replications per configuration of the control-group lift, in seven configurations from 10% to 80%
+  flagged, hold the true lift 97.4% to 99.6% of the time at 95% (each test requires at least 93%);
+  1,000 replications of the hybrid lift, whose census shares the flagged random checks, hold it
+  97.0% to 99.0% of the time.
+- **The review's cases** (`tests/unit/test_statistics_reference.py`), on populations of up to
+  300,000 declarations generated with fixed seeds: a physical rule has no random reference outside
+  the documentary random check; a version published for the last tenth of the period has a recall
+  and a lift whose intervals hold the truth; a random check flagged only after its inspection is
+  not flagged; a census that found nothing is shown; inconclusive reports are counted apart.
 - **An end-to-end scenario** decides 240 declarations through the API with a known irregularity
   probability for each, inspects and signs what was sent to control through the real routes (with
-  declarations never inspected and inspections not performed), and requires the precision, base
-  rate, lift, recall and selectivity intervals to hold the true values, on SQLite and PostgreSQL.
+  random checks, flagged or not, never inspected or not performed), and requires the precision,
+  base rate, lift, recall and selectivity intervals to hold the true values, on SQLite and
+  PostgreSQL. It checks the plumbing; the coverage tests check the statistics.
 - **Small cases** pin non-response, amendments, the minimum, the method of a default-channel rule,
-  thresholds, `as_of`, the office threshold and that officers are refused, and that no parameter
-  changes the method, the confidence or the minimum.
+  a rule stricter than the random control type, a version published mid-period, thresholds,
+  `as_of`, the monitor's office threshold, complementary folding and months, that officers are
+  refused, and that no parameter changes the method, the confidence or the minimum.

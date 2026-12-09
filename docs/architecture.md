@@ -387,11 +387,12 @@ time, from the decision index and the signed reports: nothing is aggregated in a
   so membership, weight and non-response follow [the unit above](#the-unit-of-the-control-group).
 - **Lift** is hybrid by default (the census of what a rule flagged, over the control group's rate
   within the control type performed) and control-group-only for a rule of the default channel.
-  Every figure carries its interval, counts and response rate, and is withheld below a minimum of
-  irregularities and inspections per cell that no request can lower.
+  Random checks are a reference only at the policy's random control type, and a rule is measured
+  only on the random checks it could have flagged. Every figure carries its interval, counts and
+  response rate, and is withheld below a minimum that no request can lower.
 - **Officers never see them:** every route needs `rules:read` and refuses `decisions:instruct`.
-  The random-check monitor gives office figures only for offices with five officers, never figures
-  per officer.
+  The random-check monitor answers per month that has ended and never shows a group of fewer than
+  five officers, directly or by subtraction.
 
 See [statistics.md](statistics.md) and [ADR 0007](adr/0007-performance-against-the-control-group.md).
 

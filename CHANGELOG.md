@@ -266,23 +266,31 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   `SELECT` and `INSERT` on `inspection_reports`.
 - **Rule and control-group statistics.** For every rule version and signal threshold, as of a
   time: selectivity, precision, base rate, lift and recall, within each control type performed,
-  for every irregularity and for material ones (an infraction of medium or high severity), with
-  the census and control-group response rates. Lift is hybrid by default (the census of what a
-  rule flagged over the control group's rate) and control-group-only for a rule of the default
-  channel. Each figure carries its interval (Wilson's, on Kish's effective sample size when
-  weighted; Miettinen and Nurminen's for a lift, defined at zero events), its counts and response
-  rate, and is withheld as `not_enough_inspections`, with what is missing, below a minimum of
-  irregularities and inspections per cell. Random checks are weighted by the inverse sampling rate
-  times the inverse response rate of their segment. Computed from the decision index and the
-  report rows; nothing is aggregated in advance. See `docs/statistics.md`.
+  for every irregularity and for material irregularities (an infraction of medium or high
+  severity), with the census and control-group response rates and each cell's inconclusive share.
+  Lift is hybrid by default (the census of what a rule flagged over the control group's rate) and
+  control-group-only for a rule of the default channel. Each figure carries its interval
+  (Wilson's, on Kish's effective sample size when weighted; Miettinen and Nurminen's for a lift,
+  defined at zero events, and for the control-group lift mapped over the share flagged as well),
+  its counts and response rate. It is withheld as `not_enough_inspections`, with what is missing,
+  below a minimum of inspections per cell and of irregularities per cell of random checks, and as
+  `no_random_reference` outside the policy's random control type, where random checks are not a
+  random sample. A rule version or threshold is measured only on the random checks it could have
+  flagged. `inconclusive` reports are non-response. Random checks are weighted by the inverse
+  sampling rate times the inverse response rate of their segment. Computed from the decision
+  index and the report rows; nothing is aggregated in advance. See `docs/statistics.md`.
 - **Statistics API,** for analysts only: `GET /v1/performance/rules`,
   `GET /v1/rules/{id}/versions/{v}/performance`, `GET /v1/performance/thresholds`,
   `GET /v1/performance/control-group` (per segment and overall, with an alert below the
-  minimum), `GET /v1/performance/control-group/power`, `GET /v1/performance/random-quality`
-  (random checks against targeted inspections, for the network and offices with at least five
-  officers, never per officer) and `GET /v1/performance/amendments`. Each needs `rules:read` and
+  minimum), `GET /v1/performance/control-group/power`, `GET /v1/performance/random-quality?month=`
+  (random checks, those whose officer saw no reason, against targeted inspections within each
+  control type, for one calendar month that has ended; for the network and offices with at least
+  five officers, folding further offices so that no smaller group can be worked out by
+  subtraction; never per officer) and `GET /v1/performance/amendments`. Each needs `rules:read` and
   is refused to anyone holding `decisions:instruct`. Every response states its `as_of`, its
-  confidence level and the settings used.
+  confidence level and the settings used. Reports built by a builder other than 1 or 2 are
+  refused with `409 report_unreadable`; the frozen-input paths statistics read are in
+  `reports/paths.py`.
 - **Settings** `PORTORIUM_STATISTICS_WEIGHTING` (`inverse_rate` or `unweighted`),
   `PORTORIUM_STATISTICS_CONFIDENCE` (0.80 to 0.99, 0.95 by default),
   `PORTORIUM_STATISTICS_MIN_IRREGULARITIES` (5 to 1,000, 10 by default) and
