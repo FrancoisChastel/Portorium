@@ -284,10 +284,11 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   `GET /v1/rules/{id}/versions/{v}/performance`, `GET /v1/performance/thresholds`,
   `GET /v1/performance/control-group` (per segment and overall, with an alert below the
   minimum), `GET /v1/performance/control-group/power`, `GET /v1/performance/random-quality?month=`
-  (random checks, drawn with the default outcome as baseline, against targeted inspections, within
-  each control type, for one calendar month that has ended; every figure's cell, office or
-  network, control type and kind, needs five officers, and cells are withheld together so that no
-  smaller group can be worked out by subtraction: `too_few_officers`; never per officer) and `GET /v1/performance/amendments`. Each needs `rules:read` and
+  (random checks, drawn with a baseline that was not a control, against targeted inspections,
+  within each control type, for one calendar month that has ended; every figure's cell, office or
+  network, control type, kind and the reports carrying the measure, needs five officers, and cells
+  are withheld together so that no smaller group can be worked out by subtraction:
+  `too_few_officers`; never per officer) and `GET /v1/performance/amendments`. Each needs `rules:read` and
   is refused to anyone holding `decisions:instruct`. Every response states its `as_of`, its
   confidence level and the settings used. Reports built by a builder other than 1 or 2 are
   refused with `409 report_unreadable`; the frozen-input paths statistics read are in

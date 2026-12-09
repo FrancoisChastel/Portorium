@@ -133,9 +133,17 @@ After a second review:
 - **The monitor's cells.** Five officers per office did not stop one officer's physical checks from
   being their office's physical figure. Every figure's cell (office or network, control type,
   kind) needs five officers, and cells are withheld together until the withheld ones reach five.
-- **The monitor's random checks** are those whose controlling decision was drawn with the default
-  outcome as baseline, the same set the base rates rest on, rather than those with no reason in
-  the basis: a hit on the default outcome is in the basis without sending anything to a control.
+- **The monitor's random checks** are those whose controlling decision was drawn with a baseline
+  that was not a control, rather than those with no reason in the basis: a hit on the default
+  outcome is in the basis without sending anything to a control. They are the unflagged part of
+  the set the base rates rest on; a drawn declaration whose baseline was already a control counts
+  as targeted, since its officer was given reasons.
+
+After the final review:
+
+- **The officer minimum applies per measure.** A waiting time or a checklist is not on every
+  report, so a cell of six officers could count one officer's checklists. Each figure needs five
+  officers among the reports it counts, with the same folding within each measure.
 - **Random control types** are those of the policies the members were drawn under, so a type no
   random check was drawn at has no random reference.
 

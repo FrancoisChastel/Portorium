@@ -67,8 +67,9 @@ the random control type of the policies the members were drawn under, from the m
 it, and mean "among the declarations that nothing sent to a stricter control". At any other
 control type, and before any random check is drawn, they are `"status": "no_random_reference"`;
 the census precision there is still shown. A rule that recommends a control stricter than the
-random control type sends its flagged random checks past it, so its recall there would be 0 by
-construction: it is `no_random_reference` too.
+random control type sends its flagged random checks past it, so its recall there cannot be
+measured (only one outranked by a rule of a stricter channel with a weaker control type could still
+be checked at the random control type): it is `no_random_reference` too.
 
 **What a rule could have flagged.** A rule version is measured only on the random checks it could
 have flagged: those with a version, up to the one inspected, decided under a rule set that holds
@@ -187,10 +188,11 @@ where `s` is the weighted share of random checks flagged. `s` is estimated too, 
 Wilson's interval on Kish's effective sample size, and the lift, which increases with `RR` and moves
 one way with `s` for a given `RR`, takes its lowest and highest values over the four corners of
 the two intervals. An unbounded `RR` gives `1 / s`. With no unflagged random check, their rate is
-unknown but at most 1, so `RR` runs from Wilson's lower bound for the flagged rate to unbounded. Counting both uncertainties at full confidence makes the interval
-**conservative**: over seeded replications it held the true lift 97 to 99.6% of the time at 95%,
-where treating `s` as known held it only 56 to 95% of the time (see
-[How it is checked](#how-it-is-checked)).
+unknown but at most 1, so `RR` runs from Wilson's lower bound for the flagged rate to unbounded.
+Counting both uncertainties at full confidence makes the interval **conservative**: over seeded
+replications it held the true lift 97 to 99.6% of the time at 95% when the rule has a lift, and
+about 94.6% at a lift of exactly 1, where it is least conservative; treating `s` as known held it
+only 56 to 95% of the time (see [How it is checked](#how-it-is-checked)).
 
 **Newcombe's hybrid score interval** (`method: "newcombe"`, method 10 of Newcombe, 1998) for a
 difference `p₁ − p₂` of independent proportions, from their Wilson intervals `[l₁, u₁]` and
@@ -302,13 +304,15 @@ If officers inspect random checks more lightly than other inspections, fewer pro
 them, the base rate falls and every rule looks better than it is
 ([ADR 0013](adr/0013-officer-view-not-labelled.md)). `GET /v1/performance/random-quality` compares
 the two, from each declaration's **first report** (revision 1, the inspection as it was performed)
-signed in one calendar month (UTC), within each control type performed. It watches the same set
-the base rates rest on: a report is a **random check** when its controlling decision was selected
-and its baseline, the outcome before the random raise, was the policy's default outcome, so that
-nothing but the draw sent it to a control (a rule on the default outcome may have hit it); it is
-**targeted** when its controlling decision's baseline was already a control (a control type other
-than the default and `none`), drawn or not. A declaration opened with no control outcome is in
-neither group.
+signed in one calendar month (UTC), within each control type performed. A report is **targeted**
+when its controlling decision's baseline, the outcome before the random raise, was already a
+control (a control type other than the default and `none`), drawn or not: the officer was given
+reasons. It is a **random check** when its controlling decision was selected and its baseline was
+not a control, whatever its channel, so that nothing but the draw sent it to a control (a rule on
+the default outcome, or one routing to another channel with no control, may have hit it). Random
+checks here are therefore the **unflagged part** of the set the base rates rest on: a drawn
+declaration whose baseline was already a control is in the base rates, but counts here as
+targeted. A declaration opened with no control outcome is in neither group.
 
 | Comparison | Measure | Method |
 |---|---|---|
@@ -324,13 +328,14 @@ targeted, with its interval; a group with fewer inspections than the minimum sho
 instead.
 
 **Never per officer, and never by subtraction.** Every figure is about one **cell**: the network or
-an office, a control type and a kind (random or targeted). A cell is shown only if at least **five
-distinct officers** signed its first reports in the month; counting officers per office would not
-do, since the one officer of an office of six who performs physical checks would be its physical
-figure. Withholding is not enough either, since the network row minus the cells shown would give
-the withheld ones away; so, within each control type and kind, while the withheld cells together
-have fewer than five officers, the smallest shown cell (fewest officers, then fewest reports) is
-withheld too. A comparison with a kind withheld is withheld whole: its `status` is
+an office, a control type, a kind (random or targeted), and the reports that carry the measure
+(every report has an active time; only some have a waiting time or a checklist). A cell is shown
+only if at least **five distinct officers** signed the reports it counts in the month; counting
+officers per office would not do, since the one officer of an office of six who performs physical
+checks, or the only one whose reports carry a checklist, would be the figure. Withholding is not
+enough either, since the network row minus the cells shown would give the withheld ones away; so,
+within each control type, kind and measure, while the withheld cells together have fewer than five
+officers, the smallest shown cell (fewest officers, then fewest reports) is withheld too. A comparison with a kind withheld is withheld whole: its `status` is
 `too_few_officers`, `withheld` names the kinds, and the counts of a withheld kind are `null`. The
 same rule applies to offices as a whole (an office with fewer than five officers is folded into
 the network row and listed in `folded_offices`) and to the network (`null` below five officers).
@@ -502,15 +507,18 @@ declarations a figure needs is the first thing to do if a store grows well beyon
   score equation instead. A worked example in the test's docstring follows the arithmetic by hand.
 - **Coverage, by seeded replication** (`tests/unit/test_statistics_coverage.py`), each test
   requiring the stated minimum at 95%:
-  - the control-group lift, 2,000 replications in each of seven configurations from 10% to 80%
-    flagged: 97.4% to 99.6% (at least 95% required);
-  - a rule with no lift (n = 300, half flagged, both rates 10%): 94.6%, and one that flags 3%:
-    97.3% (at least 94% required, where the interval is least conservative);
+  - the control-group lift, 2,000 replications in each of eight configurations from 3% to 80%
+    flagged: 97.3% to 99.6% (at least 95% required, which treating `s` as known fails: 94.6% on
+    the 3% configuration);
+  - a rule with no lift (n = 300, half flagged, both rates 10%): 94.6% (at least 94% required,
+    where the interval is least conservative);
   - the hybrid lift, whose census shares the flagged random checks, 1,000 replications in each of
     three configurations: 97.0% to 99.0%;
-  - both lifts **weighted**, through `flag_performance` itself (two segments drawn at 10% and 40%,
-    so Kish's effective counts carry the intervals), 2,000 replications: hybrid 97.4%,
-    control group 99.2% (at least 94% required).
+  - both lifts **weighted**, through `flag_performance` itself (two segments drawn at 10% and 40%),
+    2,000 replications: hybrid 97.4%, control group 99.2% (at least 94% required). The coverage of
+    a conservative interval barely moves if Kish's effective counts are replaced by raw counts, so
+    a separate test computes one weighted draw independently and requires both intervals to equal
+    those on Kish's effective counts.
 - **The review's cases** (`tests/unit/test_statistics_reference.py`), on populations of up to
   300,000 declarations generated with fixed seeds: a physical rule has no random reference outside
   the documentary random check; a version published for the last tenth of the period has a recall
@@ -521,7 +529,9 @@ declarations a figure needs is the first thing to do if a store grows well beyon
   a random check with no decided version is eligible for nothing; a physical rule's recall at the
   documentary random check is withheld. `tests/unit/test_statistics_quality.py` holds the
   monitor's cases: an office where one officer performs every physical check, a folded office's
-  lone physical officer, and the cells folded within a control type.
+  lone physical officer, the cells folded within a control type, and, from the final review, a
+  measure (the checklist, the waiting time) that only one officer's reports carry, and the cells
+  folded within a measure.
 - **An end-to-end scenario** decides 240 declarations through the API with a known irregularity
   probability for each, inspects and signs what was sent to control through the real routes (with
   random checks, flagged or not, never inspected or not performed), and requires the precision,
