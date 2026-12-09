@@ -78,9 +78,11 @@ or control-group for a rule that recommends the default channel.
 Settled while implementing (phase P4), and applied above:
 
 - **No daily counts are kept.** Every figure is computed from the decision index and the report
-  rows as of `as_of`. On 500,000 synthetic decisions in PostgreSQL every route answers in a few
-  seconds with no new index ([statistics.md](../statistics.md#how-fast-it-is)); daily aggregates
-  would add a table, a job and a second truth for little gain.
+  rows as of `as_of`. On 500,000 synthetic decisions in PostgreSQL, with no new index, a page of 50
+  rule versions (the default) answers in under 4 seconds, a page of 100 in under 7, and every
+  other route in under 3
+  ([statistics.md](../statistics.md#how-fast-it-is)); daily aggregates would add a table, a job and
+  a second truth for little gain.
 - **The control-group unit** is the first selected version, with the non-response cases above.
 - **The control-group lift's interval.** Flagged random checks are part of all random checks, so
   the interval is Miettinen and Nurminen's for flagged against unflagged random checks, mapped to
