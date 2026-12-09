@@ -275,13 +275,19 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   view. A client that read `result`, `baseline_channel` or `plugin_calls` as a verifier must read
   `reasons` and `services_unavailable` instead. Whoever needs the full view needs a role with
   `decisions:inspect`, such as `auditor`, and not the `verifier` role.
-- **`decisions:instruct` takes precedence over `decisions:inspect`.** A caller holding both, such as
-  an officer who is also a rule author, gets the officer view. Delegated tokens may carry
-  `decisions:instruct`.
-- **Upgrade note: give officer accounts only the `verifier` role.** Precedence covers the decision
-  routes only. Combined with `rule_author`, `rule_approver`, `risk_admin` or `auditor`, an account
-  can read rule versions, policies, the audit log or verification, and reconstruct the draw. See
-  `SECURITY.md`.
+- **`decisions:instruct` takes precedence over `decisions:inspect`** on every route that returns a
+  decision. Delegated tokens may carry `decisions:instruct`.
+- **Upgrade note: accounts that combine `verifier` with `rule_author`, `rule_approver`,
+  `risk_admin` or `auditor` are refused.** Every request such an account makes, and every request
+  with a token it delegated before the upgrade, gets `403 role_conflict`, whose message and
+  `details` name the roles and permissions in conflict. Such an account could read rule versions,
+  policies, the audit log or verification and reconstruct the random draw the officer view hides
+  (ADR 0013). **Before upgrading, find these accounts in the identity provider and split them:**
+  an officer account with `verifier` alone, and a separate account for the other role, for those
+  who need it. No role is dropped silently, and each refusal is logged as a `role_conflict`
+  warning with the subject and the roles. The rule is on permissions: `decisions:instruct` with
+  any of `rules:read`, `policies:read`, `audit:read` or `decisions:verify`. Any other combination
+  of roles is unaffected. See `SECURITY.md`.
 - The quickstart's officer reads the officer view, and the auditor shows the random draw.
 - The signal request sent to plugins includes `declaration.documents`. This is an additive change
   within plugin contract version 1; plugins must ignore request fields they do not read.

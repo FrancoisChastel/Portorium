@@ -107,14 +107,22 @@ these does not hold is a valid vulnerability.
 - Officers (`verifier`) have `decisions:instruct` instead of `decisions:inspect`. It shows the
   outcome, the rule hits with their triggers, the signals that met a threshold and the services
   that failed, and hides the draw: no baseline, basis, draw, seed, or recommendation of a reason
-  (ADR 0013). It takes precedence on every route that returns a decision, whatever other roles
-  the caller holds, and a token delegated by an officer gets it too.
+  (ADR 0013). It takes precedence on every route that returns a decision, and a token delegated
+  by an officer gets it too.
+- **No account may be both an officer and a reader of the draw.** A token whose roles grant
+  `decisions:instruct` together with `rules:read`, `policies:read`, `audit:read` or
+  `decisions:verify` is refused on every route with `403 role_conflict`, whether it is a
+  development token, the identity provider's or a delegated one. Today that is `verifier` combined
+  with `rule_author`, `rule_approver`, `risk_admin` or `auditor`: rule versions, the policy, the
+  audit log and verification are what reconstruct the baseline the officer view hides. The rule is
+  computed from permissions, so a role added later is judged by what it grants. A token is refused
+  only once it verifies (an invalid one is a 401), the refusal names the permissions in conflict
+  and never the token, and it is logged at warning level with the subject and the roles. No role
+  is silently dropped.
 - The officer view does not make random checks undetectable. An outcome stricter than its reasons
   would usually give hints at one, and a controlled declaration shown with no reason is one. A
-  person who also holds a role that reads rules, policies, the audit log or verification
-  (`rule_author`, `rule_approver`, `risk_admin`, `auditor`) can reconstruct the baseline from the
-  rule versions, the policy and the audit log. The control is account separation (see the
-  checklist).
+  person given two accounts, an officer's and one that reads the draw, can put them together;
+  that is for the administration's staffing.
 - Inspections are written only by officers: `outcomes:record` belongs to the `verifier` role
   alone, and no delegated token carries it. Only the officer who owns an inspection writes to it;
   another officer takes it over with a written reason, which is audited. When an officer's token
@@ -136,9 +144,9 @@ these does not hold is a valid vulnerability.
   direct openings on declarations with and without reasons. An inspection follows the strictest
   outcome among a declaration's versions, so amending a declaration never lowers the control.
 - A delegated token never reaches more than its user: its permissions are the user's own,
-  intersected with what delegation allows. A token from a `verifier`-only account cannot read
-  rules, policies, the audit log or verification; one from an account that combines `verifier`
-  with another role can read that role's rules and policies.
+  intersected with what delegation allows. A token from an officer's account cannot read rules,
+  policies, the audit log or verification, and a token delegated by an account whose roles
+  conflict, before they were refused, is refused like the account.
 
 ### Plugins
 
@@ -367,9 +375,10 @@ Before a deployment handles real declarations:
       officer's office, if your provider has one. Do not set `PORTORIUM_DEV_AUTH_SECRET`.
 - [ ] **Roles.** Give each person the fewest roles they need. Make sure rule authors and rule
       approvers are different people in practice, and that at least two people can approve a policy.
-      Give officer accounts only the `verifier` role, and never combine it with `rule_author`,
-      `rule_approver`, `risk_admin` or `auditor`: those roles can read what reconstructs the random
-      draw that the officer view hides, and so can the tokens such an account delegates.
+      The service refuses any account that combines `verifier` with `rule_author`,
+      `rule_approver`, `risk_admin` or `auditor` (`403 role_conflict`); give such people two
+      accounts, and only if they need both. Watch for `role_conflict` warnings after changing role
+      assignments in the identity provider.
 - [ ] **Your own signing key.** Generate an RSA key (`openssl genrsa 2048`) and provide it as
       `PORTORIUM_SIGNING_KEY_PEM` from a secret store. Never reuse a key from an example.
 - [ ] **Your own sampling seed.** Generate it (`openssl rand -hex 32`), provide it as

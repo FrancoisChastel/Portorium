@@ -212,21 +212,20 @@ that returns a decision (creating, reading and listing), whatever other roles th
   from the stored result and its policy version, and a rule hit the policy does not define is left
   out.
 
-The officer view hides the draw. It does not make random checks undetectable, and two exposures are
-accepted and documented:
+The officer view hides the draw. It does not make random checks undetectable: one exposure is
+accepted and documented, and a second is closed by refusing the accounts that would open it.
 
 - **Inference from the outcome.** Under the composition algorithm a declaration reaches a stricter
   outcome only through a rule hit, a met threshold or the draw. An outcome stricter than its reasons
   would usually give is therefore a hint of a random check, and a controlled declaration shown with
   no reason is one. This cannot be closed without hiding the outcome, which the officer needs.
-- **Other roles.** A person who also holds a role that can read rules or policies (`rule_author`,
-  `rule_approver`, `risk_admin`, `auditor`), the audit log (`auditor`, `risk_admin`) or decision
-  verification (`auditor`, `risk_admin`) can reconstruct the baseline: a reason's rule version
-  gives its recommendation, the policy gives the random outcome, and the audit log records the
-  baseline itself. Those roles need these reads, so code cannot close this. The control is account
-  separation: officers have their own accounts, with only the `verifier` role. A token an officer
-  delegates reaches no more than the officer: from a `verifier`-only account it cannot read rules,
-  policies, the audit log or verification. `tests/api/test_officer_view.py` pins both.
+- **Other roles, refused.** Whoever reads rules or policies, the audit log or decision
+  verification can reconstruct the baseline: a reason's rule version gives its recommendation,
+  the policy gives the random outcome, and the audit log and verification record the baseline
+  itself. Those roles need these reads, so an account may not combine them with the officer role
+  (see "Roles that cannot be combined" below). A token an officer delegates reaches no more than
+  the officer: it cannot read rules, policies, the audit log or verification.
+  `tests/api/test_officer_view.py` pins the inference and the routes a plain officer cannot reach.
 
 ## The decision index
 
@@ -407,7 +406,9 @@ references unknown, so the referencing rules stop firing, without a warning from
   (OIDC). The core verifies each token's signature, issuer, audience and expiry, with the accepted
   algorithms pinned.
 - **Authorisation.** Enforced in the API on every route, from a static role-to-permission table
-  (below). Separation of duties is checked on identity, not on role. Refused requests are logged.
+  (below). Separation of duties is checked on identity, not on role. An account that combines the
+  officer role with one that reveals the random draw is refused outright. Refused requests are
+  logged.
 - **Offices.** A token may name the office its user works at (`PORTORIUM_OIDC_OFFICE_CLAIM`). An
   officer whose token names one opens, takes over and writes only inspections of declarations
   lodged there; a token without it has no office restriction, and one whose claim cannot be read
@@ -470,6 +471,26 @@ precedence over `decisions:inspect`, so a token delegated by an officer gets the
 | `plugins:manage` | | | | | ✓ | | |
 | `plugins:use` | | ✓ | ✓ | ✓ | ✓ | | |
 | `audit:read` | | | | | ✓ | ✓ | |
+
+#### Roles that cannot be combined
+
+A token whose roles grant `decisions:instruct` together with any of `rules:read`,
+`policies:read`, `audit:read` or `decisions:verify` (`REVEALS_THE_DRAW` in
+`src/portorium/auth/permissions.py`) is refused on every route with `403 role_conflict`, whether
+it is a development token, the identity provider's or a delegated one. These reads tell the random
+checks apart, which the officer view exists to hide ([ADR 0013](adr/0013-officer-view-not-labelled.md)).
+The rule is on permissions, not role names, so a role added later is judged by what it grants.
+
+| | integrator | rule_author | rule_approver | risk_admin | auditor |
+|---|---|---|---|---|---|
+| **verifier** | may combine | refused: `rules:read`, `policies:read` | refused: `rules:read`, `policies:read` | refused: all four | refused: all four |
+
+Every other pair of roles may be held together, for example `rule_author` with `rule_approver`
+(separation of duties still holds on identity) or `auditor` with `risk_admin`. No role conflicts
+on its own. The token is refused rather than a role dropped, so that an operator learns the
+account is wrong and splits it; the refusal is logged with the subject and the roles. Roles that
+change rule versions or policies also read them, so the rule covers them; a test fails if a role
+is ever given one without the other.
 
 ## Data model
 

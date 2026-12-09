@@ -157,7 +157,10 @@ A complete signal provider fits in one file:
 | Plugins | `POST /v1/plugins`, `.../enable`, `.../disable`, `.../health`, `.../token` |
 | Audit | `GET /v1/audit`, `GET /v1/audit/verify` |
 
-Roles: `integrator`, `verifier`, `rule_author`, `rule_approver`, `risk_admin`, `auditor`.
+Roles: `integrator`, `verifier`, `rule_author`, `rule_approver`, `risk_admin`, `auditor`. An
+officer's account (`verifier`) may not also hold `rule_author`, `rule_approver`, `risk_admin` or
+`auditor`: those roles read what tells random checks apart, and such a token is refused with
+`403 role_conflict` (see `SECURITY.md`).
 
 ## Development
 
