@@ -8,22 +8,26 @@ the risk office, from the report row and paths of its frozen inputs (``reports.p
 opening time from its inspection; and from the decision index, whether it was a random check or a
 targeted one, and when its first version with a control outcome was decided, for the time waited.
 
-**Random or targeted** follows the controlling decision's draw and baseline (its outcome before
-the random raise). It is a targeted inspection when its baseline was already a control (a control
-type other than the default and ``none``), drawn or not: the officer was given reasons. It is a
-random check when that decision was selected and its baseline was not a control, whatever its
-channel: nothing but the draw sent it to a control, even if a rule on the default outcome, or one
-that routes to another channel with no control, hit it. Random checks are thus the unflagged part
-of the set the base rates rest on: a drawn declaration whose baseline was already a control is in
-the base rates but counted here as targeted. Any other first report (a declaration opened with no
-control outcome) is left out.
+**Random or targeted** follows the draws and baselines (outcomes before the random raise) of every
+version up to the one inspected, whose reasons the officer was shown (ADR 0015): not only the
+decision the inspection follows, which a standing may hold at a lower version's control. It is a
+targeted inspection when a version's baseline was a control (a control type other than its
+policy's default and ``none``), drawn or not: the officer was given reasons. It is a random check
+when a version was selected and none's baseline was a control, whatever its channel: nothing but
+the draw sent it to a control, even if a rule on the default outcome, or one that routes to another
+channel with no control, hit it. Random checks are thus the unflagged part of the set the base
+rates rest on: a drawn declaration whose baseline was already a control is in the base rates but
+counted here as targeted. Any other first report (a declaration opened with no control outcome) is
+left out. For a declaration with one version, this is that version's draw and baseline.
 
 Reads only; the comparison is ``quality.quality``.
 """
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -62,25 +66,52 @@ def _first_reports(start: datetime, end: datetime) -> ColumnElement[bool]:
     return (report.revision == 1) & (report.signed_at >= start) & (report.signed_at < end)
 
 
-def _first_controlled(session: Session, start: datetime, end: datetime) -> dict[str, datetime]:
-    """When each reported declaration's first version with a control outcome was decided."""
-    defaults = {version: policy.control_types[0] for version, policy in policies(session).items()}
+@dataclass(frozen=True, slots=True)
+class _Decided:
+    """A decided version of a reported declaration, as the index holds it."""
+
+    version: int
+    decided_at: datetime
+    control_type: str
+    selected: bool
+    baseline_control_type: str
+    policy_version: int
+
+
+def _decided(session: Session, start: datetime, end: datetime) -> dict[str, list[_Decided]]:
+    """Every version decided before ``end`` of each declaration with a first report in the
+    period."""
     reported = select(InspectionReport.declaration_id).where(_first_reports(start, end))
     facts = session.execute(
         select(
             DecisionFact.declaration_id,
+            DecisionFact.declaration_version,
             DecisionFact.decided_at,
             DecisionFact.control_type,
+            DecisionFact.selected,
+            DecisionFact.baseline_control_type,
             DecisionFact.policy_version,
         ).where(DecisionFact.decided_at < end, DecisionFact.declaration_id.in_(reported))
     )
-    first: dict[str, datetime] = {}
-    for declaration_id, decided_at, control_type, policy_version in facts:
-        if control_type in (NO_CONTROL, defaults.get(policy_version)):
-            continue
-        if declaration_id not in first or decided_at < first[declaration_id]:
-            first[declaration_id] = decided_at
-    return first
+    found: dict[str, list[_Decided]] = defaultdict(list)
+    for declaration_id, version, decided_at, control_type, selected, baseline, policy in facts:
+        found[declaration_id].append(
+            _Decided(version, decided_at, control_type, selected, baseline, policy)
+        )
+    return found
+
+
+def _first_controlled(
+    decided: Sequence[_Decided], known: Mapping[int, PolicyDocument]
+) -> datetime | None:
+    """When the declaration's first version with a control outcome was decided."""
+    defaults = {version: policy.control_types[0] for version, policy in known.items()}
+    times = [
+        item.decided_at
+        for item in decided
+        if item.control_type not in (NO_CONTROL, defaults.get(item.policy_version))
+    ]
+    return min(times, default=None)
 
 
 def _read(report_id: str, checklist: Any, findings: Any) -> tuple[list[_Tick], list[_Finding]]:
@@ -100,12 +131,21 @@ def _waited(opened_at: datetime, controlled_at: datetime | None) -> float | None
     return (opened_at - controlled_at).total_seconds()
 
 
-def _kind(selected: bool, baseline: tuple[str, str], policy: PolicyDocument | None) -> Kind | None:
-    if policy is None:
+def _kind(
+    decided: Sequence[_Decided], inspected: int, known: Mapping[int, PolicyDocument]
+) -> Kind | None:
+    """Targeted when a version up to the one inspected had a control for baseline; random when
+    none did and one was selected."""
+    covered = [item for item in decided if item.version <= inspected]
+    if not covered or any(item.policy_version not in known for item in covered):
         return None
-    if baseline[1] not in (policy.default_outcome.control_type, NO_CONTROL):
+    if any(
+        item.baseline_control_type
+        not in (known[item.policy_version].default_outcome.control_type, NO_CONTROL)
+        for item in covered
+    ):
         return TARGETED
-    return RANDOM if selected else None
+    return RANDOM if any(item.selected for item in covered) else None
 
 
 def _statement(start: datetime, end: datetime) -> Select[*tuple[Any, ...]]:
@@ -115,14 +155,11 @@ def _statement(start: datetime, end: datetime) -> Select[*tuple[Any, ...]]:
             report.id,
             report.report_builder_version,
             report.declaration_id,
+            report.declaration_version,
             report.office,
             report.signed_by,
             report.result,
             Inspection.opened_at,
-            DecisionFact.selected,
-            DecisionFact.baseline_channel,
-            DecisionFact.baseline_control_type,
-            DecisionFact.policy_version,
             frozen[paths.CONTROL_PERFORMED].as_string(),
             frozen[paths.OPENING_VIA].as_string(),
             frozen[paths.ACTIVE_SECONDS].as_integer(),
@@ -130,19 +167,18 @@ def _statement(start: datetime, end: datetime) -> Select[*tuple[Any, ...]]:
             frozen[paths.FINDINGS],
         )
         .join(Inspection, Inspection.id == report.inspection_id)
-        .join(DecisionFact, DecisionFact.decision_id == report.controlling_decision_id)
         .where(_first_reports(start, end))
     )
 
 
 def _inspected(
-    row: Any, controlled: dict[str, datetime], known: Mapping[int, PolicyDocument]
+    row: Any, decided: Mapping[str, list[_Decided]], known: Mapping[int, PolicyDocument]
 ) -> Inspected | None:
-    report_id, builder, declaration_id, office, officer, result, opened_at = row[:7]
-    selected, baseline_channel, baseline_control, policy_version = row[7:11]
-    performed, via, active, checklist, findings = row[11:]
+    report_id, builder, declaration_id, inspected_version, office, officer, result = row[:7]
+    opened_at, performed, via, active, checklist, findings = row[7:]
     check_builder(report_id, builder)
-    kind = _kind(selected, (baseline_channel, baseline_control), known.get(policy_version))
+    versions = decided.get(declaration_id, [])
+    kind = _kind(versions, inspected_version, known)
     if kind is None:
         return None
     ticks, found = _read(report_id, checklist, findings)
@@ -153,7 +189,7 @@ def _inspected(
         officer=officer,
         kind=kind,
         control_type=performed,
-        waiting_seconds=_waited(opened_at, controlled.get(declaration_id)),
+        waiting_seconds=_waited(opened_at, _first_controlled(versions, known)),
         active_seconds=float(active),
         complete=all(tick.ticked for tick in ticks)
         and not any(item.left_for_risk_office for item in found),
@@ -166,7 +202,7 @@ def _inspected(
 def first_reports(session: Session, start: datetime, end: datetime) -> list[Inspected]:
     """Every first report signed from ``start`` until ``end``, random or targeted."""
     rows: Sequence[Any] = session.execute(_statement(start, end)).all()
-    controlled = _first_controlled(session, start, end)
+    decided = _decided(session, start, end)
     known = policies(session)
-    found = (_inspected(row, controlled, known) for row in rows)
+    found = (_inspected(row, decided, known) for row in rows)
     return [item for item in found if item is not None]
