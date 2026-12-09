@@ -102,27 +102,32 @@ these does not hold is a valid vulnerability.
 - A decision has three views. `decisions:read` shows the outcome: channel, control type, policy
   version. `decisions:inspect` also shows how it was reached: the declaration snapshot, the
   baseline, the rule hits, the signals, the plugin calls and the random draw. The `integrator` role
-  (a connector that can submit any declaration it likes) has only the first, so it cannot use the
-  service to probe the rules or the random control group.
+  (a connector that can submit any declaration it likes) has only the first, so it never sees
+  which rule fired or the draw. It does learn the outcome of what it submits, and for a
+  declaration nothing else raises, that outcome follows the draw: keep connector accounts to
+  machines (see the checklist and ADR 0014).
 - Officers (`verifier`) have `decisions:instruct` instead of `decisions:inspect`. It shows the
   outcome, the rule hits with their triggers, the signals that met a threshold and the services
   that failed, and hides the draw: no baseline, basis, draw, seed, or recommendation of a reason
   (ADR 0013). It takes precedence on every route that returns a decision, and a token delegated
   by an officer gets it too.
-- **No account may be both an officer and a reader of the draw.** A token whose roles grant
-  `decisions:instruct` together with `rules:read`, `policies:read`, `audit:read` or
-  `decisions:verify` is refused on every route with `403 role_conflict`, whether it is a
-  development token, the identity provider's or a delegated one. Today that is `verifier` combined
-  with `rule_author`, `rule_approver`, `risk_admin` or `auditor`: rule versions, the policy, the
-  audit log and verification are what reconstruct the baseline the officer view hides. The rule is
+- **No account may be both an officer and able to reveal or shape the draw** (ADR 0014). A token
+  whose roles grant `decisions:instruct` together with `decisions:create`, `decisions:inspect`,
+  `decisions:verify`, `rules:read`, `rules:write`, `rules:approve`, `rules:pause`,
+  `policies:read`, `policies:write`, `policies:approve` or `audit:read` is refused on every route
+  with `403 role_conflict`, whether it is a development token, the identity provider's or a
+  delegated one. Each of these returns rule or policy content, the full view, the audit log,
+  verification, or a decision for a declaration the caller made up, and any of them tells random
+  checks apart. With today's roles, `verifier` cannot be combined with any other role. The rule is
   computed from permissions, so a role added later is judged by what it grants. A token is refused
-  only once it verifies (an invalid one is a 401), the refusal names the permissions in conflict
-  and never the token, and it is logged at warning level with the subject and the roles. No role
-  is silently dropped.
+  only once it verifies (an invalid one is a 401). The refusal names the roles and permissions in
+  conflict and never the token, and the access log records it in one warning with the subject the
+  token verified as, the roles and the permissions. No role is silently dropped, and
+  `portorium dev-token` refuses to mint such a role set.
 - The officer view does not make random checks undetectable. An outcome stricter than its reasons
   would usually give hints at one, and a controlled declaration shown with no reason is one. A
-  person given two accounts, an officer's and one that reads the draw, can put them together;
-  that is for the administration's staffing.
+  person given two accounts, an officer's and another, can put together what each reads; that is
+  for the administration's staffing.
 - Inspections are written only by officers: `outcomes:record` belongs to the `verifier` role
   alone, and no delegated token carries it. Only the officer who owns an inspection writes to it;
   another officer takes it over with a written reason, which is audited. When an officer's token
@@ -375,10 +380,10 @@ Before a deployment handles real declarations:
       officer's office, if your provider has one. Do not set `PORTORIUM_DEV_AUTH_SECRET`.
 - [ ] **Roles.** Give each person the fewest roles they need. Make sure rule authors and rule
       approvers are different people in practice, and that at least two people can approve a policy.
-      The service refuses any account that combines `verifier` with `rule_author`,
-      `rule_approver`, `risk_admin` or `auditor` (`403 role_conflict`); give such people two
-      accounts, and only if they need both. Watch for `role_conflict` warnings after changing role
-      assignments in the identity provider.
+      The service refuses any account that combines `verifier` with another role
+      (`403 role_conflict`, ADR 0014), and the refusal covers that account's other work too; give
+      such people two accounts, and only if they need both. Watch the access log for
+      `role_conflict` refusals after changing role assignments in the identity provider.
 - [ ] **Your own signing key.** Generate an RSA key (`openssl genrsa 2048`) and provide it as
       `PORTORIUM_SIGNING_KEY_PEM` from a secret store. Never reuse a key from an example.
 - [ ] **Your own sampling seed.** Generate it (`openssl rand -hex 32`), provide it as
@@ -394,7 +399,9 @@ Before a deployment handles real declarations:
       `PORTORIUM_PLUGIN_ALLOWED_HOSTS`, and serve them over `https`. Run plugins on a network the
       core can reach and the public cannot.
 - [ ] **Connector accounts.** Give a connector's service account the `integrator` role and nothing
-      else, so that it receives decisions without the reasons behind them.
+      else, so that it receives decisions without the reasons behind them. Keep it to machines: it
+      learns the outcome of any declaration it submits, which for one nothing else raises follows
+      the draw.
 - [ ] **Limits at the gateway.** Add rate limiting and request logging at the gateway. Keep
       `PORTORIUM_MAX_REQUEST_BYTES` as low as your declarations allow.
 - [ ] **Verification as a routine.** Verify the audit chain and a sample of past decisions on a

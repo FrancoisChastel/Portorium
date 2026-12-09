@@ -119,7 +119,8 @@ ROLE_PERMISSIONS: Mapping[str, frozenset[Permission]] = MappingProxyType(
 )
 """``decisions:read`` shows a decision's outcome; ``decisions:inspect`` also shows
 how it was reached. The integrator, which can submit any declaration it likes,
-has only the first, so it cannot probe the rules or the random control group.
+has only the first, so it never sees which rule fired or the draw; the outcome of a
+declaration nothing else raises still follows the draw (ADR 0014).
 ``decisions:instruct`` gives officers their own view: the outcome, the reasons and
 the services that failed, but nothing that tells a random check apart (ADR 0013).
 It cannot be held with a permission that reveals or shapes the draw
