@@ -1,0 +1,273 @@
+# Rule and control-group statistics
+
+Portorium measures every rule version and every signal threshold against the random control
+group: how often it flags, how often what it flags is irregular, how much more often than a random
+declaration, and how many irregular declarations it catches. Every figure comes with its interval,
+the counts it rests on, the response rate of the group it was drawn from, the method that gave it
+and the `as_of` it was computed for. Nothing combines two rules or two signals into one score
+(design rule 1).
+
+The decision is [ADR 0007](adr/0007-performance-against-the-control-group.md). The code is in
+[`src/portorium/statistics/`](../src/portorium/statistics/): pure functions (`intervals.py`,
+`ratio.py`, `means.py`, `power.py`, `weights.py`, `figures.py`, `observed.py`, `performance.py`,
+`summary.py`, `quality.py`, `units.py`) that take values and return values, and the reads that
+feed them (`queries.py`, `flags.py`, `inspected.py`), joined in `service.py` and served by
+`api.py`.
+
+## Contents
+
+- [What is counted](#what-is-counted)
+- [The figures](#the-figures)
+- [Methods and formulas](#methods-and-formulas)
+- [Weights and non-response](#weights-and-non-response)
+- [The minimum](#the-minimum)
+- [A worked example](#a-worked-example)
+- [The control group's summary and the power helper](#the-control-groups-summary-and-the-power-helper)
+- [How random checks are inspected](#how-random-checks-are-inspected)
+- [What the figures do not prove](#what-the-figures-do-not-prove)
+- [Settings](#settings)
+- [API](#api)
+- [How fast it is](#how-fast-it-is)
+- [How it is checked](#how-it-is-checked)
+
+## What is counted
+
+Everything is computed as of a time, `as_of` (now by default), from the decision index and the
+signed reports: only decisions taken and reports signed by then. Nothing is stored in advance; no
+daily counts are kept.
+
+**The control group's unit.** The draw is per declaration, so the control group counts each
+declaration once ([architecture.md](architecture.md#the-unit-of-the-control-group)):
+
+- a declaration is a **member** as of `as_of` if any of its versions decided by then was
+  selected;
+- it is counted once, at its **first selected version**, which gives its segment, its sampling
+  rate and so its weight;
+- its outcome is its **latest report** signed by `as_of`;
+- it is **non-response**, never clean, when it was never inspected, when its latest report is
+  `not_performed`, or when that report inspected a version earlier than its first selected one.
+
+An amendment into a segment with a lower rate therefore leaves the declaration in the group, at
+the weight of the version that was drawn.
+
+**What a rule flags.** A rule version flags a declaration when it hit **any** of its versions
+decided by `as_of`. A **threshold** is `(signal, at_least, channel, control_type)` of a policy; it
+flags a declaration when a version decided under a policy that holds it scored at least
+`at_least`. The same four values in two policy versions are one threshold. For each declaration,
+the first version flagged is kept, with its segment.
+
+**The census.** A flagged declaration's latest report counts for the rule when it was performed and
+inspected the version first flagged or a later one. A report on an earlier version says nothing
+about the flag, like a report on a version before the one drawn.
+
+**Segments.** A member belongs to the segment of its first selected version. In a rule's census, a
+declaration belongs to the segment of the first version the rule flagged. A `segment` filter keeps
+the members drawn there and the declarations flagged there.
+
+**The result.** A report is an **irregularity** when one of its findings is of an infraction type;
+it is **material** when such a finding has a medium or high severity. `inconclusive` counts as a
+response without irregularity: the report blocks an inconclusive result that holds an infraction
+([reports.md](reports.md#the-result)). `not_performed` is non-response.
+
+**The control type performed** is the one the report records (`control_performed`), not the one
+instructed. Every figure is computed within it.
+
+**Selectivity counts decided versions.** A rule version was evaluated on every decided version
+whose rule set holds it, and a threshold on every version decided under a policy that holds it,
+whether or not its signal arrived. Every other figure counts declarations.
+
+## The figures
+
+For each rule version or threshold, overall or in one segment, and within each control type
+performed:
+
+| Figure | What it is | Counted on |
+|---|---|---|
+| `selectivity` | Share of the decided versions it was evaluated on that it flagged | Decisions; no minimum |
+| `precision` | Share of what it flagged that was irregular | The census (hybrid) or the flagged random checks (control group) |
+| `base_rate` | Share of random checks that were irregular, weighted | The control group |
+| `lift` | `precision / base_rate` | Both |
+| `recall` | Weighted share of irregular random checks that it flagged | The control group |
+| `census_response`, `control_group_response` | Share of flagged declarations, and of members, with a usable report | Always shown |
+
+Each figure is given twice per control type: under `all`, counting every irregularity, and under
+`material`, counting only material ones, so a rounding error and a smuggling case do not count
+the same.
+
+**Two ways of measuring lift.** The method is chosen by the rule, never by the request:
+
+- **`hybrid`**, the default. The precision is a census: every declaration the rule flagged and
+  that was inspected. It is divided by the control group's base rate within the same control type
+  performed. A rule that flags 1 declaration in 80 meets only a handful of random checks, but every
+  declaration it flags is inspected, so this measures it within weeks.
+- **`control_group`**, for a rule or threshold that recommends the default channel of a policy it
+  flagged under. Its flagged declarations are not all inspected, so the census would be selected
+  by other rules. Only random checks count: the flagged ones against all of them.
+
+Recall is always measured on the control group: only random checks show what a rule misses.
+
+## Methods and formulas
+
+Every interval is two-sided, at the configured confidence level (`z` is its normal quantile, 1.96
+at 95%).
+
+**Wilson's score interval** for `x` events in `n` (`method: "wilson"`), with `p = x / n`:
+
+    centre    = (p + z²/2n) / (1 + z²/n)
+    halfwidth = z / (1 + z²/n) · sqrt(p(1 − p)/n + z²/4n²)
+
+It is defined at no event (lower bound 0) and at every event (upper bound 1), where
+`p ± z·sqrt(p(1 − p)/n)` collapses to a point.
+
+**Weighted shares.** A weighted share is `Σ wᵢyᵢ / Σ wᵢ`. Its interval is Wilson's on **Kish's
+effective sample size** `n_eff = (Σ wᵢ)² / Σ wᵢ²`, the number of unweighted observations the
+weighted ones are worth; the figure's count gives `effective_n`.
+
+**Miettinen and Nurminen's score interval** for a ratio `θ = p₁ / p₂` of independent proportions
+(`method: "miettinen_nurminen"`). Under the hypothesis `p₁ = θ p₂`, the maximum-likelihood `p̃₂`
+is the smaller root of `A p² + B p + C = 0` with `A = Nθ`, `B = −(n₁θ + x₁ + n₂ + x₂θ)`,
+`C = x₁ + x₂` and `N = n₁ + n₂`, and `p̃₁ = θ p̃₂`. The score is
+
+    T(θ) = (x₁/n₁ − θ x₂/n₂) / sqrt( N/(N − 1) · (p̃₁(1 − p̃₁)/n₁ + θ² p̃₂(1 − p̃₂)/n₂) )
+
+and the interval is every `θ` with `|T(θ)| ≤ z`. `T` decreases in `θ`, so the bounds are where it
+crosses `z` and `−z`; they are found by bisection on `log θ`, which needs only a bracket and cannot
+diverge. With no event above, the lower bound is 0; with no event below, there is no upper bound.
+When the base rate is weighted, `x₂` and `n₂` are its effective counts, `p̂₂ · n_eff` and `n_eff`.
+Without the factor `N/(N − 1)` this is Koopman's interval.
+
+**The control-group lift** (`method: "miettinen_nurminen_unflagged"`). The flagged random checks
+are part of all random checks, so the two shares are not independent. The interval is computed for
+the ratio `RR` of flagged to **unflagged** random checks, two independent groups, and mapped
+through
+
+    lift = RR / (s · RR + 1 − s)
+
+where `s` is the weighted share of random checks flagged. The map is increasing, so it carries the
+bounds; an unbounded `RR` gives `1 / s`, the lift of a rule that flags every irregular random
+check. `s` is treated as known.
+
+**Newcombe's hybrid score interval** (`method: "newcombe"`, method 10 of Newcombe, 1998) for a
+difference `p₁ − p₂` of independent proportions, from their Wilson intervals `[l₁, u₁]` and
+`[l₂, u₂]`:
+
+    lower = (p₁ − p₂) − sqrt((p₁ − l₁)² + (u₂ − p₂)²)
+    upper = (p₁ − p₂) + sqrt((u₁ − p₁)² + (p₂ − l₂)²)
+
+**Welch's interval** (`method: "welch"`) for a difference of means with unequal spreads:
+`(m₁ − m₂) ± t · sqrt(s₁²/n₁ + s₂²/n₂)`, with the Welch–Satterthwaite degrees of freedom. A single
+mean has the t interval `m ± t · s/√n` (`n − 1` degrees of freedom). Student's t quantile is found
+by bisection on its distribution function, written with the regularised incomplete beta function
+and evaluated by its continued fraction.
+
+All of this is pure Python with no runtime dependency.
+
+## Weights and non-response
+
+A member drawn at rate `r` stands for `1 / r` declarations of its segment. A segment's members
+that did not respond are missing; its respondents stand for them too. In a segment where `k` of
+`m` members responded, each respondent weighs
+
+    w = 1 / r  ×  m / k
+
+so the base rate estimates the rate over every declaration, not over the segments sampled most.
+This assumes that, within a segment, the members that did not respond are like those that did; the
+response rate shown with every figure says how much rests on that. A segment whose members never
+responded cannot be weighted: it is left out of every weighted figure and named in
+`unrepresented`.
+
+`PORTORIUM_STATISTICS_WEIGHTING=unweighted` gives every respondent a weight of 1. It is right for
+an administration with one sampling rate whose segments respond alike, and biased otherwise.
+
+## The minimum
+
+A figure rests on one or two **cells**: the flagged declarations inspected (`flagged`), the random
+checks (`control_group`), the flagged random checks (`flagged_control_group`), each within a
+control type performed. A figure is shown only when each of its cells holds at least
+`PORTORIUM_STATISTICS_MIN_IRREGULARITIES` irregularities (10 by default) **and**
+`PORTORIUM_STATISTICS_MIN_INSPECTIONS` inspections (30). Below that the figure is
+`"status": "not_enough_inspections"`, with no value, and `missing` says what each short cell lacks:
+
+```json
+{"status": "not_enough_inspections", "method": "miettinen_nurminen", "value": null,
+ "lower": null, "upper": null, "counts": [],
+ "missing": [{"cell": "flagged", "irregularities": 9, "inspections": 29},
+             {"cell": "control_group", "irregularities": 10, "inspections": 30}]}
+```
+
+The minimum counts events, not inspections alone: at a base rate of 3%, 30 inspections often hold
+no irregularity at all. For material figures, the irregularities counted are the material ones.
+The minimum is a deployment setting with bounds and no request can lower it, so nobody can shop
+for a cut-off that makes a rule look good. Selectivity counts decisions, not inspections, and has
+no minimum; neither do response rates.
+
+## A worked example
+
+A rule sends chapter 64 to a documentary check. As of the end of the quarter:
+
+- it flagged 400 declarations, 31 of them random checks; 380 have a usable report, all
+  documentary, and 120 of them found an irregularity. Census response: 380 / 400 = 95%.
+  Precision: 120 / 380 = 0.316, Wilson 95% interval 0.271 to 0.364;
+- the control group has two segments, all checked at the documentary control:
+  - A, drawn at 5%: 300 members, 270 responded, 27 irregular. Weight `1/0.05 × 300/270 = 22.22`;
+  - B, drawn at 20%: 200 members, 190 responded, 38 irregular. Weight `1/0.2 × 200/190 = 5.263`.
+
+The base rate is
+
+    (27 × 22.22 + 38 × 5.263) / (270 × 22.22 + 190 × 5.263) = (600 + 200) / (6000 + 1000) = 0.114
+
+against 65 / 460 = 0.141 unweighted: segment B, sampled four times as often, is also twice as
+irregular, and pooling would over-count it. Kish's effective sample size is
+`7000² / (270 × 22.22² + 190 × 5.263²) = 353.5`, so the base rate's interval is Wilson's for
+`0.114 × 353.5 = 40.4` events in 353.5: 0.085 to 0.152.
+
+The hybrid lift is `0.316 / 0.114 = 2.76`. Miettinen and Nurminen's interval for 120 in 380
+against 40.4 in 353.5 is **2.00 to 3.83**: flagged declarations are irregular two to four times as
+often as a random one, under a documentary check. If 9 of A's and 22 of B's irregular members were
+flagged, the recall is `(9 × 22.22 + 22 × 5.263) / (27 × 22.22 + 38 × 5.263) = 0.395`, interval
+0.265 to 0.541 on an effective 44.5: the rule catches about four irregular declarations in ten.
+
+`test_the_worked_example_of_the_documentation` in `tests/unit/test_statistics_performance.py`
+computes this example and pins every number above.
+
+## The control group's summary and the power helper
+
+`GET /v1/performance/control-group` gives, for each segment with a member, the sampling rates its
+members were drawn at, its members, its response rate and its base rate within each control type
+performed (every irregularity and material ones), and the same overall, weighted. Each segment, and
+the whole group, carries an **alert**: what it lacks for the minimum, over every control type. An
+empty alert means the minimum is met.
+
+`GET /v1/performance/control-group/power` answers how many random inspections with a usable result
+measure an expected base rate `p` to a half-width `h`, or the inverse: the half-width a number of
+inspections gives. The half-width is that of Wilson's interval at `p`, the interval shown, so it
+is a little wider than the textbook `z·sqrt(p(1 − p)/n)` at low rates: a base rate of 3% to within
+one point at 95% needs 1,143 inspections, against 1,118 by the textbook formula. Divide by the
+response rate for the number of random selections, and by the sampling rate for the number of
+declarations. Weighting makes the effective sample smaller than the count: multiply by
+`n / effective_n` from the summary.
+
+## How random checks are inspected
+
+If officers inspect random checks more lightly than other inspections, fewer problems are found in
+them, the base rate falls and every rule looks better than it is
+([ADR 0013](adr/0013-officer-view-not-labelled.md)). `GET /v1/performance/random-quality` compares
+the two, from each declaration's **first report** (revision 1, the inspection as it was performed)
+signed from `since` to `as_of`. A report is a **random check** when its declaration is a member of
+the control group whose first selected version is the one inspected or an earlier one; every other
+report is **targeted**.
+
+| Comparison | Measure | Method |
+|---|---|---|
+| `waiting_seconds` | Mean time from the decision of the declaration's first version with a control outcome to the opening of the inspection; left out when no such version came before the opening | Welch |
+| `active_seconds` | Mean active time, from the server's own events | Welch |
+| `complete` | Share of reports with no checklist item unticked and no finding field left for the risk office (no blocker can be overridden, so these are what a report can leave open) | Newcombe |
+| `checklist_coverage` | Mean share of the checklist ticked, over reports whose control type has a checklist | Welch |
+| `outcome_captured` | Share of reports whose result is neither `not_performed` nor `inconclusive` | Newcombe |
+| `direct_openings` | Share of inspections opened directly rather than with "start next" | Newcombe |
+
+Each comparison gives both groups' values with their intervals and the difference, random minus
+targeted, with its interval; a group with fewer inspections than the minimum shows what it lacks
+instead. The figures are for the network and for each office with **at least five distinct
+officers** (signers of its first reports in the period); smaller offices are counted in the network
+figure only and listed in `folded_offices`. Nothing is ever given per officer.

@@ -366,3 +366,44 @@ def test_lift_bounds_are_finite_whenever_shown() -> None:
 
     assert math.isfinite(lift.upper)
     assert lift.lower < 30.0 < lift.upper
+
+
+def test_the_worked_example_of_the_documentation() -> None:
+    """``docs/statistics.md``, "A worked example": 400 flagged, 380 with a report, 120 irregular,
+    of which 31 are random checks; segment A at 5%, 27 irregular of 270 respondents out of 300
+    members, 9 of them flagged; segment B at 20%, 38 of 190 out of 200, 22 flagged."""
+
+    def segment(
+        name: str, rate: float, irregular: int, responded: int, members: int, hit: int
+    ) -> list[DeclarationRow]:
+        found = [
+            member(number, number < irregular, segment=name, rate=rate, rule=number < hit)
+            for number in range(responded)
+        ]
+        missing = _many(member, 0, members - responded, segment=name, rate=rate, responded=False)
+        return found + [replace(row, declaration_id=row.declaration_id + "-x") for row in missing]
+
+    rows = (
+        _many(flagged, 120 - 31, 380 - 31)
+        + [
+            replace(row, report=None, declaration_id=f"F-none-{n}")
+            for n, row in enumerate(_many(flagged, 0, 20))
+        ]
+        + segment("A", 0.05, 27, 270, 300, 9)
+        + segment("B", 0.2, 38, 190, 200, 22)
+    )
+
+    figures = _only(_measure(rows)).all
+
+    lift, base, recall = _shown(figures.lift), _shown(figures.base_rate), _shown(figures.recall)
+    precision = _shown(figures.precision)
+    assert (precision.counts[0].events, precision.counts[0].n) == (120, 380)
+    assert (precision.value, precision.lower, precision.upper) == pytest.approx(
+        (0.316, 0.271, 0.364), abs=5e-4
+    )
+    assert (base.value, base.lower, base.upper) == pytest.approx((0.114, 0.085, 0.152), abs=5e-4)
+    assert base.counts[0].effective_n == pytest.approx(353.5, abs=0.05)
+    assert (lift.value, lift.lower, lift.upper) == pytest.approx((2.76, 2.00, 3.83), abs=5e-3)
+    assert (recall.value, recall.lower, recall.upper) == pytest.approx(
+        (0.395, 0.265, 0.541), abs=5e-4
+    )
