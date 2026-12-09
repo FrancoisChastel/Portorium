@@ -15,9 +15,16 @@ from portorium.audit.service import digest
 from portorium.auth.keys import IssuedToken, PlatformKeys
 from portorium.auth.principal import Principal
 from portorium.db import utcnow
-from portorium.errors import Conflict, Forbidden, InvalidRequest, NotFound
+from portorium.errors import (
+    Conflict,
+    Forbidden,
+    InvalidRequest,
+    NotFound,
+    TextToFindingAmbiguous,
+    TextToFindingUnavailable,
+)
 from portorium.plugins.client import PluginCall, plugin_url
-from portorium.plugins.contract import PluginKind, PluginManifest
+from portorium.plugins.contract import Capability, PluginKind, PluginManifest
 from portorium.plugins.orm import Plugin
 from portorium.settings import Settings
 
@@ -128,10 +135,15 @@ def list_plugins(session: Session) -> list[Plugin]:
 _NOT_SIGNAL_PROVIDERS = frozenset({PluginKind.ASSISTANT.value, PluginKind.CONNECTOR.value})
 
 
+def stored_version(plugin: Plugin) -> str:
+    """The version the stored manifest gives, read without trusting its shape."""
+    return str(_stored(plugin, "version") or "unknown")[:64]
+
+
 def _skipped_call(plugin: Plugin, unusable: PluginUnusable) -> PluginCall:
     return PluginCall(
         plugin_id=plugin.id,
-        plugin_version=str(_stored(plugin, "version") or "unknown")[:64],
+        plugin_version=stored_version(plugin),
         status="error",
         duration_ms=0,
         error=unusable.reason,
@@ -161,6 +173,32 @@ def signal_providers(
     return callable_now, skipped
 
 
+def _serves(plugin: Plugin, capability: Capability) -> bool:
+    capabilities = _stored(plugin, "capabilities")
+    return isinstance(capabilities, list) and capability.value in capabilities
+
+
+def text_to_finding_plugin(session: Session) -> Plugin:
+    """The one enabled plugin that serves text to finding.
+
+    Exactly one may: with none the answer is ``409 text_to_finding_unavailable``, and with
+    several ``409 text_to_finding_ambiguous`` naming them, and none is called, so an officer's
+    sentence never goes to a plugin an administrator did not choose for it.
+    """
+    enabled = session.execute(
+        select(Plugin).where(Plugin.enabled.is_(True)).order_by(Plugin.id)
+    ).scalars()
+    serving = [plugin for plugin in enabled if _serves(plugin, Capability.TEXT_TO_FINDINGS)]
+    if not serving:
+        raise TextToFindingUnavailable("No enabled plugin serves text to finding.")
+    if len(serving) > 1:
+        raise TextToFindingAmbiguous(
+            "Several enabled plugins serve text to finding; disable all but one.",
+            details={"plugin_ids": [plugin.id for plugin in serving]},
+        )
+    return serving[0]
+
+
 def manifest_sha256(manifest: PluginManifest) -> str:
     return digest(manifest.model_dump(mode="json"))
 
@@ -171,6 +209,7 @@ def _summary(manifest: PluginManifest) -> dict[str, Any]:
         "kind": manifest.kind.value,
         "base_url": str(manifest.base_url),
         "signals": list(manifest.signals),
+        "capabilities": [capability.value for capability in manifest.capabilities],
         "timeout_ms": manifest.timeout_ms,
         "manifest_sha256": manifest_sha256(manifest),
     }

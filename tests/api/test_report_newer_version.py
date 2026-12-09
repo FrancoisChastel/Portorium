@@ -18,7 +18,15 @@ from sqlalchemy.orm import Session
 
 from portorium.audit.orm import AuditEntry
 from tests.factories import line
-from tests.inspections_support import OPENING, OTHER_OFFICER, decide, in_force, opened, uncontrolled
+from tests.inspections_support import (
+    OFFICER,
+    OPENING,
+    OTHER_OFFICER,
+    decide,
+    in_force,
+    opened,
+    uncontrolled,
+)
 from tests.reports_support import ready, signed
 from tests.support import AUDITOR, data, error
 
@@ -131,3 +139,104 @@ def test_a_controlled_version_already_inspected_is_not_inspected_again(
     signed(client, ready(client, opened(client, latest["id"])))
 
     assert error(_open(client, latest["id"]))["code"] == "report_exists"
+
+
+# --- back in the waiting list (ADR 0013: nothing to choose from) ----------------------------
+
+
+def _waiting(client: TestClient) -> list[dict[str, Any]]:
+    response = client.get("/v1/inspections", params={"status": "waiting"}, headers=OFFICER)
+    assert response.status_code == 200, response.text
+    found: list[dict[str, Any]] = data(response)
+    return found
+
+
+def _next(client: TestClient) -> Any:
+    return client.post("/v1/inspections/next", headers=OTHER_OFFICER)
+
+
+def test_a_newer_controlled_version_brings_the_declaration_back_to_the_waiting_list(
+    client: TestClient, first: dict[str, Any]
+) -> None:
+    assert _waiting(client) == []
+    controlled = decide(client, declaration_id="D-1", version=2)
+
+    (item,) = _waiting(client)
+
+    assert (item["declaration_id"], item["declaration_version"], item["decision_id"]) == (
+        "D-1",
+        2,
+        controlled["id"],
+    )
+    assert item["waiting_since"] == controlled["decided_at"]
+    assert item["inspection"] is None
+    assert "reasons" not in item
+
+
+def test_start_next_opens_it_as_the_next_revision(
+    client: TestClient, first: dict[str, Any]
+) -> None:
+    controlled = decide(client, declaration_id="D-1", version=2)
+
+    response = _next(client)
+
+    draft = data(response)
+    assert response.status_code == 201
+    assert (draft["revision"], draft["decision_id"], draft["declaration_version"]) == (
+        2,
+        controlled["id"],
+        2,
+    )
+    assert draft["opening"] == {
+        "via": "newer_controlled_version",
+        "reason": None,
+        "note": None,
+        "officer_initiated": False,
+    }
+    assert draft["revises"] == {
+        "report_id": first["id"],
+        "report_sha256": first["report_sha256"],
+        "reason": None,
+    }
+    assert _waiting(client) == []
+    assert error(_next(client))["code"] == "nothing_waiting"
+
+
+def test_it_waits_since_its_first_controlled_version_after_the_report_oldest_first(
+    client: TestClient, first: dict[str, Any]
+) -> None:
+    newer = decide(client, declaration_id="D-1", version=2)
+    other = decide(client, declaration_id="D-9")
+    decide(client, declaration_id="D-1", version=3)
+
+    listed = _waiting(client)
+
+    assert [(item["declaration_id"], item["waiting_since"]) for item in listed] == [
+        ("D-1", newer["decided_at"]),
+        ("D-9", other["decided_at"]),
+    ]
+    assert data(_next(client))["declaration_id"] == "D-1"
+
+
+def test_a_report_on_its_latest_controlled_version_keeps_it_out_of_the_waiting_list(
+    client: TestClient,
+) -> None:
+    in_force(client)
+    decide(client, declaration_id="D-2")
+    latest = decide(client, declaration_id="D-2", version=2)
+    signed(client, ready(client, opened(client, latest["id"])))
+    decide(client, declaration_id="D-2", version=3, line_items=[line(1, hs_code="01012100")])
+
+    assert _waiting(client) == []
+    assert error(_next(client))["code"] == "nothing_waiting"
+
+
+def test_once_signed_the_newer_version_no_longer_waits(
+    client: TestClient, first: dict[str, Any]
+) -> None:
+    decide(client, declaration_id="D-1", version=2)
+    draft = data(_next(client))
+
+    signed(client, ready(client, draft, OTHER_OFFICER), OTHER_OFFICER)
+
+    assert _waiting(client) == []

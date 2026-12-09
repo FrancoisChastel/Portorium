@@ -29,6 +29,12 @@ from portorium.outcomes.taxonomy import FindingField
 Note = Annotated[str, bounded(2000), Paragraph]
 """A note, an observation or a reason, as the officer wrote it."""
 Observations = Annotated[str, bounded(10_000), Paragraph]
+SuggestionText = Annotated[str, bounded(1000), Paragraph]
+"""What an officer writes for the text-to-finding plugin: one sentence or a few."""
+Locale = Annotated[
+    str, StringConstraints(pattern=r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$", max_length=35)
+]
+"""A BCP 47 tag, as the officer's client gives it: ``fr``, ``en``, ``fr-CH``."""
 ShortText = Annotated[str, bounded(256), SingleLine]
 Reference = Annotated[str, bounded(64), SingleLine]
 """A seal number or a sample reference."""

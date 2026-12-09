@@ -127,6 +127,37 @@ def test_plugin_audit_entries_identify_the_exact_manifest(client: TestClient, db
     assert len(entries["plugin.registered"]["manifest_sha256"]) == 64
 
 
+def test_plugin_audit_entries_name_the_capabilities_the_core_will_call(
+    client: TestClient, db: Session
+) -> None:
+    suggester = {
+        "id": "text-to-finding",
+        "kind": "assistant",
+        "signals": [],
+        "base_url": "http://text-to-finding.test",
+        "capabilities": ["text_to_findings"],
+    }
+    enabled_plugin(client)
+    enabled_plugin(client, **suggester)
+    client.put(
+        "/v1/plugins/text-to-finding",
+        json=manifest_payload(**suggester, version="2.0.0"),
+        headers=ADMIN,
+    )
+
+    audited = [
+        (entry.action, entry.entity_id, entry.details["capabilities"])
+        for entry in db.execute(select(AuditEntry).order_by(AuditEntry.seq)).scalars()
+        if entry.action in ("plugin.registered", "plugin.updated")
+    ]
+
+    assert audited == [
+        ("plugin.registered", "ml-scorer", []),
+        ("plugin.registered", "text-to-finding", ["text_to_findings"]),
+        ("plugin.updated", "text-to-finding", ["text_to_findings"]),
+    ]
+
+
 # --- addresses -----------------------------------------------------------------------
 
 

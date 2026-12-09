@@ -20,6 +20,7 @@ from portorium.decisions import api as decisions_api
 from portorium.decisions import policy_api
 from portorium.error_handlers import register_error_handlers
 from portorium.inspections import api as inspections_api
+from portorium.inspections.throttle import PerMinute
 from portorium.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from portorium.outcomes import taxonomy_api
 from portorium.plugins import api as plugins_api
@@ -77,7 +78,13 @@ def create_app(
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
     app.state.token_verifier = TokenVerifier(settings, keys)
-    app.state.context = AppContext(settings=settings, keys=keys, http=http, report_keys=report_keys)
+    app.state.context = AppContext(
+        settings=settings,
+        keys=keys,
+        http=http,
+        report_keys=report_keys,
+        suggest_limit=PerMinute(settings.suggest_per_minute),
+    )
     register_error_handlers(app)
     for router in _ROUTERS:
         app.include_router(router)

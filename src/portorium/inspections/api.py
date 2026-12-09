@@ -10,28 +10,36 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated, Self
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session
 
 from portorium.auth.dependencies import require
+from portorium.auth.keys import SERVICE_SUBJECT
 from portorium.auth.permissions import Permission
 from portorium.auth.principal import Principal
+from portorium.context import ContextDep
 from portorium.db import SessionDep, utcnow
 from portorium.decisions.orm import Decision
 from portorium.decisions.service import instruction
 from portorium.declarations.models import Identifier
 from portorium.envelope import Envelope, page_meta
 from portorium.errors import OutsideOffice
-from portorium.inspections import lists, service, starting
+from portorium.inspections import lists, service, starting, suggesting
 from portorium.inspections.chain import chain_status
 from portorium.inspections.checks import problems
 from portorium.inspections.clock import active_time
 from portorium.inspections.commands import Command, decide
 from portorium.inspections.events import Paused, PendingEntered, PendingLeft, Resumed
 from portorium.inspections.orm import Inspection
-from portorium.inspections.state import InspectionState, Opening, OpeningReason, PendingReason
-from portorium.inspections.values import Note
+from portorium.inspections.state import (
+    InspectionState,
+    Opening,
+    OpeningReason,
+    PendingReason,
+    Suggestion,
+)
+from portorium.inspections.values import Locale, Note, SuggestionText
 from portorium.inspections.views import (
     EventOut,
     InspectionOut,
@@ -40,6 +48,7 @@ from portorium.inspections.views import (
     draft_of,
     work_item,
 )
+from portorium.plugins.client import SERVICE_TOKEN_TTL_SECONDS
 from portorium.schemas import MAX_INT32
 
 router = APIRouter(tags=["inspections"])
@@ -69,6 +78,18 @@ class EventIn(_Body):
 
 class TakeOverIn(_Body):
     reason: Note
+
+
+class SuggestIn(_Body):
+    text: SuggestionText
+    """What the officer found, in their own words: 1 to 1,000 characters."""
+    locale: Locale
+
+
+class SuggestionOut(BaseModel):
+    sequence: int
+    """The inspection's new last event, the suggestion: what the next write must say it saw."""
+    suggestion: Suggestion
 
 
 class OpenIn(BaseModel):
@@ -166,7 +187,9 @@ def _waiting_items(session: Session, firsts: list[Decision]) -> list[WorkItem]:
     rows = lists.decisions_of(session, [first.declaration_id for first in firsts])
     return [
         work_item(
-            rows[first.declaration_id], versions=lists.versions(rows[first.declaration_id], known)
+            rows[first.declaration_id],
+            versions=lists.versions(rows[first.declaration_id], known),
+            waiting_since=first.decided_at,
         )
         for first in firsts
     ]
@@ -328,3 +351,30 @@ def pending(
         session, inspection_id, principal, body.expected_sequence, lambda state, ctx: entered
     )
     return Envelope(data=inspection_out(session, loaded, principal))
+
+
+@router.post("/v1/inspections/{inspection_id}/suggest")
+def suggest(
+    inspection_id: InspectionId,
+    body: SuggestIn,
+    principal: Recorder,
+    session: SessionDep,
+    context: ContextDep,
+    request: Request,
+) -> Envelope[SuggestionOut]:
+    """Ask the text-to-finding plugin what the officer's sentence describes. The exchange is
+    recorded in the inspection, a failed call too, and its candidates are returned; none becomes
+    a finding until the officer adds it (``findings_added`` with ``suggestion``)."""
+    keys = context.keys
+    runtime = suggesting.SuggestRuntime(
+        settings=context.settings,
+        http=context.http,
+        issue_service_token=lambda plugin_id: (
+            keys.issue_token(SERVICE_SUBJECT, plugin_id, [], SERVICE_TOKEN_TTL_SECONDS).token
+        ),
+        request_id=request.state.request_id,
+        limit=context.suggest_limit,
+    )
+    asked = suggesting.Asked(body.text, body.locale, body.expected_sequence)
+    loaded, suggestion = suggesting.suggest(session, inspection_id, principal, asked, runtime)
+    return Envelope(data=SuggestionOut(sequence=loaded.state.sequence, suggestion=suggestion))

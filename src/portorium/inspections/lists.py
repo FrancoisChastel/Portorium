@@ -1,15 +1,18 @@
 """The lists of work: declarations waiting for an inspection, and inspections by status.
 
 A declaration waits when one of its decided versions has a control outcome (a control type other
-than its policy's default and other than ``none``), it has no inspection, and it was lodged at the
-office asked for. It waits since its first version with a control outcome, oldest first, and
-nothing in the list names its reasons or counts them, so nothing tells a declaration with no
+than its policy's default and other than ``none``) that no report covers, it has no inspection
+being drafted, and it was lodged at the office asked for. A report covers the version it inspected
+and every earlier one, so a declaration whose inspection is signed waits again when a version with
+a control outcome is decided after the version its last report inspected; "start next" then opens
+it as the next revision. It waits since its first controlled version not covered, oldest first,
+and nothing in the list names its reasons or counts them, so nothing tells a declaration with no
 reason from one with several (ADR 0013); "start next" serves the oldest, so none can be left for
 last.
 
-The query reads one row per waiting declaration, the decision of its first controlled version.
-Partial indexes leave out decisions without control, and on PostgreSQL one on the declaration's
-office serves the list of an office (migration 0005).
+The query reads one row per waiting declaration, the decision of that version. Partial indexes
+leave out decisions without control, and on PostgreSQL one on the declaration's office serves the
+list of an office (migration 0005).
 """
 
 from __future__ import annotations
@@ -17,7 +20,17 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable
 from typing import Literal
 
-from sqlalchemy import ColumnElement, Select, and_, exists, false, func, literal_column, or_
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    SQLColumnExpression,
+    and_,
+    exists,
+    false,
+    func,
+    literal_column,
+    or_,
+)
 from sqlalchemy import select as query
 from sqlalchemy.orm import Session, aliased
 
@@ -27,6 +40,7 @@ from portorium.decisions.policy_orm import PolicyVersion
 from portorium.decisions.policy_service import document_of
 from portorium.inspections.controlling import NO_CONTROL, Version
 from portorium.inspections.orm import Inspection
+from portorium.reports.orm import InspectionReport
 
 ListStatus = Literal["waiting", "open", "paused", "pending_external"]
 _DECIDED_UNDER = ("active", "superseded")
@@ -60,17 +74,39 @@ def _office(session: Session) -> ColumnElement[str]:
     return office
 
 
+def _reported(
+    declaration_id: SQLColumnExpression[str] | str, version: SQLColumnExpression[int] | int
+) -> ColumnElement[bool]:
+    """A report of the declaration inspected this version or a later one."""
+    return exists().where(
+        InspectionReport.declaration_id == declaration_id,
+        InspectionReport.declaration_version >= version,
+    )
+
+
+def _drafted(declaration_id: SQLColumnExpression[str] | str) -> ColumnElement[bool]:
+    return exists().where(
+        Inspection.declaration_id == declaration_id, Inspection.status != "signed"
+    )
+
+
 def _waiting(
     session: Session, known: dict[int, PolicyDocument], office: str | None
 ) -> Select[Decision]:
-    """The first controlled version of each waiting declaration, oldest first."""
-    earlier_controlled = exists().where(
+    """For each waiting declaration, its first controlled version no report covers, oldest
+    first."""
+    earlier_waiting = exists().where(
         Earlier.declaration_id == Decision.declaration_id,
         Earlier.declaration_version < Decision.declaration_version,
         _controlled(Earlier, known),
+        ~_reported(Earlier.declaration_id, Earlier.declaration_version),
     )
-    inspected = exists().where(Inspection.declaration_id == Decision.declaration_id)
-    statement = query(Decision).where(_controlled(Decision, known), ~earlier_controlled, ~inspected)
+    statement = query(Decision).where(
+        _controlled(Decision, known),
+        ~_reported(Decision.declaration_id, Decision.declaration_version),
+        ~earlier_waiting,
+        ~_drafted(Decision.declaration_id),
+    )
     if office is not None:
         statement = statement.where(_office(session) == office)
     return statement.order_by(Decision.decided_at, Decision.declaration_id)
@@ -120,9 +156,12 @@ def oldest_waiting(
     return found.one_or_none()
 
 
-def has_inspection(session: Session, declaration_id: str) -> bool:
-    statement = query(exists().where(Inspection.declaration_id == declaration_id))
-    return bool(session.execute(statement).scalar())
+def still_waiting(session: Session, waiting: Decision) -> bool:
+    """Whether the declaration still waits since ``waiting``: no draft was opened and no report
+    signed since it was found."""
+    reported = _reported(waiting.declaration_id, waiting.declaration_version)
+    taken = or_(_drafted(waiting.declaration_id), reported)
+    return not session.execute(query(taken)).scalar()
 
 
 def decisions_of(session: Session, declaration_ids: Iterable[str]) -> dict[str, list[Decision]]:

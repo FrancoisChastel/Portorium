@@ -33,6 +33,7 @@ from portorium.inspections.state import (
     ReasonCheck,
     Revises,
     Status,
+    Suggestion,
     TimeNote,
 )
 
@@ -45,6 +46,8 @@ class DraftOut(BaseModel):
     proposals: list[Proposal]
     """Automatic findings, as proposed by signal providers and decided by the officer."""
     dropped: list[Dropped]
+    suggestions: list[Suggestion]
+    """Every exchange with the text-to-finding plugin, with the candidates it offered."""
     reason_checks: list[ReasonCheck]
     checklist: list[ChecklistTick]
     details: Details
@@ -122,7 +125,8 @@ class WorkItem(BaseModel):
     office: str
     decided_at: datetime
     waiting_since: datetime | None
-    """When its first version with a control outcome was decided."""
+    """When its first version with a control outcome was decided; for a declaration waiting
+    again, its first one after the version its last report inspected."""
     channel: str
     control_type: str
     """The strictest outcome among its versions, or the one the inspection follows."""
@@ -136,21 +140,23 @@ def work_item(
     inspection: InspectionSummary | None = None,
     *,
     versions: Sequence[Version],
+    waiting_since: datetime | None = None,
 ) -> WorkItem:
     """The item of a declaration, from its decisions. An inspection names the decision it is on
     (``on``) and the one it follows (``follows``); otherwise they are the latest and the
-    strictest."""
+    strictest. A declaration waiting again after a report waits since ``waiting_since``."""
     by_id = {row.id: row for row in rows}
     latest = by_id[on or controlling.latest(versions).decision_id]
     strictest = by_id[follows or controlling.controlling(versions).decision_id]
     first = controlling.first_controlled(versions)
+    since = waiting_since or (None if first is None else first.decided_at)
     return WorkItem(
         declaration_id=latest.declaration_id,
         declaration_version=latest.declaration_version,
         decision_id=latest.id,
         office=str(latest.declaration.get("office", "")),
         decided_at=latest.decided_at,
-        waiting_since=None if first is None else first.decided_at,
+        waiting_since=since,
         channel=strictest.channel,
         control_type=strictest.control_type,
         inspection=inspection,

@@ -54,6 +54,7 @@ from portorium.inspections.state import (
     ItemId,
     OfficerSource,
     ResolutionKind,
+    TextToFindingSource,
 )
 from portorium.inspections.values import Code, FieldInput, Justification, Note
 from portorium.outcomes.taxonomy import (
@@ -63,6 +64,7 @@ from portorium.outcomes.taxonomy import (
     TaxonomyDocument,
     TypeCode,
 )
+from portorium.plugins.suggest import MAX_CANDIDATES
 
 MAX_FIELDS = 40
 MAX_BULK = 50
@@ -139,9 +141,19 @@ class ReopenProposal(_Command):
     proposal_id: ItemId
 
 
+class CandidateUsed(_Command):
+    """The candidate of a suggestion a finding is drafted from."""
+
+    suggestion_id: ItemId
+    candidate: int = Field(ge=0, lt=MAX_CANDIDATES)
+    """Its position in the suggestion's ``candidates``, from 0."""
+
+
 class NewFinding(_FindingForm):
     type: TypeCode
     line_no: LineNo | None = None
+    suggestion: CandidateUsed | None = None
+    """Set when the officer uses a suggested candidate: its type, line and pre-fills."""
 
 
 class AddFindings(_Command):
@@ -254,11 +266,35 @@ def _confirm(state: InspectionState, command: ConfirmProposal, context: Context)
     return ProposalConfirmed(proposal_id=proposal.id, finding=finding)
 
 
+def _source(state: InspectionState, item: NewFinding) -> Source:
+    """The officer's own finding, or the candidate it uses, whose pre-fills are locked."""
+    used = item.suggestion
+    if used is None:
+        return Source(provenance=OfficerSource(), decision="added")
+    suggestion = state.suggestion(used.suggestion_id)
+    if suggestion is None or used.candidate >= len(suggestion.candidates):
+        raise _refused(
+            f"The inspection has no candidate {used.candidate} of suggestion {used.suggestion_id}."
+        )
+    candidate = suggestion.candidates[used.candidate]
+    if candidate.type != item.type:
+        raise _refused(f"That candidate proposed {candidate.type}; add another type as your own.")
+    return Source(
+        provenance=TextToFindingSource(suggestion_id=suggestion.id, candidate=used.candidate),
+        decision="confirmed",
+        line_no=candidate.line_no,
+        values=candidate.prefill,
+    )
+
+
 def _add(state: InspectionState, command: AddFindings, context: Context) -> Payload:
-    officer = Source(provenance=OfficerSource(), decision="added")
     findings = [
         build_finding(
-            context.taxonomy, _next_finding(state, n), item.type, item.draft(item.line_no), officer
+            context.taxonomy,
+            _next_finding(state, n),
+            item.type,
+            item.draft(item.line_no),
+            _source(state, item),
         )
         for n, item in enumerate(command.findings)
     ]

@@ -57,7 +57,7 @@ def test_the_signature_data_says_how_to_check_the_report(
     assert read["signature"]["report_sha256"] == read["report_sha256"]
     assert read["signature"]["jws"].count(".") == 2
     assert read["frozen_inputs_sha256"] == read["report"]["frozen_inputs_sha256"]
-    assert read["report_builder_version"] == read["report"]["report_builder_version"] == 1
+    assert read["report_builder_version"] == read["report"]["report_builder_version"] == 2
 
 
 def test_reports_are_listed_by_declaration_and_by_any_of_its_decisions(
