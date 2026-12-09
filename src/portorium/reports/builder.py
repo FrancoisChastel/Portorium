@@ -12,7 +12,8 @@ Pure: no database, no clock, no state.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from portorium.canonical import digest
@@ -36,16 +37,23 @@ from portorium.reports.model import (
     ReportFinding,
     ReportResolution,
     Supersedes,
+    TextToFindingContribution,
     TimeNoteLine,
     Versions,
 )
 from portorium.reports.results import Choice, Counted, ResultOut, derive_result, is_material
 
-REPORT_BUILDER_VERSION = 1
-"""The builder new reports are signed with."""
+REPORT_BUILDER_VERSION = 2
+"""The builder new reports are signed with. Version 2 adds the text-to-finding plugins to the AI
+contributions; version 1 still builds every report signed with it, unchanged."""
+AnyFrozen = reading.FrozenInputs | reading.FrozenInputsV2
+AnyDraft = reading.Draft | reading.DraftV2
+Contribution = AiContribution | TextToFindingContribution
 
 
-def _finding(item: reading.Finding, kinds: Mapping[str, FindingType]) -> ReportFinding:
+def _finding(
+    item: reading.Finding | reading.FindingV2, kinds: Mapping[str, FindingType]
+) -> ReportFinding:
     kind = kinds.get(item.type)
     if kind is None:
         raise ValueError(f"The taxonomy has no type {item.type}.")
@@ -67,7 +75,7 @@ def _correction(item: reading.Correction) -> ReportCorrection:
     )
 
 
-def _contribution(plugin_id: str, draft: reading.Draft) -> AiContribution:
+def _contribution(plugin_id: str, draft: AnyDraft) -> AiContribution:
     proposals = [item for item in draft.proposals if item.plugin_id == plugin_id]
     first = proposals[0] if proposals else None
     return AiContribution(
@@ -93,10 +101,38 @@ def _contribution(plugin_id: str, draft: reading.Draft) -> AiContribution:
     )
 
 
-def _contributions(draft: reading.Draft) -> list[AiContribution]:
+def _contributions(draft: AnyDraft) -> list[AiContribution]:
     """Per signal provider, in the order of the proposals, then of what was dropped."""
     named = [p.plugin_id for p in draft.proposals] + [d.plugin_id for d in draft.dropped]
     return [_contribution(plugin_id, draft) for plugin_id in dict.fromkeys(named)]
+
+
+def _text_to_finding(plugin_id: str, draft: reading.DraftV2) -> TextToFindingContribution:
+    asked = [item for item in draft.suggestions if item.plugin_id == plugin_id]
+    ids = {item.id for item in asked}
+    used = {
+        (source.get("suggestion_id"), source.get("candidate"))
+        for source in (finding.provenance for finding in draft.findings)
+        if source.get("source") == "text_to_finding" and source.get("suggestion_id") in ids
+    }
+    reasons = Counter(item.fallback_reason for item in asked if item.fallback_reason is not None)
+    return TextToFindingContribution(
+        plugin_id=plugin_id,
+        capability="text_to_findings",
+        plugin_versions=list(dict.fromkeys(item.plugin_version for item in asked)),
+        model_versions=list(dict.fromkeys(i.model_version for i in asked if i.model_version)),
+        suggestions=len(asked),
+        failed=sum(item.status != "ok" for item in asked),
+        candidates_offered=sum(len(item.candidates) for item in asked),
+        candidates_used=len(used),
+        fallback_reasons=dict(sorted(reasons.items())),
+    )
+
+
+def _text_to_finding_contributions(draft: reading.DraftV2) -> list[TextToFindingContribution]:
+    """Per text-to-finding plugin, in the order it was first asked."""
+    named = dict.fromkeys(item.plugin_id for item in draft.suggestions)
+    return [_text_to_finding(plugin_id, draft) for plugin_id in named]
 
 
 def _details(details: reading.Details) -> ReportDetails:
@@ -111,7 +147,7 @@ def _details(details: reading.Details) -> ReportDetails:
     )
 
 
-def _header(frozen: reading.FrozenInputs, settings: SettingsDocument) -> Header:
+def _header(frozen: AnyFrozen, settings: SettingsDocument) -> Header:
     times, versions = frozen.times, frozen.versions
     return Header(
         **frozen.model_dump(
@@ -134,7 +170,7 @@ def _header(frozen: reading.FrozenInputs, settings: SettingsDocument) -> Header:
     )
 
 
-def _result(draft: reading.Draft, taxonomy: TaxonomyDocument) -> ResultOut:
+def _result(draft: AnyDraft, taxonomy: TaxonomyDocument) -> ResultOut:
     outcome = draft.outcome
     declared = None if outcome is None else Choice(outcome.result, outcome.reason, outcome.note)
     counted = [Counted(item.id, item.type, item.severity) for item in draft.findings]
@@ -142,15 +178,19 @@ def _result(draft: reading.Draft, taxonomy: TaxonomyDocument) -> ResultOut:
     return derive_result(counted, infractions, declared)
 
 
-def _build_v1(
-    stored: Mapping[str, Any], taxonomy: TaxonomyDocument, settings: SettingsDocument
+def _assemble(
+    stored: Mapping[str, Any],
+    frozen: AnyFrozen,
+    documents: tuple[TaxonomyDocument, SettingsDocument],
+    version: int,
+    contributions: Sequence[Contribution],
 ) -> Report:
-    frozen = reading.FrozenInputs.model_validate(stored)
+    taxonomy, settings = documents
     draft, signal = frozen.draft, frozen.draft.details.intelligence
     kinds = {kind.code: kind for kind in taxonomy.types}
     supersedes = frozen.supersedes
     return Report(
-        report_builder_version=1,
+        report_builder_version=version,
         inspection_id=frozen.inspection_id,
         revision=frozen.revision,
         supersedes=None if supersedes is None else Supersedes(**supersedes.model_dump()),
@@ -166,15 +206,35 @@ def _build_v1(
         ],
         observations=draft.details.observations,
         intelligence=None if signal is None else IntelligenceSignal(**signal.model_dump()),
-        ai_contributions=_contributions(draft),
+        ai_contributions=list(contributions),
         time_notes=[TimeNoteLine(**note.model_dump()) for note in frozen.times.notes],
         chain=ChainHead(**frozen.head.model_dump()),
         frozen_inputs_sha256=digest(stored),
     )
 
 
+def _build_v1(
+    stored: Mapping[str, Any], taxonomy: TaxonomyDocument, settings: SettingsDocument
+) -> Report:
+    frozen = reading.FrozenInputs.model_validate(stored)
+    return _assemble(stored, frozen, (taxonomy, settings), 1, _contributions(frozen.draft))
+
+
+def _build_v2(
+    stored: Mapping[str, Any], taxonomy: TaxonomyDocument, settings: SettingsDocument
+) -> Report:
+    """Version 1, and each text-to-finding plugin's contribution after the signal providers'."""
+    frozen = reading.FrozenInputsV2.model_validate(stored)
+    draft = frozen.draft
+    contributions: list[Contribution] = [
+        *_contributions(draft),
+        *_text_to_finding_contributions(draft),
+    ]
+    return _assemble(stored, frozen, (taxonomy, settings), 2, contributions)
+
+
 Builder = Callable[[Mapping[str, Any], TaxonomyDocument, SettingsDocument], Report]
-BUILDERS: dict[int, Builder] = {1: _build_v1}
+BUILDERS: dict[int, Builder] = {1: _build_v1, 2: _build_v2}
 
 
 class UnknownBuilder(ValueError):
@@ -188,6 +248,23 @@ def builder_version(stored: Mapping[str, Any]) -> int:
     if not isinstance(version, int) or isinstance(version, bool):
         raise ValueError("The frozen inputs name no report builder version.")
     return version
+
+
+READERS: dict[int, type[reading.FrozenInputs] | type[reading.FrozenInputsV2]] = {
+    1: reading.FrozenInputs,
+    2: reading.FrozenInputsV2,
+}
+"""What each builder version reads of the frozen inputs."""
+
+
+def read_frozen(stored: Mapping[str, Any]) -> AnyFrozen:
+    """The frozen inputs as the builder version they name reads them. Raises ``ValueError``
+    (``UnknownBuilder``, or ``pydantic.ValidationError``) when they cannot be read."""
+    version = builder_version(stored)
+    reader = READERS.get(version)
+    if reader is None:
+        raise UnknownBuilder(f"Report builder version {version} is unknown.")
+    return reader.model_validate(stored)
 
 
 def build_report(

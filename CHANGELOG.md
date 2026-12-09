@@ -313,6 +313,44 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
     unknown status, a draft carrying a review, an empty name) were also written outside the
     services: investigate them the same way, and record whatever is done.
   - Run `portorium db upgrade` again.
+- **Plugin capabilities.** A manifest may list `capabilities`, services the core calls with a
+  service token; `text_to_findings` is the only one, and only an `assistant` may declare it. A
+  manifest without capabilities is stored and hashed as before, and the audit entries of a
+  registration or a replacement list the capabilities. This is an additive change within plugin
+  contract version 1. The text-to-finding plugin's manifest is
+  `examples/manifests/text-to-finding.json`.
+- **Text to finding.** `POST /v1/inspections/{id}/suggest` with `{expected_sequence, text,
+  locale}` (the owner of an open inspection, `outcomes:record`, within the office). The core calls
+  the one enabled text-to-finding plugin at `POST {base_url}/v1/findings/suggest` with a service
+  token, sending the officer's text and locale, the whole findings list the inspection was opened
+  with and its `document_sha256`, the snapshot's lines and the first 100 officer-view reasons, as
+  UTF-8 JSON within the plugin's 2 MiB cap (only the first 20 lines when the whole declaration
+  would not fit; else nothing is sent and the suggestion is recorded as `request_too_large`); with
+  no such plugin it answers `409 text_to_finding_unavailable`, with several `409
+  text_to_finding_ambiguous`, and calls none. Each candidate is checked against that findings
+  list; unknown types, malformed candidates, pre-fills for undeclared fields or with invalid
+  values, lines the declaration does not have, and matched terms that are not plain text or come
+  after the twentieth are dropped and noted. A fallback reason the contract does not list is kept
+  as `other`, with the plugin's value. The exchange is recorded as one inspection event,
+  `suggestion_recorded` (`S1`, `S2`…, with the plugin and model versions, the source, the fallback
+  reason, the call's status and duration, the candidates kept and what was dropped), a failed call
+  too, and the answer is `200` with the new sequence and the suggestion. No database connection
+  or lock is held while the plugin answers, so a client must hold its own writes meanwhile. See
+  `docs/plugins.md` and `docs/inspections.md`.
+- **Setting `PORTORIUM_SUGGEST_PER_MINUTE`** (20 by default): how many suggestions an officer may
+  ask for in any minute, counted in each process; the next is `429 too_many_suggestions` with a
+  `Retry-After` header.
+- **Findings drafted from a suggestion.** `findings_added` may name a candidate
+  (`"suggestion": {"suggestion_id", "candidate"}`): the finding takes its type, line and pre-fills,
+  locked, with provenance `text_to_finding`. The reducer refuses a candidate the inspection does
+  not hold, another type, and a candidate that is already a finding. Suggestions are frozen with a
+  signed report and carried into its revisions.
+- **Report builder 2.** Reports now count, per text-to-finding plugin, the suggestions made, how
+  many failed, the candidates offered and used, the plugin and model versions and the fallback
+  reasons, in `ai_contributions`; a finding's provenance may hold the candidate's position.
+  Builder 1 still builds every report signed with it, unchanged, and verification reads frozen
+  inputs as the builder they name does. Golden reports for builder 2 are in
+  `tests/golden/reports/builder-2-renderer-1/`.
 
 ### Changed
 
@@ -350,9 +388,19 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **A declaration is inspected once.** Opening an inspection of a declaration whose inspection is
   signed answers `409 report_exists` with the report to revise, unless a version with a control
   outcome was decided after the version its last report inspected: that version is then opened
-  directly as the next revision (`opening.via: "newer_controlled_version"`). An inspection now carries its
+  as the next revision (`opening.via: "newer_controlled_version"`). An inspection now carries its
   `revision`, what it `revises` and, once signed, its `report_id`; its draft carries the declared
   `outcome`.
+- **Such a declaration waits again.** It reappears in the waiting list, waiting since its newer
+  controlled version, and "start next" opens it as the next revision, as a direct opening does; it
+  no longer has to be opened directly. A direct opening locks the same row as "start next".
+- **The example findings list's search words.** `examples/taxonomy/findings-v1.json` gains the
+  everyday words officers write, in English and French (undervalued, too cheap, inflated,
+  proforma, misclassified, wrong origin, transshipment, shortage, extra units, hidden goods,
+  concealed, goods not declared, smuggled, knock-off, pirated, drug and weapon names, antique,
+  inconsistent, do not match, unsigned...), and loses generic words that drew unrelated sentences
+  ("documents" alone, "other", "autre", "hidden", "not declared", "trop bas", "manque"). Only
+  search words change; loading it makes a new findings-list version.
 - `docs/decision-policy.md` now states that an amendment keeps its draw but is selected against
   the rate of its own segment, so an amendment into a segment with a lower rate can leave that
   version unselected, and that a declaration lodged under a new identifier gets a new draw.

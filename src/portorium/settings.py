@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     plugin_allowed_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
     plugin_token_ttl_seconds: int = Field(default=900, ge=1, le=86_400)
     max_request_bytes: int = Field(default=1_000_000, ge=1)
+    suggest_per_minute: int = Field(default=20, ge=1, le=10_000)
+    """Suggestions an officer may ask for in any minute, counted in each process."""
     document_reference_schemes: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["https", "urn"]
     )

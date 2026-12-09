@@ -12,15 +12,16 @@ Pure: values in, values out.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from portorium.configuration.document import SettingsDocument
 from portorium.decisions.reasons import Reason, RuleReason
 from portorium.declarations.models import Declaration
 from portorium.inspections.events import Opened
+from portorium.inspections.fitting import fitted_line, fitted_prefill
 from portorium.inspections.state import Dropped, DropReason, Opening, Proposal
-from portorium.inspections.values import field_value, paragraph_or_none
+from portorium.inspections.values import paragraph_or_none
 from portorium.outcomes.taxonomy import LINE_NO, FindingType, TaxonomyDocument
 from portorium.plugins.client import PluginCall
 from portorium.plugins.contract import ProposedFinding
@@ -45,33 +46,6 @@ def checklist_of(settings: SettingsDocument, control_type: str) -> list[str]:
     return [] if configured is None else [item.id for item in configured.checklist]
 
 
-def _line(
-    kind: FindingType, proposed: ProposedFinding, lines: set[int]
-) -> tuple[int | None, DropReason | None]:
-    """The proposal's line, or why it was dropped."""
-    if proposed.line_no is None:
-        return None, None
-    if not kind.is_line_level:
-        return None, "not_line_level"
-    if proposed.line_no not in lines:
-        return None, "no_such_line"
-    return proposed.line_no, None
-
-
-def _prefill(kind: FindingType, proposed: ProposedFinding) -> Iterator[tuple[str, str | None]]:
-    """Each pre-filled field with its canonical value, or ``None`` when it does not fit."""
-    fields = {item.name: item for item in kind.fields if item.name != LINE_NO}
-    for name, value in proposed.prefill.items():
-        target = fields.get(name)
-        if target is None:
-            yield name, None
-            continue
-        try:
-            yield name, field_value(target, value)
-        except ValueError:
-            yield name, None
-
-
 def _checked(
     call: PluginCall, index: int, proposed: ProposedFinding, kind: FindingType, lines: set[int]
 ) -> tuple[Proposal, list[Dropped]]:
@@ -80,15 +54,10 @@ def _checked(
             plugin_id=call.plugin_id, index=index, type=proposed.type, field=field, reason=reason
         )
 
-    line_no, line_problem = _line(kind, proposed, lines)
+    line_no, line_problem = fitted_line(kind, proposed.line_no, lines)
     losses = [] if line_problem is None else [dropped(LINE_NO, line_problem)]
-    names = {item.name for item in kind.fields if item.name != LINE_NO}
-    prefill: dict[str, str] = {}
-    for name, value in _prefill(kind, proposed):
-        if value is None:
-            losses.append(dropped(name, "invalid_value" if name in names else "undeclared_field"))
-        else:
-            prefill[name] = value
+    prefill, lost = fitted_prefill(kind, proposed.prefill)
+    losses.extend(dropped(name, reason) for name, reason in lost)
     rationale = paragraph_or_none(proposed.rationale) if proposed.rationale else ""
     if rationale is None:
         losses.append(dropped("rationale", "invalid_value"))

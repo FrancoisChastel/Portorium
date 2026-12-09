@@ -67,7 +67,9 @@ def revision_of(row: InspectionReport, reason: str) -> OpenedAsRevision:
             "policy_version": versions["policy"],
             "revision": row.revision + 1,
             "revises": Revises(report_id=row.id, report_sha256=row.report_sha256, reason=reason),
-            "draft": {name: frozen["draft"][name] for name in DRAFT_FIELDS},
+            "draft": {
+                name: frozen["draft"][name] for name in DRAFT_FIELDS if name in frozen["draft"]
+            },
         }
     )
 

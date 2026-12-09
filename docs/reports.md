@@ -109,7 +109,7 @@ versions they name, whose hashes they hold. Nothing else is read at verification
 | `decision_id`, `controlling_decision_id` | The version it was opened on, and the decision whose instruction it followed |
 | `declaration_id`, `declaration_version`, `office` | The declaration and the version inspected |
 | `control_type`, `opening` | The control type instructed, and how the inspection was opened |
-| `draft` | The folded draft: `corrections`, `findings` (with provenance, decision, locked fields and fields left for the risk office), `proposals` and `dropped`, `reason_checks`, `checklist`, `details` (control performed, scope, scan, declarant, seals, samples, documents checked, observations, intelligence signal), the declared `outcome`, and the counters `corrections_made` and `findings_made` |
+| `draft` | The folded draft: `corrections`, `findings` (with provenance, decision, locked fields and fields left for the risk office), `proposals` and `dropped`, `suggestions` (every exchange with the text-to-finding plugin, the officer's text included; absent from reports signed before them), `reason_checks`, `checklist`, `details` (control performed, scope, scan, declarant, seals, samples, documents checked, observations, intelligence signal), the declared `outcome`, and the counters `corrections_made` and `findings_made` |
 | `documents_checked` | The declaration's documents that were checked, copied from its snapshot, with their position |
 | `times` | `opened_at`, `signed_at` (ISO 8601 strings), `active_seconds` (whole seconds, rounded down) and the officer's `notes` about time |
 | `versions` | `taxonomy` and `taxonomy_sha256`, `settings` and `settings_sha256` (the hashes of the documents as stored), `policy`, `report_builder` and `renderer` |
@@ -152,10 +152,16 @@ An example, abridged (`...` stands for identifiers and hashes):
 `build_report(frozen_inputs, taxonomy, settings)` is pure, and versioned like the decision index:
 the frozen inputs name the builder version they were signed with, `BUILDERS` maps each version to
 its builder, and verification builds a report again with the version it names. A later change to
-what a report shows adds a version (`REPORT_BUILDER_VERSION`, today 1); an unknown version is a
-mismatch (`report.report_builder_version`), never a silent rebuild with another builder. Builder 1
-reads only the keys it uses, without coercing types, so the inspection's models can grow without
-changing a signed report.
+what a report shows adds a version (`REPORT_BUILDER_VERSION`, today 2); an unknown version is a
+mismatch (`report.report_builder_version`), never a silent rebuild with another builder. Each
+builder reads only the keys it uses, without coercing types (`READERS`), so the inspection's models
+can grow without changing a signed report; verification and the intelligence list read the frozen
+inputs as the builder they name does.
+
+| Builder | Reports | What it adds |
+|---|---|---|
+| 1 | Signed before text to finding | Everything below except the text-to-finding contributions |
+| 2 | Signed since (0.2, P9) | Each text-to-finding plugin's contribution in `ai_contributions`, and a finding provenance that may hold the candidate's position, a number. A report with no suggestion is builder 1's report with `report_builder_version: 2` |
 
 The report is **code-based JSON**: codes and values, never words. It holds:
 
@@ -171,10 +177,30 @@ The report is **code-based JSON**: codes and values, never words. It holds:
 | `details` | `scope`, `scan`, `declarant_present`, `declarant_acknowledged`, `seals_broken`, `seals_applied`, `samples` |
 | `documents_checked` | Each with its `position`, `kind`, `number`, `date`, `issuer`, `reference` and `sha256` |
 | `observations`, `intelligence` | As the officer wrote them; the signal is `{"category", "note"}` |
-| `ai_contributions` | Per signal provider: `plugin_id`, `plugin_version`, `model_version`, what it `proposed`, what was `confirmed` (with the finding), what was `rejected` (with the officer's reason) and what was `dropped` against the taxonomy. A proposal's confidence is not in the report |
+| `ai_contributions` | Per signal provider: `plugin_id`, `plugin_version`, `model_version`, what it `proposed`, what was `confirmed` (with the finding), what was `rejected` (with the officer's reason) and what was `dropped` against the taxonomy. A proposal's confidence is not in the report. Then, from builder 2, per text-to-finding plugin (below) |
 | `time_notes` | The officer's notes about time |
 | `chain` | The head of the inspection's chain, so the signature binds every event |
 | `frozen_inputs_sha256` | So the signature binds every frozen input, including those the report does not show |
+
+**Text-to-finding contributions** (builder 2) count, per plugin, what the officer's sentences
+produced, in the order the plugin was first asked. The sentences stay in the frozen inputs; the
+report holds counts only, and no confidence:
+
+```json
+{"plugin_id": "text-to-finding", "capability": "text_to_findings",
+ "plugin_versions": ["0.1.0"], "model_versions": ["heuristic-2"],
+ "suggestions": 2, "failed": 1, "candidates_offered": 2, "candidates_used": 1,
+ "fallback_reasons": {"busy": 1}}
+```
+
+| Key | Counts |
+|---|---|
+| `plugin_versions`, `model_versions` | Each manifest version asked, and each model or heuristic version that answered, in the order first seen |
+| `suggestions` | Exchanges recorded, failed calls included |
+| `failed` | Exchanges whose call did not succeed (`timeout`, `error`, `invalid_response`) |
+| `candidates_offered` | Candidates the findings list accepted, over every suggestion |
+| `candidates_used` | Candidates that are findings of the report |
+| `fallback_reasons` | How often the plugin's heuristic answered instead of its model, by reason |
 
 `report_sha256` is the SHA-256 of the report's canonical JSON, spelled out exactly in
 [report-signatures.md](report-signatures.md#canonical-json). The report holds no floating-point
@@ -212,11 +238,13 @@ signed reports (nothing found; an irregularity with every source of finding, an 
 correction, documents, a signal, AI contributions and officer text outside ASCII; a declared
 inconclusive result; an inspection not performed; a revision), with their frozen inputs, report
 JSON, hash, signature and renderings (official, and a French courtesy translation), and the
-taxonomy, settings and published report keys they were signed under.
-`tests/unit/test_golden_reports.py` builds and renders each again on every run and requires the
-same JSON, the same hash, the same renderings and a valid signature.
-`tests/golden/capture_reports.py` records them, once per builder or renderer version; it never
-overwrites a fixture.
+taxonomy, settings and published report keys they were signed under. Those of builder 1 and
+renderer 1 are at the root of the folder; each later pair of versions has its own folder, such as
+`builder-2-renderer-1/`, whose irregularity also has a finding drafted from a suggestion and a
+suggestion whose call failed. `tests/unit/test_golden_reports.py` builds and renders every set
+again on every run and requires the same JSON, the same hash, the same renderings and a valid
+signature. `tests/golden/capture_reports.py` records them, once per builder or renderer version;
+it never overwrites a fixture.
 
 ## Rendering
 
@@ -263,8 +291,8 @@ A signed report never changes. A correction after signing is `POST /v1/reports/{
 office). It opens a **new inspection draft, revision n + 1**, owned by whoever revised:
 
 - its first event, `opened_as_revision`, carries the frozen draft of the report it corrects
-  (corrections, findings, proposals, reason checks, checklist, details, declared outcome and the
-  counters, so identifiers are never reused) and names that report, its hash and the reason;
+  (corrections, findings, proposals, suggestions, reason checks, checklist, details, declared
+  outcome and the counters, so identifiers are never reused) and names that report, its hash and the reason;
 - it is of the same declaration version, follows the same controlling decision, keeps the opening
   of the first draft and the taxonomy, settings and policy versions the report was signed under,
   so every finding still reads as it did. Its times, active time and notes about time are its own;
@@ -281,14 +309,15 @@ revised (`409 report_unreadable`).
 
 **A newer controlled version.** A declaration is inspected once, with one exception: when a version
 with a control outcome is decided after the version the last report inspected (an amendment drawn
-into the control group, or sent to control by a rule), `POST /v1/decisions/{id}/inspection` opens
-a new draft of the declaration as the next revision. It is opened like a first draft, on the
+into the control group, or sent to control by a rule), the declaration waits again, and "start
+next" or `POST /v1/decisions/{id}/inspection` opens a new draft of it as the next revision. It is opened like a first draft, on the
 latest version, following the controlling decision, with the taxonomy, settings and policy in
-force and that version's proposals; its `opening.via` is `newer_controlled_version` (the officer's
-reason and note are kept), and its `revises` names the last report, with no reason. Signing it
-gives a report on the newer version that supersedes the last one. Every other opening of a signed
-declaration is `409 report_exists`. Such a declaration does not reappear in the waiting list or
-in "start next"; it is opened directly.
+force and that version's proposals; its `opening.via` is `newer_controlled_version` (a direct
+opening keeps the officer's reason and note), and its `revises` names the last report, with no
+reason. Signing it gives a report on the newer version that supersedes the last one. Every other
+opening of a signed declaration is `409 report_exists`. Such a declaration is back in the waiting
+list, since its newer controlled version, until that draft is opened
+([inspections.md](inspections.md#waiting-list-and-start-next)).
 
 ## Lists, statistics and the intelligence list
 

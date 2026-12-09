@@ -44,8 +44,14 @@ from portorium.errors import ApiError
 from portorium.inspections import service as inspections
 from portorium.inspections.chain import chain_status
 from portorium.inspections.orm import Inspection
-from portorium.reports import reading
-from portorium.reports.builder import UnknownBuilder, build_report, builder_version, report_digest
+from portorium.reports.builder import (
+    AnyFrozen,
+    UnknownBuilder,
+    build_report,
+    builder_version,
+    read_frozen,
+    report_digest,
+)
 from portorium.reports.model import Report
 from portorium.reports.orm import InspectionReport
 from portorium.reports.reads import documents_at, documents_named
@@ -67,7 +73,7 @@ def _plain(value: Any) -> Any:
     return value.isoformat() if isinstance(value, datetime) else value
 
 
-def _columns(frozen: reading.FrozenInputs, report: Report) -> dict[str, Any]:
+def _columns(frozen: AnyFrozen, report: Report) -> dict[str, Any]:
     """What each column that repeats the frozen inputs must hold."""
     signal = frozen.draft.details.intelligence
     return {
@@ -94,7 +100,7 @@ def _columns(frozen: reading.FrozenInputs, report: Report) -> dict[str, Any]:
 
 
 def _row_differences(
-    session: Session, row: InspectionReport, frozen: reading.FrozenInputs, report: Report
+    session: Session, row: InspectionReport, frozen: AnyFrozen, report: Report
 ) -> list[Difference]:
     differences = [
         _difference(name, _plain(getattr(row, name)), _plain(expected))
@@ -110,14 +116,12 @@ def _row_differences(
     return differences
 
 
-def _rebuilt(
-    session: Session, row: InspectionReport
-) -> tuple[Report, reading.FrozenInputs] | Difference:
+def _rebuilt(session: Session, row: InspectionReport) -> tuple[Report, AnyFrozen] | Difference:
     stored = row.frozen_inputs
     try:
         documents = documents_named(session, stored)
         report = build_report(stored, documents.taxonomy, documents.settings)
-        frozen = reading.FrozenInputs.model_validate(stored)
+        frozen = read_frozen(stored)
     except UnknownBuilder:
         return _difference("report_builder_version", builder_version(stored), None)
     except (ValueError, ValidationError, ApiError):
@@ -127,7 +131,7 @@ def _rebuilt(
 
 def _input_differences(
     session: Session, row: InspectionReport
-) -> tuple[list[Difference], reading.FrozenInputs | None]:
+) -> tuple[list[Difference], AnyFrozen | None]:
     differences = []
     if digest(row.frozen_inputs) != row.frozen_inputs_sha256:
         differences.append(
@@ -177,7 +181,7 @@ def _audit_differences(session: Session, row: InspectionReport) -> list[Differen
 
 
 def _chain_differences(
-    session: Session, row: InspectionReport, frozen: reading.FrozenInputs | None
+    session: Session, row: InspectionReport, frozen: AnyFrozen | None
 ) -> list[Difference]:
     inspection = session.get(Inspection, row.inspection_id)
     if inspection is None:
@@ -199,9 +203,7 @@ def _chain_differences(
     return differences
 
 
-def _document_differences(
-    session: Session, frozen: reading.FrozenInputs | None
-) -> list[Difference]:
+def _document_differences(session: Session, frozen: AnyFrozen | None) -> list[Difference]:
     """The taxonomy and settings versions the report was worded with still have the documents
     whose hashes it froze, under its signature."""
     if frozen is None:

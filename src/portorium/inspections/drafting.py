@@ -28,6 +28,7 @@ from portorium.inspections.events import (
     ProposalRejected,
     ProposalReopened,
     ReasonChecked,
+    SuggestionRecorded,
     TimeNoteAdded,
 )
 from portorium.inspections.state import (
@@ -37,6 +38,8 @@ from portorium.inspections.state import (
     Finding,
     InspectionState,
     Proposal,
+    Suggestion,
+    TextToFindingSource,
     TimeNote,
 )
 from portorium.outcomes.taxonomy import LINE_NO
@@ -173,7 +176,46 @@ def proposal_rejected(state: InspectionState, payload: ProposalRejected) -> Insp
     return state.model_copy(update={"proposals": _replaced(state.proposals, rejected)})
 
 
+def suggestion_recorded(state: InspectionState, payload: SuggestionRecorded) -> InspectionState:
+    """Suggestions are numbered ``S1``, ``S2``... in the order they were asked for, and kept."""
+    expected = f"S{len(state.suggestions) + 1}"
+    if payload.suggestion_id != expected:
+        raise _refused(f"The next suggestion of this inspection is {expected}.")
+    recorded = payload.model_dump(exclude={"kind", "suggestion_id"})
+    suggestion = Suggestion.model_validate({**recorded, "id": payload.suggestion_id})
+    return state.model_copy(update={"suggestions": [*state.suggestions, suggestion]})
+
+
+def _suggested(state: InspectionState, findings: Sequence[Finding]) -> None:
+    """A finding drafted from a suggestion names a candidate the inspection holds, of its type,
+    that no other finding uses."""
+    used = {
+        (source.suggestion_id, source.candidate)
+        for finding in state.findings
+        if isinstance(source := finding.provenance, TextToFindingSource)
+    }
+    for finding in findings:
+        source = finding.provenance
+        if not isinstance(source, TextToFindingSource):
+            continue
+        suggestion = state.suggestion(source.suggestion_id)
+        if suggestion is None or source.candidate >= len(suggestion.candidates):
+            raise _refused(
+                f"The inspection has no candidate {source.candidate} of suggestion "
+                f"{source.suggestion_id}."
+            )
+        if suggestion.candidates[source.candidate].type != finding.type:
+            raise _refused(f"Finding {finding.id} is not of the type its candidate proposed.")
+        if (source.suggestion_id, source.candidate) in used:
+            raise _refused(
+                f"Candidate {source.candidate} of suggestion {source.suggestion_id} is already "
+                "a finding."
+            )
+        used.add((source.suggestion_id, source.candidate))
+
+
 def findings_added(state: InspectionState, payload: FindingsAdded) -> InspectionState:
+    _suggested(state, payload.findings)
     return state.model_copy(
         update={
             "findings": _with_findings(state, payload.findings),

@@ -230,18 +230,32 @@ def open_inspection(
     versions = lists.versions(
         lists.decisions_of(session, [decision.declaration_id])[decision.declaration_id], known
     )
-    lock_row = controlling.first_controlled(versions) or controlling.latest(versions)
-    _lock(session, lock_row.decision_id)
+    _lock(session, _lock_row(session, decision.declaration_id, versions).decision_id)
     return _open(session, decision.declaration_id, principal, opening)
+
+
+def _lock_row(
+    session: Session, declaration_id: str, versions: Sequence[controlling.Version]
+) -> controlling.Version:
+    """The row "start next" locks for this declaration: its first controlled version that no
+    report covers, so that a direct opening and "start next" are served one after the other."""
+    latest = latest_of(session, declaration_id)
+    covered = 0 if latest is None else latest.declaration_version
+    return (
+        controlling.first_controlled(versions, after=covered)
+        or controlling.first_controlled(versions)
+        or controlling.latest(versions)
+    )
 
 
 def start_next(session: Session, principal: Principal, office: str | None) -> Loaded:
     """Open an inspection of the oldest declaration waiting at ``office`` (the caller's own, when
     their token names one). A declaration another request has locked is skipped; one that another
-    officer opened between the search and the lock is passed over, until none is left."""
+    officer opened or signed between the search and the lock is passed over, until none is
+    left."""
     passed: set[str] = set()
     while (first := lists.oldest_waiting(session, office, passed)) is not None:
         passed.add(first.declaration_id)
-        if not lists.has_inspection(session, first.declaration_id):
+        if lists.still_waiting(session, first):
             return _open(session, first.declaration_id, principal, Opening(via="next"))
     raise NothingWaiting("No declaration is waiting for an inspection.")

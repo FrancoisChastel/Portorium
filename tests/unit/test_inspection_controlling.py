@@ -88,3 +88,17 @@ def test_a_control_outcome_is_neither_the_policy_default_nor_none(
     channel: str, control_type: str, document: PolicyDocument, expected: bool
 ) -> None:
     assert controlled(_version(1, channel, control_type, document)) is expected
+
+
+@pytest.mark.parametrize(
+    ("after", "since"), [(0, "d1"), (1, "d3"), (2, "d3"), (3, "d4"), (4, None)]
+)
+def test_after_a_report_a_declaration_waits_since_its_next_controlled_version(
+    after: int, since: str | None
+) -> None:
+    outcomes = [("red", "physical"), ("green", "none"), ("orange", "scanner"), ("red", "physical")]
+    versions = [_version(n, *outcome) for n, outcome in enumerate(outcomes, start=1)]
+
+    first = first_controlled(versions, after=after)
+
+    assert (None if first is None else first.decision_id) == since

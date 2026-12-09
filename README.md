@@ -124,11 +124,12 @@ contract.
 | Kind | Examples | Role |
 |---|---|---|
 | Signal provider | ML scorers, documentary control, HS classification and valuation checks | Scores a declaration during a decision |
-| Assistant | Legal research, data analysis | Used by officers, with a read-only token delegated by the core |
+| Assistant | Legal research, data analysis; text to finding | Used by officers, with a read-only token delegated by the core. With the `text_to_findings` capability, called by the core to turn an officer's sentence into candidate findings, every exchange recorded |
 | Connector | ASYCUDA World and national declaration systems | Sends declarations in, takes decisions out |
 
 A complete signal provider fits in one file:
-[`examples/plugins/value_outlier`](examples/plugins/value_outlier). The contract is in
+[`examples/plugins/value_outlier`](examples/plugins/value_outlier). Manifests of other plugins are
+under [`examples/manifests/`](examples/manifests/). The contract is in
 [docs/plugins.md](docs/plugins.md).
 
 ## Documentation
@@ -152,7 +153,7 @@ A complete signal provider fits in one file:
 | Policies | `POST /v1/policies`, `POST /v1/policies/{version}/approve`, `GET /v1/policies/active` |
 | Finding taxonomies | `POST /v1/taxonomies`, `POST /v1/taxonomies/{version}/approve`, `reject`, `GET /v1/taxonomies`, `GET /v1/taxonomies/active`, `GET /v1/taxonomies/{version}` |
 | Deployment settings | `POST /v1/settings`, `POST /v1/settings/{version}/approve`, `reject`, `GET /v1/settings`, `GET /v1/settings/active` (with warnings against the active policy), `GET /v1/settings/{version}` |
-| Inspections | `POST /v1/decisions/{id}/inspection`, `POST /v1/inspections/next`, `GET /v1/inspections` (waiting list and lists by status), `GET /v1/inspections/{id}`, `GET` and `POST /v1/inspections/{id}/events`, `.../take-over`, `.../pause`, `.../resume`, `.../pending`, `.../sign` |
+| Inspections | `POST /v1/decisions/{id}/inspection`, `POST /v1/inspections/next`, `GET /v1/inspections` (waiting list and lists by status), `GET /v1/inspections/{id}`, `GET` and `POST /v1/inspections/{id}/events`, `.../take-over`, `.../pause`, `.../resume`, `.../pending`, `.../suggest` (text to finding), `.../sign` |
 | Signed reports | `GET /v1/reports/{id}?lang=...`, `GET /v1/reports?declaration_id=...`, `GET /v1/decisions/{id}/reports`, `POST /v1/reports/{id}/verify`, `POST /v1/reports/{id}/revise`, `GET /v1/intelligence`, `GET /.well-known/report-keys.json` |
 | Plugins | `POST /v1/plugins`, `.../enable`, `.../disable`, `.../health`, `.../token` |
 | Audit | `GET /v1/audit`, `GET /v1/audit/verify` |
