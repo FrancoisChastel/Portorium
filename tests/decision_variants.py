@@ -23,7 +23,7 @@ from portorium.index.service import write_index
 from portorium.plugins.client import CallStatus, PluginCall
 from portorium.rules.models import EffectiveRule
 from tests.factories import SEED, SEED_ID, comparison, declaration, policy_payload, rule
-from tests.support import review_versions
+from tests.review_support import review_versions
 
 DECIDED_AT = datetime(2026, 6, 15, 10, 0, tzinfo=UTC)
 

@@ -18,14 +18,8 @@ from portorium.audit import service as audit
 from portorium.db import utcnow
 from portorium.decisions.orm import Decision
 from tests.factories import comparison, declaration_payload, policy_payload, taxonomy_payload
-from tests.support import (
-    ON_POSTGRES,
-    POSTGRES_ONLY_REASON,
-    add_rule_versions,
-    add_versions,
-    policy_row,
-    taxonomy_row,
-)
+from tests.review_support import add_rule_versions, add_versions
+from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, policy_row, taxonomy_row
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 

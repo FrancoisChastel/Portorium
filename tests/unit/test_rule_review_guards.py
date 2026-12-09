@@ -1,15 +1,9 @@
-"""On PostgreSQL, policy and rule versions move only along the lifecycle their services follow.
+"""On PostgreSQL, a rule version moves only along the lifecycle its service follows.
 
-Migration 0007 gives both tables what 0003 gave taxonomy and settings versions: a BEFORE INSERT
-trigger that accepts only a draft without a review, an UPDATE trigger that allows only the
-services' status moves and writes a review once, and CHECK constraints that hold even with the
-triggers switched off. 0001's triggers (nothing removed, identity, author, policy document and
-published rule content frozen) still apply.
-
-A policy version goes from draft to active or rejected, and from active to superseded. It is
-approved by someone other than its author; its author may reject (withdraw) their own draft.
-Inserting a policy version is tested with taxonomy and settings versions, in
-``test_version_insert_guards.py``.
+Migration 0007 gives rule versions a BEFORE INSERT trigger that accepts only a draft without a
+submission or a review, an UPDATE trigger that allows only the lifecycle's moves and writes the
+submission and the review once, and CHECK constraints that hold with the triggers switched off.
+0001's trigger (identity, author and published content frozen, no return to draft) still applies.
 
 A rule version is submitted (draft to in_review), then reviewed (in_review to active or rejected);
 once published it moves between active and paused, and to superseded or retired. It is approved
@@ -28,16 +22,8 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from portorium.db import utcnow
-from portorium.decisions.policy_orm import PolicyVersion
-from tests.factories import policy_payload
-from tests.support import (
-    ON_POSTGRES,
-    POSTGRES_ONLY_REASON,
-    add_rule_version,
-    add_versions,
-    policy_row,
-    rule_row,
-)
+from tests.review_support import add_rule_version
+from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, rule_row
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 
@@ -66,109 +52,6 @@ def _accepted(engine: Engine, statement: str, **parameters: Any) -> int:
 def _violates(constraint: str) -> str:
     return f'violates check constraint "{constraint}"'
 
-
-# --- policy versions ------------------------------------------------------------------------------
-
-_POLICY_STATUSES = ("superseded", "active", "rejected", "draft")
-"""Seeded in this order, so a version number names its status."""
-
-
-@pytest.fixture
-def policies(engine: Engine) -> Engine:
-    with Session(engine) as session:
-        add_versions(session, policy_row, _POLICY_STATUSES)
-        session.commit()
-    return engine
-
-
-def _update_policy(engine: Engine, assignment: str, status: str) -> str:
-    statement = f"UPDATE policy_versions SET {assignment} WHERE version = :version"  # noqa: S608
-    return _refused_statement(engine, statement, version=_POLICY_STATUSES.index(status) + 1)
-
-
-@pytest.mark.parametrize(
-    ("status", "to"),
-    [
-        ("active", "draft"),
-        ("superseded", "draft"),
-        ("rejected", "draft"),
-        ("rejected", "active"),
-        ("superseded", "active"),
-        ("active", "rejected"),
-        ("superseded", "rejected"),
-        ("draft", "superseded"),
-        ("draft", "bogus"),
-    ],
-)
-def test_policy_status_moves_only_forward_along_its_lifecycle(
-    policies: Engine, status: str, to: str
-) -> None:
-    message = _update_policy(policies, f"status = '{to}'", status)
-
-    assert f"policy_versions: status cannot change from {status} to {to}" in message
-
-
-@pytest.mark.parametrize(
-    ("status", "assignment"),
-    [
-        ("active", "reviewed_by = 'mallory'"),
-        ("active", "reviewed_at = now()"),
-        ("active", "review_comment = 'rewritten'"),
-        ("rejected", "review_comment = NULL"),
-        ("superseded", "reviewed_by = 'admin'"),
-        ("draft", "reviewed_by = 'early', reviewed_at = now()"),
-        ("draft", "review_comment = 'a comment before any review'"),
-        ("active", "status = 'superseded', reviewed_by = 'mallory'"),
-    ],
-    ids=[
-        "approver",
-        "time",
-        "comment",
-        "erased-comment",
-        "superseded-approver",
-        "draft-review",
-        "draft-comment",
-        "on-supersede",
-    ],
-)
-def test_policy_review_is_recorded_once_and_never_rewritten(
-    policies: Engine, status: str, assignment: str
-) -> None:
-    message = _update_policy(policies, assignment, status)
-
-    assert "policy_versions: a review is recorded once" in message
-
-
-@pytest.mark.parametrize(
-    ("reviewer", "reviewed", "comment"),
-    [("admin-b", True, None), (None, True, None), (None, False, "a comment before any review")],
-    ids=["reviewer", "review-time", "comment"],
-)
-def test_a_policy_draft_carries_no_review_even_with_the_triggers_switched_off(
-    engine: Engine, reviewer: str | None, reviewed: bool, comment: str | None
-) -> None:
-    draft = PolicyVersion(
-        document=policy_payload(),
-        status="draft",
-        created_by="admin",
-        created_at=utcnow(),
-        reviewed_by=reviewer,
-        reviewed_at=utcnow() if reviewed else None,
-        review_comment=comment,
-    )
-
-    def insert_without_triggers(connection: Connection) -> None:
-        connection.execute(text("ALTER TABLE policy_versions DISABLE TRIGGER USER"))
-        with Session(bind=connection) as session:
-            session.add(draft)
-            session.flush()
-
-    message = _refused(engine, insert_without_triggers)
-
-    assert _violates("ck_policy_versions_review") in message
-
-
-# --- rule versions --------------------------------------------------------------------------------
 
 _RULE_STATUSES = ("draft", "in_review", "rejected", "active", "paused", "superseded", "retired")
 

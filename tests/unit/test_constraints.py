@@ -13,11 +13,9 @@ from sqlalchemy.orm import Session
 from portorium.db import utcnow
 from portorium.rules import service as rules_service
 from portorium.rules.orm import RuleVersion
+from tests.review_support import add_rule_version, add_rule_versions, add_versions
 from tests.support import (
     AUTHOR,
-    add_rule_version,
-    add_rule_versions,
-    add_versions,
     draft_rule,
     error,
     policy_row,

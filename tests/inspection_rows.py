@@ -20,7 +20,8 @@ from portorium.inspections.events import Paused, stored_payload
 from portorium.inspections.orm import Inspection, InspectionEvent
 from tests.factories import declaration_payload
 from tests.inspection_drafts import Draft
-from tests.support import add_versions, policy_row, settings_row, taxonomy_row
+from tests.review_support import add_versions
+from tests.support import policy_row, settings_row, taxonomy_row
 
 DECISION = "00000000-0000-0000-0000-000000000001"
 DRAFT = Draft.opened().add(Paused())

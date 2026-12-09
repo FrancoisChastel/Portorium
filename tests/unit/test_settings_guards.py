@@ -16,7 +16,8 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from tests.factories import settings_payload
-from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, add_versions, settings_row
+from tests.review_support import add_versions
+from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, settings_row
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 
