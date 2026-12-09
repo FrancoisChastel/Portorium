@@ -6,23 +6,36 @@ take precedence over plugin signal thresholds. The random control group is
 drawn independently of every other layer and applied last, with the outcome
 that would otherwise have been reached kept as the ``baseline``.
 
+A version of a declaration is then held at its standing (``hold``, ADR 0015):
+an amendment never lowers what a lower version was given. ``decide`` does not
+know about it; the standing is a stored input, applied after.
+
 This module is pure: the same inputs always produce the same result.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
 
 from portorium.decisions.policy import Outcome, PolicyDocument
 from portorium.decisions.sampler import RandomDraw, sample
+from portorium.decisions.standing import Standing
 from portorium.declarations.models import Declaration
 from portorium.rules.evaluator import evaluate_rules
 from portorium.rules.models import EffectiveRule, RuleHit
 
 Layer = Literal["rules", "signals", "default"]
+_HELD_ONLY = frozenset({"unheld", "standing"})
+"""The result's fields that exist only when a standing held the outcome."""
 
 
 class _Frozen(BaseModel):
@@ -48,6 +61,21 @@ class DecisionResult(_Frozen):
     unavailable_signals: list[str]
     """Signals the policy relies on that no plugin supplied for this decision."""
     warnings: list[str]
+    unheld: Outcome | None = None
+    """The outcome before the standing held it; ``None`` when there is no standing."""
+    standing: Standing | None = None
+    """What the lower versions gave, which the outcome may not go below (ADR 0015)."""
+
+    @model_serializer(mode="wrap")
+    def _without_absent_standing(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A result no standing held is stored without ``unheld`` and ``standing``, exactly as
+        before ADR 0015, so that decisions stored by 0.1 replay byte for byte."""
+        stored: dict[str, Any] = handler(self)
+        return {
+            key: value
+            for key, value in stored.items()
+            if key not in _HELD_ONLY or value is not None
+        }
 
 
 def _strictest_control(policy: PolicyDocument, control_types: Sequence[str]) -> str:
@@ -125,4 +153,28 @@ def decide(
         signals=dict(signals),
         unavailable_signals=sorted(expected - signals.keys()),
         warnings=warnings,
+    )
+
+
+def hold(
+    result: DecisionResult, standing: Standing | None, policy: PolicyDocument
+) -> DecisionResult:
+    """``result`` with its channel and its control type each raised to at least ``standing``'s,
+    in ``policy``'s order (ADR 0015).
+
+    The outcome it raised is kept as ``unheld`` and the standing with it, whether or not it raised
+    anything. The baseline, the basis and the draw are not changed. Without a standing, ``result``
+    is returned as it is.
+    """
+    if standing is None:
+        return result
+    unheld = result.outcome
+    channel = max(unheld.channel, standing.channel, key=policy.channel_rank)
+    control_type = _strictest_control(policy, [unheld.control_type, standing.control_type])
+    return result.model_copy(
+        update={
+            "outcome": Outcome(channel=channel, control_type=control_type),
+            "unheld": unheld,
+            "standing": standing,
+        }
     )
