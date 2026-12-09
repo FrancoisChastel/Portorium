@@ -1,8 +1,9 @@
 """Who reads statistics, and what a request can and cannot change.
 
-Statistics are for analysts: every route needs ``rules:read`` and refuses officers whatever other
-roles they hold, and the tokens they delegate (ADR 0013). The weighting, the confidence level and
-the minimum are deployment settings: no request parameter changes them.
+Statistics are for analysts: every route needs ``rules:read`` and refuses officers and the tokens
+they delegate (ADR 0013). An account that holds the officer role with any role that reads rules,
+policies or the audit log is refused before it reaches a route (ADR 0014). The weighting, the
+confidence level and the minimum are deployment settings: no request parameter changes them.
 """
 
 from __future__ import annotations
@@ -57,14 +58,16 @@ def test_officers_are_refused_whatever_else_they_hold(
     client: TestClient, rule: dict[str, Any], route: str
 ) -> None:
     officer_and_analyst = bearer("officer-flo", "verifier", "auditor")
-    delegated = delegated_by(client, bearer("officer-flo", "verifier", "rule_author"))
+    delegated = delegated_by(client, VERIFIER)
     asked = ASKED.get(route, {})
-    refused = [
+    forbidden = [
         client.get(route, params=asked, headers=headers)
-        for headers in (VERIFIER, officer_and_analyst, delegated, INTEGRATOR)
+        for headers in (VERIFIER, delegated, INTEGRATOR)
     ]
+    combined = client.get(route, params=asked, headers=officer_and_analyst)
 
-    assert [(r.status_code, error(r)["code"]) for r in refused] == [(403, "forbidden")] * 4
+    assert [(r.status_code, error(r)["code"]) for r in forbidden] == [(403, "forbidden")] * 3
+    assert (combined.status_code, error(combined)["code"]) == (403, "role_conflict")
     assert client.get(route, params=asked, headers=AUDITOR).status_code == 200
 
 
@@ -73,9 +76,11 @@ def test_the_rule_version_route_is_refused_to_officers_too(
 ) -> None:
     officer_and_author = bearer("officer-flo", "verifier", "rule_author")
 
-    refused = client.get(_rule_route(rule), headers=officer_and_author)
+    officer = client.get(_rule_route(rule), headers=VERIFIER)
+    combined = client.get(_rule_route(rule), headers=officer_and_author)
 
-    assert (refused.status_code, error(refused)["code"]) == (403, "forbidden")
+    assert (officer.status_code, error(officer)["code"]) == (403, "forbidden")
+    assert (combined.status_code, error(combined)["code"]) == (403, "role_conflict")
     assert client.get(_rule_route(rule), headers=ANALYST).status_code == 200
 
 
