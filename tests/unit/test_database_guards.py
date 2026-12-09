@@ -18,14 +18,8 @@ from portorium.audit import service as audit
 from portorium.db import utcnow
 from portorium.decisions.orm import Decision
 from tests.factories import comparison, declaration_payload, policy_payload, taxonomy_payload
-from tests.support import (
-    ON_POSTGRES,
-    POSTGRES_ONLY_REASON,
-    add_versions,
-    policy_row,
-    rule_row,
-    taxonomy_row,
-)
+from tests.review_support import add_rule_versions, add_versions
+from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, policy_row, taxonomy_row
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 
@@ -56,16 +50,9 @@ def seeded(engine: Engine) -> Engine:
     """One row in each protected table."""
     with Session(engine) as session:
         audit.append(session, "alice", "rule.created", "rule", "R-1", {})
-        session.add_all(
-            [
-                _decision_row(),
-                rule_row(1, "superseded"),
-                rule_row(2, "active"),
-                rule_row(3, "draft"),
-                policy_row("active"),
-                policy_row("draft"),
-            ]
-        )
+        session.add(_decision_row())
+        add_rule_versions(session, ["superseded", "active", "draft"])
+        add_versions(session, policy_row, ["active", "draft"])
         session.commit()
     return engine
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -319,39 +319,3 @@ def settings_row(status: str) -> Any:
         reviewed_at=utcnow() if reviewed else None,
         review_comment="reviewed" if reviewed else None,
     )
-
-
-_REVIEWED_FIRST = {"superseded": 0, "rejected": 1, "active": 2, "draft": 3}
-"""The order in which ``add_versions`` reviews its versions, so that no two are active at once."""
-
-
-def add_versions(session: Session, row: Callable[[str], Any], statuses: Sequence[str]) -> list[Any]:
-    """Store taxonomy or settings versions with ``statuses``, numbered in that order.
-
-    Each is created as a draft and then reviewed by someone else, the only way
-    the database accepts them: a superseded version is approved, then
-    superseded. ``row`` is ``taxonomy_row`` or ``settings_row``.
-    """
-    from portorium.db import utcnow
-
-    versions = [row("draft") for _ in statuses]
-    session.add_all(versions)
-    session.flush()
-    for version, status in sorted(zip(versions, statuses, strict=True), key=_review_order):
-        if status == "draft":
-            continue
-        version.status = "rejected" if status == "rejected" else "active"
-        version.reviewed_by, version.reviewed_at, version.review_comment = (
-            "reviewer",
-            utcnow(),
-            "reviewed",
-        )
-        session.flush()
-        if status == "superseded":
-            version.status = "superseded"
-            session.flush()
-    return versions
-
-
-def _review_order(pair: tuple[Any, str]) -> int:
-    return _REVIEWED_FIRST[pair[1]]

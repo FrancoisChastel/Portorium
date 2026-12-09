@@ -58,8 +58,8 @@ def _stored(path: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
             "status": "superseded",
             "created_by": "admin-cy",
             "created_at": DECIDED_AT,
-            "reviewed_by": None,
-            "reviewed_at": None,
+            "reviewed_by": "admin-di",
+            "reviewed_at": DECIDED_AT,
             "review_comment": None,
         }
         for version, document in VARIANT_POLICIES.items()

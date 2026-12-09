@@ -13,6 +13,7 @@ from portorium.auth.keys import PlatformKeys
 from portorium.auth.tokens import TokenVerifier
 from portorium.db import create_db_engine
 from portorium.index.orm import DecisionFact
+from portorium.migrate import UpgradeStopped
 from portorium.settings import get_settings
 from tests.decision_variants import store_policies, variants
 from tests.support import make_settings, settings_values
@@ -99,6 +100,33 @@ def test_db_upgrade_creates_the_schema(environment: dict[str, Any]) -> None:
     tables = inspect(create_db_engine(environment["values"]["database_url"])).get_table_names()
     assert exit_code == 0
     assert {"rule_versions", "policy_versions", "decisions", "plugins", "audit_log"} <= set(tables)
+
+
+def test_db_upgrade_that_a_migration_stops_prints_why_and_fails(
+    environment: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def stop(database_url: str) -> None:
+        raise UpgradeStopped("Migration 9999 stopped: nothing was changed.")
+
+    monkeypatch.setattr(cli, "upgrade_to_head", stop)
+
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["db", "upgrade"])
+
+    # A message as the exit code: printed to stderr without a traceback, exit status 1.
+    assert stopped.value.code == "Migration 9999 stopped: nothing was changed."
+
+
+def test_db_upgrade_lets_an_unexpected_failure_raise(
+    environment: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(database_url: str) -> None:
+        raise RuntimeError("not a stop")
+
+    monkeypatch.setattr(cli, "upgrade_to_head", fail)
+
+    with pytest.raises(RuntimeError, match="not a stop"):
+        cli.main(["db", "upgrade"])
 
 
 def test_serve_starts_the_application_on_the_requested_address(

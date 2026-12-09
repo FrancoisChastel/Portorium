@@ -1,12 +1,14 @@
-"""On PostgreSQL, a taxonomy or settings version can only come into being the way the service
-creates it: as a draft, reviewed later by someone else.
+"""On PostgreSQL, a policy, taxonomy or settings version can only come into being the way the
+service creates it: as a draft, reviewed later by someone else.
 
-The UPDATE triggers of 0002 and 0003 keep a stored version from being rewritten.
-These guards, added by 0003 for both tables, close the other way round: writing
-a version that never went through review. A BEFORE INSERT trigger refuses any
-new row but a draft without a review, and CHECK constraints hold whatever the
-triggers do: a known status, a reviewer and a review time out of draft, and a
-reviewer who is not the author once a version has been approved.
+The UPDATE triggers of 0001, 0002 and 0003 keep a stored version from being rewritten.
+These guards, added by 0003 for taxonomy and settings versions and by 0007 for policy
+versions, close the other way round: writing a version that never went through review.
+A BEFORE INSERT trigger refuses any new row but a draft without a review, and CHECK
+constraints hold whatever the triggers do: a known status, a reviewer and a review time
+out of draft, and a reviewer who is not the author once a version has been approved.
+The three tables share one lifecycle; rule versions have their own, tested in
+``test_review_guards.py``.
 """
 
 from __future__ import annotations
@@ -18,12 +20,13 @@ import pytest
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import DBAPIError
 
-from tests.factories import settings_payload, taxonomy_payload
+from tests.factories import policy_payload, settings_payload, taxonomy_payload
 from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 
 TABLES = {
+    "policy_versions": json.dumps(policy_payload()),
     "taxonomy_versions": json.dumps(taxonomy_payload()),
     "settings_versions": json.dumps(settings_payload()),
 }

@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session
 from portorium.db import utcnow
 from portorium.rules import service as rules_service
 from portorium.rules.orm import RuleVersion
+from tests.review_support import add_rule_version, add_rule_versions, add_versions
 from tests.support import (
     AUTHOR,
-    add_versions,
     draft_rule,
     error,
     policy_row,
@@ -28,26 +28,25 @@ from tests.support import (
 
 @pytest.mark.parametrize(
     ("first", "second"),
-    [("active", "active"), ("active", "paused"), ("draft", "in_review"), ("draft", "draft")],
+    # The second version is walked through the lifecycle and refused at its first move that
+    # conflicts, so the first one holds the status whose place in the index is checked.
+    [("active", "active"), ("paused", "active"), ("in_review", "draft"), ("draft", "draft")],
 )
 def test_rule_cannot_have_two_published_or_two_open_versions(
     session: Session, first: str, second: str
 ) -> None:
-    session.add(rule_row(1, first))
-    session.flush()
-    session.add(rule_row(2, second))
+    add_rule_version(session, 1, first)
 
     with pytest.raises(IntegrityError):
-        session.flush()
+        add_rule_version(session, 2, second)
 
 
 def test_rule_history_may_hold_many_closed_versions_beside_one_of_each_kind(
     session: Session,
 ) -> None:
     statuses = ["superseded", "superseded", "rejected", "retired", "active", "draft"]
-    session.add_all(rule_row(n, status) for n, status in enumerate(statuses, start=1))
 
-    session.flush()
+    add_rule_versions(session, statuses)
 
     assert session.query(RuleVersion).count() == len(statuses)
 
@@ -59,18 +58,17 @@ def test_non_mandatory_rule_cannot_be_stored_without_an_expiry(session: Session)
         session.flush()
 
 
-def test_only_one_policy_can_be_active(session: Session) -> None:
-    session.add_all([policy_row("active"), policy_row("superseded"), policy_row("draft")])
-    session.flush()
-    session.add(policy_row("active"))
-
-    with pytest.raises(IntegrityError):
-        session.flush()
-
-
 def _approve(version: Any) -> None:
     version.status = "active"
     version.reviewed_by, version.reviewed_at = "reviewer", utcnow()
+
+
+def test_only_one_policy_can_be_active(session: Session) -> None:
+    *_, draft = add_versions(session, policy_row, ["active", "superseded", "draft"])
+    _approve(draft)
+
+    with pytest.raises(IntegrityError):
+        session.flush()
 
 
 @pytest.mark.parametrize("row", [taxonomy_row, settings_row], ids=["taxonomy", "settings"])

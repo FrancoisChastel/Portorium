@@ -15,7 +15,7 @@ from portorium.db import create_db_engine
 from portorium.index.service import backfill_missing
 from portorium.logging_config import configure_logging
 from portorium.main import create_app
-from portorium.migrate import upgrade_to_head
+from portorium.migrate import UpgradeStopped, upgrade_to_head
 from portorium.settings import Settings, describe_errors, get_settings
 
 
@@ -42,7 +42,11 @@ def _serve(args: argparse.Namespace) -> int:
 def _db_upgrade(args: argparse.Namespace) -> int:
     settings = _load_settings()
     configure_logging()
-    upgrade_to_head(settings.database_url)
+    try:
+        upgrade_to_head(settings.database_url)
+    except UpgradeStopped as stopped:
+        # Written for the operator, who needs what to do, not a traceback.
+        raise SystemExit(str(stopped)) from None
     return 0
 
 
