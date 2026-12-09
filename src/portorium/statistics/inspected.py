@@ -9,11 +9,14 @@ opening time from its inspection; and from the decision index, whether it was a 
 targeted one, and when its first version with a control outcome was decided, for the time waited.
 
 **Random or targeted** follows the controlling decision's draw and baseline (its outcome before
-the random raise), as the base rates do. It is a random check when that decision was selected and
-its baseline was the policy's default outcome: nothing but the draw sent it to a control, even if a
-rule on the default outcome hit it. It is a targeted inspection when its baseline was already a
-control (a control type other than the default and ``none``), drawn or not. Any other first report
-(a declaration opened with no control outcome) is left out.
+the random raise). It is a targeted inspection when its baseline was already a control (a control
+type other than the default and ``none``), drawn or not: the officer was given reasons. It is a
+random check when that decision was selected and its baseline was not a control, whatever its
+channel: nothing but the draw sent it to a control, even if a rule on the default outcome, or one
+that routes to another channel with no control, hit it. Random checks are thus the unflagged part
+of the set the base rates rest on: a drawn declaration whose baseline was already a control is in
+the base rates but counted here as targeted. Any other first report (a declaration opened with no
+control outcome) is left out.
 
 Reads only; the comparison is ``quality.quality``.
 """
@@ -100,12 +103,9 @@ def _waited(opened_at: datetime, controlled_at: datetime | None) -> float | None
 def _kind(selected: bool, baseline: tuple[str, str], policy: PolicyDocument | None) -> Kind | None:
     if policy is None:
         return None
-    default = policy.default_outcome
-    if baseline == (default.channel, default.control_type):
-        return RANDOM if selected else None
-    if baseline[1] not in (default.control_type, NO_CONTROL):
+    if baseline[1] not in (policy.default_outcome.control_type, NO_CONTROL):
         return TARGETED
-    return None
+    return RANDOM if selected else None
 
 
 def _statement(start: datetime, end: datetime) -> Select[*tuple[Any, ...]]:

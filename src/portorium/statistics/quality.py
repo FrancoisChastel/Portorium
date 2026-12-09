@@ -17,9 +17,10 @@ Each difference is random minus targeted. A group needs the minimum number of in
 comparison to be shown.
 
 **Never per officer, and never by subtraction.** Each figure is of one cell (the network or an
-office, a control type, a kind) and is shown only if that cell has at least ``MIN_OFFICERS``
-officers, and only if the cells withheld beside it cannot be worked out from the network row
-(``disclosure``). A comparison with a kind withheld is withheld whole.
+office, a control type, a kind, and the reports that carry its measure) and is shown only if the
+reports it counts were signed by at least ``MIN_OFFICERS`` officers, and only if the cells withheld
+beside it cannot be worked out from the network row (``disclosure``). A comparison with a kind
+withheld is withheld whole.
 
 Pure: values in, values out.
 """
@@ -163,32 +164,47 @@ def _values(group: Sequence[Inspected], of: Callable[[Inspected], float | None])
     return [value for item in group if (value := of(item)) is not None]
 
 
+EVERY_REPORT = "inspections"
+WAITING = "waiting_seconds"
+CHECKLIST = "checklist_coverage"
+MEASURES: dict[str, Callable[[Inspected], bool]] = {
+    EVERY_REPORT: lambda item: True,
+    WAITING: lambda item: item.waiting_seconds is not None,
+    CHECKLIST: lambda item: item.checklist_share is not None,
+}
+"""Which reports each figure counts: most count every report, the waiting time and the checklist
+coverage only those that carry one. The officer minimum applies to the reports counted."""
+Allowed = Callable[[Kind, str], bool]
+
+
 def _control(
-    inspected: Sequence[Inspected], control_type: str, config: Config, allowed: frozenset[str]
+    inspected: Sequence[Inspected], control_type: str, config: Config, allowed: Allowed
 ) -> ControlQuality:
     within = [item for item in inspected if item.control_type == control_type]
     random = [item for item in within if item.kind == RANDOM]
     targeted = [item for item in within if item.kind == TARGETED]
-    withheld = tuple(kind for kind in (RANDOM, TARGETED) if kind not in allowed)
 
-    def means(of: Callable[[Inspected], float | None]) -> Comparison:
-        if withheld:
-            return Comparison(WELCH, None, None, None, (), withheld)
+    def withheld(measure: str) -> tuple[str, ...]:
+        return tuple(kind for kind in (RANDOM, TARGETED) if not allowed(kind, measure))
+
+    def means(of: Callable[[Inspected], float | None], measure: str) -> Comparison:
+        if hidden := withheld(measure):
+            return Comparison(WELCH, None, None, None, (), hidden)
         return _means(_values(random, of), _values(targeted, of), config)
 
     def shares(of: Callable[[Inspected], bool]) -> Comparison:
-        if withheld:
-            return Comparison(NEWCOMBE, None, None, None, (), withheld)
+        if hidden := withheld(EVERY_REPORT):
+            return Comparison(NEWCOMBE, None, None, None, (), hidden)
         return _shares([of(item) for item in random], [of(item) for item in targeted], config)
 
     return ControlQuality(
         control_type=control_type,
-        random=len(random) if RANDOM in allowed else None,
-        targeted=len(targeted) if TARGETED in allowed else None,
-        waiting_seconds=means(lambda item: item.waiting_seconds),
-        active_seconds=means(lambda item: item.active_seconds),
+        random=len(random) if allowed(RANDOM, EVERY_REPORT) else None,
+        targeted=len(targeted) if allowed(TARGETED, EVERY_REPORT) else None,
+        waiting_seconds=means(lambda item: item.waiting_seconds, WAITING),
+        active_seconds=means(lambda item: item.active_seconds, EVERY_REPORT),
         complete=shares(lambda item: item.complete),
-        checklist_coverage=means(lambda item: item.checklist_share),
+        checklist_coverage=means(lambda item: item.checklist_share, CHECKLIST),
         outcome_captured=shares(lambda item: item.captured),
         direct_openings=shares(lambda item: item.direct),
     )
@@ -196,14 +212,17 @@ def _control(
 
 def _allowed(
     inspected: Sequence[Inspected], control_type: str, cells: frozenset[CellKey], office: str | None
-) -> frozenset[str]:
-    """The kinds that may be shown: a cell that can be shown, or one with nothing in it."""
-    present = {item.kind for item in inspected if item.control_type == control_type}
-    return frozenset(
-        kind
-        for kind in (RANDOM, TARGETED)
-        if kind not in present or (office, control_type, kind) in cells
-    )
+) -> Allowed:
+    """Whether a kind's figure for a measure may be shown: its cell can be shown, or no report of
+    that kind carries the measure."""
+    within = [item for item in inspected if item.control_type == control_type]
+
+    def allowed(kind: Kind, measure: str) -> bool:
+        carries = MEASURES[measure]
+        present = any(item.kind == kind and carries(item) for item in within)
+        return not present or (office, control_type, kind, measure) in cells
+
+    return allowed
 
 
 def _group(
@@ -228,7 +247,7 @@ def quality(inspected: Sequence[Inspected], config: Config) -> Quality:
         folded = tuple(sorted({item.office for item in inspected}))
         return Quality(officers=everyone, network=None, offices=(), folded=folded)
     shown = shown_offices(inspected)
-    cells = shown_cells(inspected, shown)
+    cells = shown_cells(inspected, shown, MEASURES)
     offices = tuple(
         OfficeQuality(
             office,

@@ -26,8 +26,8 @@ from tests.statistics_rows import CONFIG, EVERYWHERE, RULE, RULE_SET
 REPLICATIONS = 2000
 MINIMUM_COVERAGE = 0.95
 MINIMUM_AT_THE_EDGES = 0.94
-"""For a lift of exactly 1 and for a share flagged of 3%, where the interval is least
-conservative."""
+"""For a lift of exactly 1, where the interval is least conservative, and for the weighted
+lifts."""
 
 
 def _control_group_coverage(n: int, share: float, flagged_rate: float, other_rate: float) -> float:
@@ -59,6 +59,7 @@ def _control_group_coverage(n: int, share: float, flagged_rate: float, other_rat
         (2000, 0.5, 0.5, 0.02),
         (1000, 0.8, 0.25, 0.01),
         (1000, 0.6, 0.04, 0.12),
+        (1500, 0.03, 0.4, 0.05),
     ],
 )
 def test_the_control_group_lift_interval_holds_the_truth_at_least_95_percent_of_the_time(
@@ -67,15 +68,9 @@ def test_the_control_group_lift_interval_holds_the_truth_at_least_95_percent_of_
     assert _control_group_coverage(n, share, flagged_rate, other_rate) >= MINIMUM_COVERAGE
 
 
-@pytest.mark.parametrize(
-    ("n", "share", "flagged_rate", "other_rate"),
-    [(300, 0.5, 0.1, 0.1), (1500, 0.03, 0.4, 0.05)],
-    ids=["no-lift", "three-percent-flagged"],
-)
-def test_the_control_group_lift_interval_holds_at_the_edges(
-    n: int, share: float, flagged_rate: float, other_rate: float
-) -> None:
-    assert _control_group_coverage(n, share, flagged_rate, other_rate) >= MINIMUM_AT_THE_EDGES
+def test_the_control_group_lift_interval_holds_at_a_lift_of_one() -> None:
+    """Where the interval is least conservative: 94.6% at 95%."""
+    assert _control_group_coverage(300, 0.5, 0.1, 0.1) >= MINIMUM_AT_THE_EDGES
 
 
 def _hybrid_coverage(
@@ -184,3 +179,52 @@ def test_weighted_lift_intervals_hold_the_truth_through_kish_counts() -> None:
 
     assert coverage["hybrid"] >= MINIMUM_AT_THE_EDGES
     assert coverage["control_group"] >= MINIMUM_AT_THE_EDGES
+
+
+def _kish(weights: list[float]) -> float:
+    return sum(weights) ** 2 / sum(weight * weight for weight in weights)
+
+
+def _weighted_share(rows: list[DeclarationRow]) -> tuple[float, float]:
+    """``(share irregular, Kish's n)`` of random checks that all responded, weighted by 1/rate."""
+    weights = [1 / row.member.rate for row in rows if row.member is not None]
+    found = sum(
+        weight
+        for row, weight in zip(rows, weights, strict=True)
+        if row.report is not None and row.report.irregular
+    )
+    return found / sum(weights), _kish(weights)
+
+
+def test_weighted_lift_intervals_rest_on_kish_effective_counts() -> None:
+    """One weighted draw, computed independently: both intervals use Kish's effective sample
+    sizes, not the raw counts of random checks."""
+    draws = random.Random(20261212)  # noqa: S311 - a reproducible simulation
+    drawn, census = [], []
+    for segment in SEGMENTS:
+        members, flagged = _segment_rows(draws, segment)
+        drawn += members
+        census += flagged
+    weighed = draw(drawn, None, CONFIG)
+
+    hybrid = flag_performance(census, weighed, RULE, "hybrid", EVERYWHERE, None, CONFIG)
+    group = flag_performance(census, weighed, RULE, "control_group", EVERYWHERE, None, CONFIG)
+
+    base, base_n = _weighted_share(drawn)
+    found = sum(1 for row in census if row.report is not None and row.report.irregular)
+    expected = ratio_interval(found, len(census), base * base_n, base_n, 0.95)
+    lift = hybrid.by_control_type[0].all.lift
+    assert isinstance(lift, Shown)
+    assert (lift.lower, lift.upper) == pytest.approx((expected.lower, expected.upper))
+    flagged = [row for row in drawn if RULE in row.flags]
+    others = [row for row in drawn if RULE not in row.flags]
+    weights = [1 / row.member.rate for row in drawn if row.member is not None]
+    share = sum(1 / row.member.rate for row in flagged if row.member is not None) / sum(weights)
+    (rate_f, n_f), (rate_u, n_u) = _weighted_share(flagged), _weighted_share(others)
+    expected = mapped_lift_interval(
+        (rate_f * n_f, n_f), (rate_u * n_u, n_u), (share * _kish(weights), _kish(weights)), 0.95
+    )
+    lift = group.by_control_type[0].all.lift
+    assert isinstance(lift, Shown)
+    assert (lift.lower, lift.upper) == pytest.approx((expected.lower, expected.upper))
+    assert _kish(weights) < len(drawn) * 0.9

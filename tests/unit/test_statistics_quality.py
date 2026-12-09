@@ -338,3 +338,60 @@ def test_cells_of_a_control_type_are_folded_until_the_rest_has_five_officers() -
     network = _cell(result.network, "physical")
     assert network is not None
     assert network.active_seconds.withheld == ()
+
+
+def test_a_measure_only_one_officers_reports_carry_is_withheld() -> None:
+    """The final review's probe: two offices of 6 officers, where only A-0's reports carry a
+    waiting time and a checklist. Those two measures would be A-0's own; the others stand."""
+    inspected = [
+        replace(
+            check,
+            waiting_seconds=50.0 + number if check.officer == "A-0" else None,
+            checklist_share=(0.2 if number % 2 == 0 else 0.9) if check.officer == "A-0" else None,
+        )
+        for number, check in enumerate(_offices({"A": 6, "B": 6}))
+    ]
+
+    result = quality(inspected, CONFIG)
+
+    office_a = next(item.figures for item in result.offices if item.office == "A")
+    for group in (office_a, result.network):
+        documentary = _cell(group, "documentary")
+        assert documentary is not None
+        assert documentary.waiting_seconds.withheld == ("random", "targeted")
+        assert documentary.checklist_coverage.withheld == ("random", "targeted")
+        assert documentary.checklist_coverage.random is None
+        assert documentary.active_seconds.withheld == ()
+        assert documentary.random is not None
+
+
+def test_a_measure_is_folded_until_the_rest_of_its_contributors_has_five_officers() -> None:
+    """Three offices of 6 officers; checklists come from 5 officers at A and at B and 2 at C. C's
+    checklist figure is withheld, and so must be A's or B's."""
+    contributors = {"A": 5, "B": 5, "C": 2}
+    inspected = [
+        replace(
+            check,
+            checklist_share=1.0
+            if int(check.officer.split("-")[1]) < contributors[check.office]
+            else None,
+        )
+        for check in _offices({"A": 6, "B": 6, "C": 6})
+    ]
+
+    result = quality(inspected, CONFIG)
+
+    shown = [
+        item.office
+        for item in result.offices
+        if (cell := _cell(item.figures, "documentary")) is not None
+        and cell.checklist_coverage.withheld == ()
+    ]
+    assert len(shown) == 1
+    rest = {
+        item.officer
+        for item in inspected
+        if item.checklist_share is not None and item.office not in shown
+    }
+    assert len(rest) >= MIN_OFFICERS
+    assert {item.office for item in result.offices} == {"A", "B", "C"}

@@ -288,8 +288,9 @@ def flag_performance(
     says, within ``segment`` when given: the census of what it flagged there (among ``rows``,
     which may be only those ``flagged_by`` gives for ``key``), and the members ``drawn`` there
     that it could have flagged. ``sent_past`` are the random control types weaker than the one
-    ``key`` recommends: its flagged random checks are checked past them, so its recall there would
-    be 0 by construction and is withheld."""
+    ``key`` recommends: its flagged random checks are mostly checked past them, so its recall
+    there cannot be measured and is withheld. (One outranked by a rule of a stricter channel with
+    a weaker control type may still be checked at the random control type.)"""
     members = observe(drawn, key, evaluated, config.confidence)
     census_response: Rate | None
     flagged, census, census_response = _census(rows, key, segment, config.confidence)
