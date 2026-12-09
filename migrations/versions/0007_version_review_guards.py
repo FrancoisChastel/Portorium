@@ -27,15 +27,26 @@ On PostgreSQL, for each table:
 - a BEFORE UPDATE trigger allows only the lifecycle's status moves, and lets the submission and
   the review be written once, by the move that records them. Nothing returns to draft;
 - CHECK constraints, which hold even with the triggers switched off: a known status; the
-  submission and the review present exactly when the status says they were recorded; and an
-  approved version (active, superseded, and for rules also paused or retired) reviewed by someone
-  other than its author (and its submitter).
+  submission and the review present, with a name that is not empty, exactly when the status says
+  they were recorded; and an approved version (active, superseded, and for rules also paused or
+  retired) reviewed by someone other than its author (and its submitter). A review time is not
+  compared with the creation time: the clocks that wrote existing rows may disagree.
 
 Both tables were released with 0.1, so a database may already hold rows that break the
 constraints. They are added ``NOT VALID``, which enforces them on new writes only; then every
 stored row is checked. If any breaks one, the upgrade stops with ``UnreviewedVersions``, naming
-each table, row and rule, and since it runs in one transaction nothing is changed: no stored row
-is ever rewritten. Otherwise each constraint is validated. SQLite gets none of this, as in 0003.
+each table, rule and row (at most ``LISTED_ROWS`` per rule), and since it runs in one transaction
+nothing is changed: no stored row is ever rewritten. Otherwise each constraint is validated.
+SQLite gets none of this, as in 0003.
+
+Changing either table takes an ACCESS EXCLUSIVE lock held until the upgrade commits, which blocks
+decisions; run it with the service stopped, as 0004 requires. Both locks are taken first, with
+``LOCK_TIMEOUT``: if another transaction holds them longer, or a deadlock is detected, the upgrade
+stops with ``VersionTablesBusy`` instead of waiting. The services take these locks in both orders
+(a decision or a policy approval reads policies, then rules; a rule submission or approval locks
+its row, then reads the active policy), so no order is free of deadlocks. Policies come first, the
+order of decisions, the frequent path; a deadlock with a rule submission or approval then ends
+within ``deadlock_timeout`` with one of the two transactions refused.
 
 A role that owns the tables can still remove the triggers and constraints; see SECURITY.md.
 """
@@ -44,6 +55,8 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 from alembic import op
+
+from portorium.migrate import UpgradeStopped
 
 revision: str = "0007"
 down_revision: str | None = "0006"
@@ -148,19 +161,19 @@ _TRIGGERS = (
 _POLICY_REVIEW = """
 CASE WHEN status = 'draft'
      THEN reviewed_by IS NULL AND reviewed_at IS NULL AND review_comment IS NULL
-     ELSE reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL
+     ELSE reviewed_by IS NOT NULL AND reviewed_by <> '' AND reviewed_at IS NOT NULL
 END
 """
 _RULE_SUBMISSION = """
 CASE WHEN status = 'draft'
      THEN submitted_by IS NULL AND submitted_at IS NULL
-     ELSE submitted_by IS NOT NULL AND submitted_at IS NOT NULL
+     ELSE submitted_by IS NOT NULL AND submitted_by <> '' AND submitted_at IS NOT NULL
 END
 """
 _RULE_REVIEW = """
 CASE WHEN status IN ('draft', 'in_review')
      THEN reviewed_by IS NULL AND reviewed_at IS NULL AND review_comment IS NULL
-     ELSE reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL
+     ELSE reviewed_by IS NOT NULL AND reviewed_by <> '' AND reviewed_at IS NOT NULL
 END
 """
 _RULE_TWO_PEOPLE = """
@@ -175,7 +188,7 @@ _CHECKS: dict[str, tuple[tuple[str, str, str], ...]] = {
         (
             "review",
             _POLICY_REVIEW,
-            "a reviewer and a review time out of draft, and no review in draft",
+            "a named reviewer and a review time out of draft, and no review in draft",
         ),
         (
             "two_people",
@@ -193,12 +206,12 @@ _CHECKS: dict[str, tuple[tuple[str, str, str], ...]] = {
         (
             "submission",
             _RULE_SUBMISSION,
-            "a submitter and a submission time out of draft, and none in draft",
+            "a named submitter and a submission time out of draft, and none in draft",
         ),
         (
             "review",
             _RULE_REVIEW,
-            "a reviewer and a review time once reviewed, and no review before",
+            "a named reviewer and a review time once reviewed, and no review before",
         ),
         (
             "two_people",
@@ -215,6 +228,8 @@ _ROW_NAMES = {
 }
 # A row breaks a CHECK constraint when its condition is false; NULL passes, as in PostgreSQL.
 _BREAKING = "SELECT {name} FROM {table} WHERE NOT ({condition}) ORDER BY {order}"
+LISTED_ROWS = 50
+"""The most rows named for each constraint; the others are counted."""
 
 _STOPPED = (
     "Migration 0007 stopped: stored policy or rule versions break the review rules it adds."
@@ -222,13 +237,47 @@ _STOPPED = (
     " before upgrading (see the upgrade note for migration 0007 in CHANGELOG.md)."
 )
 
+LOCK_TIMEOUT = "10s"
+# Policies first, as decisions read them; see the docstring.
+_LOCK = "LOCK TABLE policy_versions, rule_versions IN ACCESS EXCLUSIVE MODE"
+_BUSY_REASONS = {
+    "55P03": f"no lock within {LOCK_TIMEOUT}",
+    "40P01": "a deadlock with another transaction",
+}
+"""SQLSTATE: lock_not_available, deadlock_detected."""
+_BUSY = (
+    "Migration 0007 stopped: policy_versions and rule_versions are in use by other transactions"
+    " ({reason}). Nothing was changed. Stop every instance of the service and run the upgrade"
+    " again, or retry when nothing else is using these tables."
+)
 
-class UnreviewedVersions(RuntimeError):
+
+class UnreviewedVersions(UpgradeStopped):
     """Stored policy or rule versions that break the new constraints; the upgrade stops on them."""
+
+
+class VersionTablesBusy(UpgradeStopped):
+    """Policy and rule versions could not be locked in time; the upgrade stops, not waits."""
 
 
 def _constraint(table: str, name: str) -> str:
     return f"ck_{table}_{name}"
+
+
+def _lock_tables(bind: sa.Connection) -> None:
+    """Lock both tables for the rest of the upgrade, waiting at most ``LOCK_TIMEOUT``."""
+    previous = bind.execute(sa.text("SELECT current_setting('lock_timeout')")).scalar_one()
+    bind.execute(sa.text(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'"))
+    try:
+        bind.execute(sa.text(_LOCK))
+    except sa.exc.DBAPIError as error:
+        reason = _BUSY_REASONS.get(getattr(error.orig, "sqlstate", None) or "")
+        if reason is None:
+            raise
+        raise VersionTablesBusy(_BUSY.format(reason=reason)) from error
+    # The locks are held until commit; later statements wait as they would have.
+    restore = sa.text("SELECT set_config('lock_timeout', :previous, true)")
+    bind.execute(restore, {"previous": previous})
 
 
 def _create_triggers() -> None:
@@ -257,8 +306,11 @@ def _breaking_rows(bind: sa.Connection) -> list[str]:
             query = _BREAKING.format(name=row_name, table=table, condition=condition, order=order)
             rows = bind.execute(sa.text(query)).scalars().all()
             if rows:
-                constraint = _constraint(table, name)
-                lines.append(f"- {table}: {rule} ({constraint}): {', '.join(rows)}")
+                named = ", ".join(rows[:LISTED_ROWS])
+                more = len(rows) - LISTED_ROWS
+                if more > 0:
+                    named += f", and {more} more"
+                lines.append(f"- {table}: {rule} ({_constraint(table, name)}): {named}")
     return lines
 
 
@@ -285,12 +337,16 @@ def _drop_checks() -> None:
 
 
 def upgrade() -> None:
-    if op.get_bind().dialect.name == "postgresql":
+    bind = op.get_bind()
+    if bind.dialect.name == "postgresql":
+        _lock_tables(bind)
         _add_checks()
         _create_triggers()
 
 
 def downgrade() -> None:
-    if op.get_bind().dialect.name == "postgresql":
+    bind = op.get_bind()
+    if bind.dialect.name == "postgresql":
+        _lock_tables(bind)
         _drop_triggers()
         _drop_checks()

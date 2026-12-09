@@ -10,6 +10,13 @@ from alembic.config import Config
 _DIRECTORY = "migrations"
 
 
+class UpgradeStopped(RuntimeError):
+    """A migration refused to go on, and nothing was changed: the upgrade runs in one transaction.
+
+    The message is written for the operator, who acts on it and runs the upgrade again.
+    """
+
+
 def _script_location() -> Path:
     """The migrations ship next to the source tree, not inside the package."""
     candidates = [Path.cwd() / _DIRECTORY, Path(__file__).resolve().parents[2] / _DIRECTORY]

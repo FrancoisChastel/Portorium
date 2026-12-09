@@ -91,9 +91,9 @@ def _rule(
     """A rule version written by ``author``, submitted and reviewed by whoever is named."""
     columns: dict[str, Any] = {
         "submitted_by": submitter,
-        "submitted_at": utcnow() if submitter else None,
+        "submitted_at": None if submitter is None else utcnow(),
         "reviewed_by": reviewer,
-        "reviewed_at": utcnow() if reviewer else None,
+        "reviewed_at": None if reviewer is None else utcnow(),
         "review_comment": comment,
     }
     return rule_row(version, status, **(columns | overrides))
@@ -302,8 +302,16 @@ def test_rule_review_is_recorded_once_and_never_rewritten(
         (", reviewed_at = now()", "review"),
         (", reviewed_by = created_by, reviewed_at = now()", "two_people"),
         (", reviewed_by = submitted_by, reviewed_at = now()", "two_people"),
+        (", reviewed_by = '', reviewed_at = now()", "review"),
     ],
-    ids=["by-nobody", "at-no-time", "by-no-one", "by-its-author", "by-its-submitter"],
+    ids=[
+        "by-nobody",
+        "at-no-time",
+        "by-no-one",
+        "by-its-author",
+        "by-its-submitter",
+        "by-an-empty-name",
+    ],
 )
 def test_approving_a_rule_needs_a_reviewer_other_than_its_author_and_submitter(
     rules: Engine, assignment: str, constraint: str
@@ -319,6 +327,12 @@ def test_approving_a_rule_needs_a_reviewer_other_than_its_author_and_submitter(
             connection.execute(text(statement), {"rule_id": _rule_id("draft")})
 
     assert _violates(f"ck_rule_versions_{constraint}") in _refused(rules, submit_then_approve)
+
+
+def test_a_rule_cannot_be_submitted_under_an_empty_name(rules: Engine) -> None:
+    submit = "status = 'in_review', submitted_by = '', submitted_at = now()"
+
+    assert _violates("ck_rule_versions_submission") in _update_rule(rules, submit, "draft")
 
 
 @pytest.mark.parametrize("reviewer", ["created_by", "submitted_by"])
@@ -383,6 +397,10 @@ def test_a_published_rule_version_can_be_superseded(rules: Engine, status: str) 
         ("paused", {"submitter": "submitter", "reviewer": "submitter"}, "two_people"),
         ("superseded", {"submitter": "author", "reviewer": "author"}, "two_people"),
         ("retired", {"submitter": "submitter", "reviewer": "submitter"}, "two_people"),
+        ("in_review", {"submitter": ""}, "submission"),
+        ("active", {"submitter": "", "reviewer": "reviewer"}, "submission"),
+        ("active", {"submitter": "author", "reviewer": ""}, "review"),
+        ("rejected", {"submitter": "author", "reviewer": ""}, "review"),
     ],
     ids=[
         "unknown-status",
@@ -399,6 +417,10 @@ def test_a_published_rule_version_can_be_superseded(rules: Engine, status: str) 
         "paused-by-its-submitter",
         "superseded-by-its-author",
         "retired-by-its-submitter",
+        "in-review-submitted-by-an-empty-name",
+        "active-submitted-by-an-empty-name",
+        "active-approved-by-an-empty-name",
+        "rejected-by-an-empty-name",
     ],
 )
 def test_rule_check_constraints_hold_even_with_the_triggers_switched_off(

@@ -112,6 +112,29 @@ def test_policy_review_is_recorded_once_and_never_rewritten(
     assert "policy_versions: a review is recorded once" in message
 
 
+def _insert_without_triggers(
+    status: str, reviewer: str | None, reviewed: bool, comment: str | None = None
+) -> Callable[[Connection], None]:
+    """Insert a policy version written by ``admin`` with the triggers switched off."""
+    policy = PolicyVersion(
+        document=policy_payload(),
+        status=status,
+        created_by="admin",
+        created_at=utcnow(),
+        reviewed_by=reviewer,
+        reviewed_at=utcnow() if reviewed else None,
+        review_comment=comment,
+    )
+
+    def insert(connection: Connection) -> None:
+        connection.execute(text("ALTER TABLE policy_versions DISABLE TRIGGER USER"))
+        with Session(bind=connection) as session:
+            session.add(policy)
+            session.flush()
+
+    return insert
+
+
 @pytest.mark.parametrize(
     ("reviewer", "reviewed", "comment"),
     [("admin-b", True, None), (None, True, None), (None, False, "a comment before any review")],
@@ -120,22 +143,29 @@ def test_policy_review_is_recorded_once_and_never_rewritten(
 def test_a_policy_draft_carries_no_review_even_with_the_triggers_switched_off(
     engine: Engine, reviewer: str | None, reviewed: bool, comment: str | None
 ) -> None:
-    draft = PolicyVersion(
-        document=policy_payload(),
-        status="draft",
-        created_by="admin",
-        created_at=utcnow(),
-        reviewed_by=reviewer,
-        reviewed_at=utcnow() if reviewed else None,
-        review_comment=comment,
-    )
-
-    def insert_without_triggers(connection: Connection) -> None:
-        connection.execute(text("ALTER TABLE policy_versions DISABLE TRIGGER USER"))
-        with Session(bind=connection) as session:
-            session.add(draft)
-            session.flush()
-
-    message = _refused(engine, insert_without_triggers)
+    message = _refused(engine, _insert_without_triggers("draft", reviewer, reviewed, comment))
 
     assert _violates("ck_policy_versions_review") in message
+
+
+@pytest.mark.parametrize("status", ["active", "superseded", "rejected"])
+def test_a_policy_review_names_its_reviewer_even_with_the_triggers_switched_off(
+    engine: Engine, status: str
+) -> None:
+    message = _refused(engine, _insert_without_triggers(status, "", reviewed=True))
+
+    assert _violates("ck_policy_versions_review") in message
+
+
+def test_a_policy_cannot_be_approved_under_an_empty_name(policies: Engine) -> None:
+    supersede = "UPDATE policy_versions SET status = 'superseded' WHERE status = 'active'"
+    approve_as_nobody = (
+        "UPDATE policy_versions SET status = 'active', reviewed_by = '', reviewed_at = now()"
+        " WHERE status = 'draft'"
+    )
+
+    def approve(connection: Connection) -> None:
+        for statement in (supersede, approve_as_nobody):
+            connection.execute(text(statement))
+
+    assert _violates("ck_policy_versions_review") in _refused(policies, approve)
