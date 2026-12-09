@@ -206,16 +206,19 @@ def test_conflicting_roles_are_not_disclosed_for_a_token_that_does_not_verify(
         TokenVerifier(make_settings(), keys).authenticate(forged, _enabled)
 
 
-def test_refusal_is_logged_with_the_subject_and_the_roles_and_never_the_token(
+def test_refusal_names_its_subject_for_the_access_log_and_logs_nothing_itself(
     keys: PlatformKeys, caplog: pytest.LogCaptureFixture
 ) -> None:
-    token = _dev_token(sub="officer-flo", roles=["verifier", "auditor"])
+    """The access log writes the one warning of a refused request (``test_access_log``)."""
+    token = keys.issue_token("officer-flo", PLUGIN, ["verifier", "auditor"], 300).token
 
-    with caplog.at_level(logging.WARNING, logger="portorium.auth.tokens"):
-        _refusal(TokenVerifier(make_settings(), keys), token)
+    with caplog.at_level(logging.INFO, logger="portorium.auth.tokens"):
+        refusal = _refusal(TokenVerifier(make_settings(), keys), token)
 
-    (record,) = [record for record in caplog.records if record.getMessage() == "role_conflict"]
-    assert record.levelno == logging.WARNING
-    logged = record.__dict__
-    assert (logged["subject"], logged["roles"]) == ("officer-flo", ["auditor", "verifier"])
-    assert token not in repr(logged)
+    assert refusal.subject == "officer-flo"
+    assert refusal.log_fields() == {
+        "roles": ["auditor", "verifier"],
+        "permissions": refusal.details["permissions"],
+        "delegated_plugin": PLUGIN,
+    }
+    assert caplog.records == []

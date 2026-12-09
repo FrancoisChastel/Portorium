@@ -90,29 +90,22 @@ def _subject(claims: dict[str, Any]) -> str:
 
 
 def _refuse_conflicting_roles(principal: Principal) -> None:
-    """Refuse a caller whose roles may not be held together (ADR 0013), whatever issued the
+    """Refuse a caller whose roles may not be held together (ADR 0014), whatever issued the
     token. No role is dropped instead: an operator has to split the account, and would not
-    notice a role quietly ignored."""
+    notice a role quietly ignored. The access log records the refusal."""
     roles = sorted(conflicting_roles(principal.roles))
     if not roles:
         return
     held = conflicting_permissions(permissions_for(principal.roles))
-    permissions = sorted(permission.value for permission in held)
-    logger.warning(
-        "role_conflict",
-        extra={
-            "subject": principal.subject,
-            "roles": roles,
-            "permissions": permissions,
-            "delegated_plugin": principal.delegated_plugin,
-        },
-    )
     revealing = ", ".join(sorted(held - {Permission.DECISIONS_INSTRUCT}))
     raise RoleConflict(
         f"This account holds {Permission.DECISIONS_INSTRUCT.value} together with {revealing}, "
         "which reveal or shape the random draw that officers must not see. Ask an "
         "administrator to give these roles to separate accounts.",
-        details={"roles": roles, "permissions": permissions},
+        subject=principal.subject,
+        roles=roles,
+        permissions=sorted(permission.value for permission in held),
+        delegated_plugin=principal.delegated_plugin,
     )
 
 

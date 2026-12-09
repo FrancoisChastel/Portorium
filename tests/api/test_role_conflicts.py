@@ -260,19 +260,24 @@ def test_an_account_with_conflicting_roles_obtains_no_delegated_token(client: Te
 # --- what is logged ------------------------------------------------------------------
 
 
-def test_a_refusal_is_logged_with_the_subject_and_roles_and_never_the_token(
+def test_a_refusal_is_one_access_log_warning_with_the_subject_and_roles_and_never_the_token(
     client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """Alerts on refusals grouped by subject see these too."""
     headers = bearer("officer-flo", "verifier", "rule_approver")
     token = headers["Authorization"].removeprefix("Bearer ")
 
     with caplog.at_level(logging.WARNING):
         client.get("/v1/rules", headers=headers)
 
-    (conflict,) = [record for record in caplog.records if record.getMessage() == "role_conflict"]
-    assert (conflict.__dict__["subject"], conflict.__dict__["roles"]) == (
+    (warning,) = [record.__dict__ for record in caplog.records]
+    assert warning["msg"] == "access_denied"
+    assert (warning["status"], warning["code"], warning["subject"]) == (
+        403,
+        "role_conflict",
         "officer-flo",
-        ["rule_approver", "verifier"],
     )
-    assert "access_denied" in [record.getMessage() for record in caplog.records]
+    assert warning["roles"] == ["rule_approver", "verifier"]
+    assert "rules:approve" in warning["permissions"]
+    assert warning["delegated_plugin"] is None
     assert not any(token in repr(record.__dict__) for record in caplog.records)
