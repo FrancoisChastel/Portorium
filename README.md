@@ -155,6 +155,7 @@ under [`examples/manifests/`](examples/manifests/). The contract is in
 | Deployment settings | `POST /v1/settings`, `POST /v1/settings/{version}/approve`, `reject`, `GET /v1/settings`, `GET /v1/settings/active` (with warnings against the active policy), `GET /v1/settings/{version}` |
 | Inspections | `POST /v1/decisions/{id}/inspection`, `POST /v1/inspections/next`, `GET /v1/inspections` (waiting list and lists by status), `GET /v1/inspections/{id}`, `GET` and `POST /v1/inspections/{id}/events`, `.../take-over`, `.../pause`, `.../resume`, `.../pending`, `.../suggest` (text to finding), `.../sign` |
 | Signed reports | `GET /v1/reports/{id}?lang=...`, `GET /v1/reports?declaration_id=...`, `GET /v1/decisions/{id}/reports`, `POST /v1/reports/{id}/verify`, `POST /v1/reports/{id}/revise`, `GET /v1/intelligence`, `GET /.well-known/report-keys.json` |
+| Statistics (analysts, never officers) | `GET /v1/performance/rules`, `GET /v1/rules/{id}/versions/{v}/performance`, `GET /v1/performance/thresholds`, `GET /v1/performance/control-group`, `.../control-group/power`, `GET /v1/performance/random-quality`, `GET /v1/performance/amendments` |
 | Plugins | `POST /v1/plugins`, `.../enable`, `.../disable`, `.../health`, `.../token` |
 | Audit | `GET /v1/audit`, `GET /v1/audit/verify` |
 

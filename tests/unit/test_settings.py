@@ -72,6 +72,17 @@ def test_production_configuration_is_accepted() -> None:
         ({"document_reference_schemes": "https://"}, "PORTORIUM_DOCUMENT_REFERENCE_SCHEMES"),
         ({"document_reference_schemes": "https,1x"}, "PORTORIUM_DOCUMENT_REFERENCE_SCHEMES"),
         ({"document_reference_schemes": "ht tp"}, "PORTORIUM_DOCUMENT_REFERENCE_SCHEMES"),
+        ({"statistics_weighting": "by_value"}, "PORTORIUM_STATISTICS_WEIGHTING"),
+        ({"statistics_confidence": 0.79}, "PORTORIUM_STATISTICS_CONFIDENCE"),
+        ({"statistics_confidence": 0.995}, "PORTORIUM_STATISTICS_CONFIDENCE"),
+        ({"statistics_min_irregularities": 4}, "PORTORIUM_STATISTICS_MIN_IRREGULARITIES"),
+        ({"statistics_min_irregularities": 1001}, "PORTORIUM_STATISTICS_MIN_IRREGULARITIES"),
+        ({"statistics_min_inspections": 19}, "PORTORIUM_STATISTICS_MIN_INSPECTIONS"),
+        ({"statistics_min_inspections": 100_001}, "PORTORIUM_STATISTICS_MIN_INSPECTIONS"),
+        (
+            {"statistics_min_irregularities": 50, "statistics_min_inspections": 40},
+            "PORTORIUM_STATISTICS_MIN_INSPECTIONS",
+        ),
     ],
 )
 def test_invalid_configuration_is_refused_with_a_message_naming_the_setting(
@@ -91,6 +102,23 @@ def test_error_description_never_contains_secret_values() -> None:
     assert "too-short" not in described
     assert DEV_SECRET not in described
     assert DEV_SECRET not in str(raised.value)
+
+
+def test_statistics_default_to_inverse_rate_weights_95_percent_and_10_in_30() -> None:
+    defaults = Settings(
+        **{
+            key: value
+            for key, value in settings_values().items()
+            if not key.startswith("statistics_")
+        }
+    )
+
+    assert (
+        defaults.statistics_weighting,
+        defaults.statistics_confidence,
+        defaults.statistics_min_irregularities,
+        defaults.statistics_min_inspections,
+    ) == ("inverse_rate", 0.95, 10, 30)
 
 
 def test_public_url_is_normalised_without_a_trailing_slash() -> None:

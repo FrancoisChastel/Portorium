@@ -69,6 +69,10 @@ def settings_values(**overrides: Any) -> dict[str, Any]:
         "max_request_bytes": 1_000_000,
         "suggest_per_minute": 20,
         "document_reference_schemes": "https,urn",
+        "statistics_weighting": "inverse_rate",
+        "statistics_confidence": 0.95,
+        "statistics_min_irregularities": 10,
+        "statistics_min_inspections": 30,
     }
     return base | overrides
 

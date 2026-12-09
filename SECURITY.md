@@ -143,6 +143,23 @@ these does not hold is a valid vulnerability.
   verification found different, without their values. The intelligence list needs `rules:read`
   and is refused to anyone holding `decisions:instruct`, that is to officers whatever else they
   hold, and to the tokens they delegate.
+- Statistics (`/v1/performance/...` and `/v1/rules/{id}/versions/{v}/performance`) need
+  `rules:read` and are refused to anyone holding `decisions:instruct`, like the intelligence list:
+  a rule's lift or the control group's base rate would tell an officer where random checks are
+  measured. The weighting, the confidence level and the minimum are settings, not request
+  parameters.
+- The random-check monitor never gives a figure per officer. Each figure is about one cell (the
+  network or an office, a control type, random or targeted, and the reports that carry the
+  measure) and is shown only if at least five distinct officers signed the reports it counts;
+  within each control type, kind and measure, the cells withheld together must also have five
+  officers, or the smallest shown cell is withheld too, so that the network row minus the cells
+  shown gives no small group away. Offices with fewer than five officers are folded into the
+  network row, and the network row needs five. It answers for one calendar month that has ended at
+  a time, so no two answers differ by a few inspections. It does not stop an analyst who knows who
+  worked where and when from using that knowledge.
+- Statistics, the monitor included, are not limited by a token's office claim, unlike reports and
+  the intelligence list: an analyst whose token names an office sees the network and every office
+  that can be shown. They are aggregates for analysts, never per declaration or per officer.
 - An inspection embeds the officer view of its controlling decision, never the full view, whoever
   reads it, and the waiting list carries no reasons, so inspections do not label random checks
   either. Officers are served the oldest waiting declaration with "start next"; opening a chosen

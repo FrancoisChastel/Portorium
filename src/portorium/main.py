@@ -27,6 +27,7 @@ from portorium.plugins import api as plugins_api
 from portorium.reports import api as reports_api
 from portorium.rules import api as rules_api
 from portorium.settings import Settings, get_settings
+from portorium.statistics import api as statistics_api
 from portorium.system_api import router as system_router
 
 _ROUTERS = (
@@ -39,6 +40,7 @@ _ROUTERS = (
     decisions_api.router,
     inspections_api.router,
     reports_api.router,
+    statistics_api.router,
     audit_api.router,
 )
 
