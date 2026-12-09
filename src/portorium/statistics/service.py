@@ -63,8 +63,9 @@ def _measure(
 ) -> list[Measured]:
     wanted = set(keys)
     flags: dict[str, dict[FlagKey, Flag]] = {
-        declaration_id: {key: flag for key, flag in found.items() if key in wanted}
+        declaration_id: kept
         for declaration_id, found in facts.by_declaration.items()
+        if (kept := {key: flag for key, flag in found.items() if key in wanted})
     }
     rows = assemble(members(session, as_of), flags, latest_reports(session, as_of))
     measured = []
