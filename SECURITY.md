@@ -263,16 +263,18 @@ these does not hold is a valid vulnerability.
 
   CHECK constraints hold even with the triggers switched off:
   - on policy, taxonomy and settings versions: a known status; a reviewer and a review time out
-    of draft (and, for a policy, no review in draft); and a reviewer other than the author for an
-    active or superseded version;
-  - on rule versions: a known status; a submitter and a submission time out of draft, and none in
-    draft; a reviewer and a review time once reviewed, and no review in draft or in review; and a
-    reviewer other than the author and the submitter for an active, paused, superseded or retired
-    version.
+    of draft (and, for a policy, a reviewer's name that is not empty, and no review in draft); and
+    a reviewer other than the author for an active or superseded version;
+  - on rule versions: a known status; a submitter, with a name that is not empty, and a
+    submission time out of draft, and none in draft; a reviewer, with a name that is not empty,
+    and a review time once reviewed, and no review in draft or in review; and a reviewer other
+    than the author and the submitter for an active, paused, superseded or retired version.
 
-  A rejected version may name its author, who can withdraw their own work. The guards on policy
-  and rule versions came with migration 0007, which checks the rows a database already holds and
-  stops the upgrade, changing nothing, if any breaks a constraint (see `CHANGELOG.md`).
+  A rejected version may name its author, who can withdraw their own work. A review time is not
+  compared with the creation time. The guards on policy and rule versions came with migration
+  0007, which checks the rows a database already holds and stops the upgrade, changing nothing,
+  if any breaks a constraint; it also stops, rather than waiting, when it cannot lock both tables
+  within 10 seconds (see `CHANGELOG.md`).
 
   See the limits below for what these triggers do not protect against.
 
