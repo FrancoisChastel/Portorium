@@ -264,6 +264,11 @@ Authorization: Bearer <officer token>
   nothing is called or recorded), builds the request from the inspection (the findings list it was
   opened with and its hash, the snapshot's lines, the reasons of the officer view), and calls it
   with a service token. No database connection is held while the plugin answers.
+- **It is limited per officer.** An officer may ask at most `PORTORIUM_SUGGEST_PER_MINUTE` times
+  in any minute (20 by default), since each request can spend a model's budget; the next one is
+  refused with `429 too_many_suggestions` and a `Retry-After` header, and nothing is called or
+  recorded. The count is kept in each process: with several instances, an officer may ask that
+  many times per instance. A refused request does not count.
 - **It checks the answer** against that findings list, with the same checks as automatic
   findings: a candidate of an unknown type or without the contract's shape is dropped, and so are
   pre-filled values for fields the type does not declare or that do not fit, a line the

@@ -222,6 +222,8 @@ core calls it only for `POST /v1/inspections/{id}/suggest`.
   called, and the suggestion is recorded with status `error` and that reason.
 - The core waits no longer than the manifest's `timeout_ms` for the whole call (the example
   manifest says 12,000). No database connection is held while it waits.
+- Each officer may ask at most `PORTORIUM_SUGGEST_PER_MINUTE` times a minute (20 by default, per
+  core instance), so a plugin that calls a model sees a bounded rate per officer.
 
 **The request.** `POST {base_url}/v1/findings/suggest`, with a service token (`sub`
 `portorium-core`, `aud` the plugin id, 60 seconds), `Accept-Encoding: identity`:

@@ -373,6 +373,7 @@ def suggest(
             keys.issue_token(SERVICE_SUBJECT, plugin_id, [], SERVICE_TOKEN_TTL_SECONDS).token
         ),
         request_id=request.state.request_id,
+        limit=context.suggest_limit,
     )
     asked = suggesting.Asked(body.text, body.locale, body.expected_sequence)
     loaded, suggestion = suggesting.suggest(session, inspection_id, principal, asked, runtime)

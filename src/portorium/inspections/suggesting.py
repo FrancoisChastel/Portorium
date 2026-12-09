@@ -6,7 +6,8 @@ the plugin (ADR 0009):
 
 1. it checks the caller may write, and finds the one enabled plugin that serves text to finding
    (``409 text_to_finding_unavailable`` or ``text_to_finding_ambiguous`` otherwise, and nothing is
-   called or recorded);
+   called or recorded), and that the officer has not asked too often this minute
+   (``429 too_many_suggestions``, ``throttle``);
 2. it builds the request from the inspection: the findings list it was opened with, the
    snapshot's lines and the reasons of the officer view (``suggestions``);
 3. it ends the read transaction, so no database connection is held while the plugin answers, as
@@ -32,12 +33,13 @@ from sqlalchemy.orm import Session
 
 from portorium.auth.principal import Principal
 from portorium.decisions.service import instruction
-from portorium.errors import InspectionNotOpen
+from portorium.errors import InspectionNotOpen, TooManySuggestions
 from portorium.inspections import service
 from portorium.inspections.commands import Context
 from portorium.inspections.events import SuggestionRecorded
 from portorium.inspections.state import InspectionState, Suggestion
 from portorium.inspections.suggestions import checked_candidates, request_body
+from portorium.inspections.throttle import PerMinute
 from portorium.outcomes.taxonomy_service import get_taxonomy
 from portorium.plugins.contract import PluginManifest
 from portorium.plugins.service import (
@@ -61,6 +63,7 @@ class SuggestRuntime:
     http: httpx.Client
     issue_service_token: Callable[[str], str]
     request_id: str
+    limit: PerMinute
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +157,9 @@ def suggest(
         status = loaded.state.status
         raise InspectionNotOpen(f"The inspection is {status}; resume it to write to it.")
     plugin = _plugin(session, runtime.settings)
+    wait = runtime.limit.take(principal.subject)
+    if wait is not None:
+        raise TooManySuggestions(wait)
     body = _body(session, loaded, asked, runtime.request_id)
     # Nothing has been written yet: this only ends the read transaction, so no database
     # connection is held while the plugin answers.
