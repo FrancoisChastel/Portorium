@@ -282,9 +282,14 @@ Authorization: Bearer <officer token>
   `error` and the reason, and so is a request too large for the plugin even with the
   declaration's first 20 lines (`request_too_large`).
 - **The answer** is `{"sequence", "suggestion"}`: the inspection's new last event, and the
-  suggestion as recorded. If the inspection changed while the plugin answered, the write is refused
-  like any other (`409 inspection_changed`) and that exchange is not recorded; the client reloads
-  and asks again.
+  suggestion as recorded.
+- **A client must hold its own writes while a suggestion is pending.** The core holds no lock and
+  no database connection while the plugin answers (up to its `timeout_ms`), so another write to the
+  inspection meanwhile, from the same console or another tab, goes through. The suggestion is then
+  refused like any write that has not seen the last event (`409 inspection_changed`), and **no
+  record of it is kept, although the officer's sentence has already left the core** for the
+  plugin. The console must therefore queue its autosaves and other writes until the suggestion
+  answers, then write with the new `sequence`.
 
 **Using a candidate.** Nothing a suggestion proposes is a finding until the officer adds it, with
 `findings_added` naming the candidate:

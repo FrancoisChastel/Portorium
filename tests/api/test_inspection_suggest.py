@@ -8,12 +8,14 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy.pool import QueuePool
 
 from tests.api.test_officer_view import DENIED, _keys
 from tests.conftest import FakePluginHosts
 from tests.factories import line
-from tests.inspections_support import OFFICER, decide, in_force, opened
+from tests.inspections_support import OFFICER, decide, in_force, opened, send
 from tests.suggest_support import ANSWER, CANDIDATE, TEXT, ask, events, suggester
 from tests.support import data, enabled_plugin, error
 
@@ -235,3 +237,35 @@ def test_the_reasons_sent_come_from_the_officer_view_and_hold_nothing_else(
     assert [key for key in keys if any(word in key for word in DENIED)] == []
     for leaked in ("score", "rule_id", "triggers", "channel", "control_type", "plugin_calls"):
         assert leaked not in keys
+
+
+def test_a_change_during_the_call_is_refused_and_holds_no_connection_or_lock(
+    client: TestClient,
+    app: FastAPI,
+    plugin_hosts: FakePluginHosts,
+    inspection: dict[str, Any],
+) -> None:
+    """The plugin answers while the officer writes from another tab. The core held neither a
+    database connection nor the inspection's row lock while waiting, so that write goes through
+    at once; the suggestion then finds the inspection changed, and nothing of it is recorded."""
+    fake = suggester(client, plugin_hosts, timeout_ms=10_000)
+    during: dict[str, Any] = {}
+
+    def answer(body: dict[str, Any]) -> httpx.Response:
+        pool = app.state.engine.pool
+        during["checked_out"] = pool.checkedout() if isinstance(pool, QueuePool) else 0
+        note = {"kind": "time_note_added", "note": "Written from another tab."}
+        during["write"] = send(client, inspection, note)
+        return httpx.Response(200, json=ANSWER)
+
+    fake.answer = answer
+
+    response = ask(client, inspection)
+
+    assert during["checked_out"] == 0
+    assert during["write"].status_code == 200
+    assert (response.status_code, error(response)["code"]) == (409, "inspection_changed")
+    assert error(response)["details"] == {"current_sequence": inspection["sequence"] + 1}
+    assert len(fake.seen) == 1
+    kinds = [event["kind"] for event in events(client, inspection)]
+    assert (kinds[-1], "suggestion_recorded" in kinds) == ("time_note_added", False)

@@ -18,7 +18,8 @@ the plugin (ADR 0009):
    be called, is recorded too, with its status and no candidates.
 
 If the inspection changed while the plugin answered, the write is refused like any other
-(``409 inspection_changed``) and that exchange is not recorded; the client reloads and asks again.
+(``409 inspection_changed``) and that exchange is not recorded, although the officer's sentence
+has left the core: a client must hold its own writes while a suggestion is pending.
 """
 
 from __future__ import annotations
