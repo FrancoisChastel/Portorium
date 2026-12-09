@@ -1,9 +1,10 @@
 """Open an inspection of a declaration, directly or with "start next".
 
 An inspection is opened on the declaration's latest decided version and follows its controlling
-decision (``controlling``). Opening locks one decision row per declaration, ``FOR NO KEY UPDATE``:
-the first version with a control outcome, which is also the row "start next" locks, or the latest
-version when none has a control outcome. So two officers opening the same declaration are served
+decision (``controlling``), with the reasons of every version (``instructing``). Opening locks one
+decision row per declaration, ``FOR NO KEY UPDATE``: the first controlled version no report covers,
+which is also the row "start next" locks, or the first controlled version, or the latest version
+when none is controlled. So two officers opening the same declaration are served
 one after the other, and the second is told an inspection exists; the partial unique index on
 inspections is the last guard. Opening records how it was opened, the versions of the finding
 taxonomy, the settings and the policy in force, and is audited.
@@ -25,7 +26,6 @@ from portorium.configuration.service import active_version
 from portorium.db import utcnow
 from portorium.decisions.orm import Decision
 from portorium.decisions.policy_service import active_policy
-from portorium.decisions.service import instruction
 from portorium.errors import (
     InspectionExists,
     NoActivePolicy,
@@ -38,6 +38,7 @@ from portorium.errors import (
 from portorium.inspections import controlling, lists
 from portorium.inspections.chain import GENESIS_HASH
 from portorium.inspections.events import Opened, OpenedAsRevision, seal
+from portorium.inspections.instructing import reasons_of
 from portorium.inspections.opening import OpenedOn, Versions, opened
 from portorium.inspections.orm import Inspection
 from portorium.inspections.reducer import apply
@@ -118,9 +119,9 @@ def _superseded(
     session: Session, declaration_id: str, versions: Sequence[controlling.Version]
 ) -> InspectionReport | None:
     """The report a new inspection of a signed declaration supersedes, or ``None`` when the
-    declaration has none. A declaration is inspected once, unless a version with a control
-    outcome was decided after the version its last report inspected; otherwise a correction is a
-    revision of the report (``409 report_exists``)."""
+    declaration has none. A declaration is inspected once, unless a controlled version was decided
+    after the version its last report inspected (one held at a lower version's control is not,
+    ADR 0015); otherwise a correction is a revision of the report (``409 report_exists``)."""
     latest = latest_of(session, declaration_id)
     if latest is None:
         return None
@@ -146,7 +147,7 @@ def _opened_on(session: Session, declaration_id: str) -> tuple[OpenedOn, list[co
         snapshot=snapshot_of(latest.declaration, latest.id),
         controlling_decision_id=strictest.id,
         control_type=strictest.control_type,
-        reasons=instruction(session, strictest).reasons,
+        reasons=reasons_of(session, rows.values()),
         calls=[PluginCall.model_validate(call) for call in latest.plugin_calls],
     )
     return on, versions

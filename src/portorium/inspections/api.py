@@ -21,7 +21,6 @@ from portorium.auth.principal import Principal
 from portorium.context import ContextDep
 from portorium.db import SessionDep, utcnow
 from portorium.decisions.orm import Decision
-from portorium.decisions.service import instruction
 from portorium.declarations.models import Identifier
 from portorium.envelope import Envelope, page_meta
 from portorium.errors import OutsideOffice
@@ -31,6 +30,7 @@ from portorium.inspections.checks import problems
 from portorium.inspections.clock import active_time
 from portorium.inspections.commands import Command, decide
 from portorium.inspections.events import Paused, PendingEntered, PendingLeft, Resumed
+from portorium.inspections.instructing import followed
 from portorium.inspections.orm import Inspection
 from portorium.inspections.state import (
     InspectionState,
@@ -139,7 +139,7 @@ def inspection_out(session: Session, loaded: service.Loaded, principal: Principa
         report_id=state.report_id,
         active_seconds=int(active_time(state.clock, row.closed_at or utcnow()).total_seconds()),
         opening=state.opening,
-        decision=instruction(session, loaded.controlling),
+        decision=followed(session, loaded.controlling, row.declaration_id, row.declaration_version),
         draft=draft_of(state),
         problems=found,
         blockers=[problem for problem in found if problem.blocking],

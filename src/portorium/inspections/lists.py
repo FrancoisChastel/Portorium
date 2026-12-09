@@ -1,8 +1,9 @@
 """The lists of work: declarations waiting for an inspection, and inspections by status.
 
-A declaration waits when one of its decided versions has a control outcome (a control type other
-than its policy's default and other than ``none``) that no report covers, it has no inspection
-being drafted, and it was lodged at the office asked for. A report covers the version it inspected
+A declaration waits when one of its decided versions is controlled (its outcome is a control: a
+control type other than its policy's default and other than ``none``, and so was its own outcome
+before a standing held it, ADR 0015) and no report covers it, it has no inspection being drafted,
+and it was lodged at the office asked for. A report covers the version it inspected
 and every earlier one, so a declaration whose inspection is signed waits again when a version with
 a control outcome is decided after the version its last report inspected; "start next" then opens
 it as the next revision. It waits since its first controlled version not covered, oldest first,
@@ -18,7 +19,7 @@ list of an office (migration 0005).
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import (
     ColumnElement,
@@ -43,6 +44,8 @@ from portorium.inspections.orm import Inspection
 from portorium.reports.orm import InspectionReport
 
 ListStatus = Literal["waiting", "open", "paused", "pending_external"]
+UNHELD, STANDING = "unheld", "standing"
+"""The keys of a decision's result that a standing adds (ADR 0015)."""
 _DECIDED_UNDER = ("active", "superseded")
 Earlier = aliased(Decision, name="earlier")
 
@@ -55,11 +58,24 @@ def policies(session: Session) -> dict[int, PolicyDocument]:
     return {row.version: document_of(row) for row in rows}
 
 
+def _unheld_control_type(entity: type[Decision]) -> ColumnElement[str]:
+    """The control type before a standing held it: ``result.unheld``'s, or the outcome's when no
+    standing did (every decision stored before ADR 0015)."""
+    unheld: ColumnElement[str] = entity.result[(UNHELD, "control_type")].as_string()
+    return func.coalesce(unheld, entity.control_type)
+
+
 def _controlled(entity: type[Decision], known: dict[int, PolicyDocument]) -> ColumnElement[bool]:
-    """Decisions whose control type calls for an inspection under their own policy version.
+    """Decisions whose control type calls for an inspection under their own policy version, and
+    whose control type before a standing held them did too (``controlling.controlled``).
     ``control_type <> 'none'`` is stated literally, so the partial indexes apply."""
+    unheld = _unheld_control_type(entity)
     clauses = [
-        and_(entity.policy_version == version, entity.control_type.in_(controls))
+        and_(
+            entity.policy_version == version,
+            entity.control_type.in_(controls),
+            unheld.in_(controls),
+        )
         for version, document in known.items()
         if (controls := [code for code in document.control_types[1:] if code != NO_CONTROL])
     ]
@@ -180,18 +196,23 @@ def decisions_of(session: Session, declaration_ids: Iterable[str]) -> dict[str, 
     return found
 
 
+def _version(decision: Decision, known: dict[int, PolicyDocument]) -> Version:
+    result: Any = decision.result
+    unheld = result.get(UNHELD) if isinstance(result, dict) else None
+    return Version(
+        decision_id=decision.id,
+        version=decision.declaration_version,
+        decided_at=decision.decided_at,
+        channel=decision.channel,
+        control_type=decision.control_type,
+        policy=known[decision.policy_version],
+        unheld_control_type=unheld.get("control_type") if isinstance(unheld, dict) else None,
+        held=isinstance(result, dict) and result.get(STANDING) is not None,
+    )
+
+
 def versions(decisions: Iterable[Decision], known: dict[int, PolicyDocument]) -> list[Version]:
-    return [
-        Version(
-            decision_id=decision.id,
-            version=decision.declaration_version,
-            decided_at=decision.decided_at,
-            channel=decision.channel,
-            control_type=decision.control_type,
-            policy=known[decision.policy_version],
-        )
-        for decision in decisions
-    ]
+    return [_version(decision, known) for decision in decisions]
 
 
 def newest_version(session: Session, declaration_id: str) -> int | None:

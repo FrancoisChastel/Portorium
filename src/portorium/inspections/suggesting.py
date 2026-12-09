@@ -32,11 +32,11 @@ import httpx
 from sqlalchemy.orm import Session
 
 from portorium.auth.principal import Principal
-from portorium.decisions.service import instruction
 from portorium.errors import InspectionNotOpen, TooManySuggestions
 from portorium.inspections import service
 from portorium.inspections.commands import Context
 from portorium.inspections.events import SuggestionRecorded
+from portorium.inspections.instructing import covered, reasons_of
 from portorium.inspections.state import InspectionState, Suggestion
 from portorium.inspections.suggestions import checked_candidates, request_body
 from portorium.inspections.throttle import PerMinute
@@ -95,7 +95,8 @@ def _plugin(session: Session, settings: Settings) -> _Plugin:
 def _body(session: Session, loaded: service.Loaded, asked: Asked, request_id: str) -> bytes | None:
     state = loaded.state
     document = get_taxonomy(session, state.taxonomy_version).document
-    reasons = instruction(session, loaded.controlling).reasons
+    row = loaded.row
+    reasons = reasons_of(session, covered(session, row.declaration_id, row.declaration_version))
     return request_body(
         request_id,
         asked.text,
