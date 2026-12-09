@@ -275,13 +275,28 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   view. A client that read `result`, `baseline_channel` or `plugin_calls` as a verifier must read
   `reasons` and `services_unavailable` instead. Whoever needs the full view needs a role with
   `decisions:inspect`, such as `auditor`, and not the `verifier` role.
-- **`decisions:instruct` takes precedence over `decisions:inspect`.** A caller holding both, such as
-  an officer who is also a rule author, gets the officer view. Delegated tokens may carry
-  `decisions:instruct`.
-- **Upgrade note: give officer accounts only the `verifier` role.** Precedence covers the decision
-  routes only. Combined with `rule_author`, `rule_approver`, `risk_admin` or `auditor`, an account
-  can read rule versions, policies, the audit log or verification, and reconstruct the draw. See
-  `SECURITY.md`.
+- **`decisions:instruct` takes precedence over `decisions:inspect`** on every route that returns a
+  decision. Delegated tokens may carry `decisions:instruct`.
+- **Upgrade note: an account that combines `verifier` with any other role is refused.** That is
+  `verifier` with `integrator`, `rule_author`, `rule_approver`, `risk_admin` or `auditor`. Every
+  request such an account makes, and every request with a token it delegated before the upgrade,
+  gets `403 role_conflict`, whose message and `details` name the roles and permissions in
+  conflict. **The refusal covers everything the account does: one that combines an
+  administration role with the officer role loses its administration too,** and cannot use the
+  service to repair itself. Such an account could reconstruct the random draw the officer view
+  hides, or learn it by deciding declarations it made up (ADR 0014).
+  - **Before upgrading, find these accounts in the identity provider and split them:** an officer
+    account with `verifier` alone, and a separate account for the other role, for those who need
+    it. If one is refused after the upgrade, the fix is in the identity provider (remove a role or
+    create the second account, then sign in again); with development sign-in, mint a new token
+    without one of the roles.
+  - No role is dropped silently. Each refusal is one `access_denied` warning in the access log,
+    with code `role_conflict`, the subject, the roles and the permissions.
+  - The rule is on permissions: `decisions:instruct` with any of `decisions:create`,
+    `decisions:inspect`, `decisions:verify`, `rules:read`, `rules:write`, `rules:approve`,
+    `rules:pause`, `policies:read`, `policies:write`, `policies:approve` or `audit:read`.
+    Combinations without `verifier` are unaffected. `portorium dev-token` refuses to mint a
+    refused role set. See `SECURITY.md`.
 - The quickstart's officer reads the officer view, and the auditor shows the random draw.
 - The signal request sent to plugins includes `declaration.documents`. This is an additive change
   within plugin contract version 1; plugins must ignore request fields they do not read.

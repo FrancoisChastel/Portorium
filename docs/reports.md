@@ -309,9 +309,10 @@ in "start next"; it is opened directly.
   signals of each declaration's latest report signed by `as_of` (now by default; a time with its
   zone), oldest signed first: `report_id`, `declaration_id`, `declaration_version`, `office`,
   `signed_at`, `category` and `note`. A signal a revision removed is no longer listed from that
-  revision's signing on. It needs `rules:read` and is refused to anyone holding
-  `decisions:instruct`, that is to officers whatever other roles they hold, and to the tokens
-  they delegate. A token that names an office sees that office's signals.
+  revision's signing on. It needs `rules:read`, which no officer's account may hold (such an
+  account is refused with `403 role_conflict`), and is refused to anyone holding
+  `decisions:instruct` in any case, and to the tokens officers delegate. A token that names an
+  office sees that office's signals.
 
 ## API
 

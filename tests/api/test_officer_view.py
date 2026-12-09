@@ -2,14 +2,13 @@
 
 It tells the officer what to check: the outcome, the rule hits and met signal thresholds, and the
 services that failed. Nothing in it may depend on whether the random control group selected the
-declaration. Two exposures are accepted and documented, and pinned here so that a change to them
-is deliberate:
+declaration. One exposure is accepted and documented, and pinned here so that a change to it is
+deliberate: an outcome stricter than its reasons would usually give, such as a controlled
+declaration with no reason, can be inferred to be a random check.
 
-- an outcome stricter than its reasons would usually give, such as a controlled declaration with
-  no reason, can be inferred to be a random check;
-- an officer who also holds a role that reads rules, policies, the audit log or verification can
-  reconstruct the baseline there. The control is a separate officer account with only the
-  ``verifier`` role.
+The routes that read rules, policies, the audit log or verification would let an officer
+reconstruct the baseline. A plain officer reaches none of them, and an account that combines the
+officer role with one that does is refused (``tests/api/test_role_conflicts.py``).
 """
 
 from __future__ import annotations
@@ -27,6 +26,7 @@ from tests.conftest import FakePluginHosts, build_app
 from tests.factories import SEED, SEED_ID, declaration_payload
 from tests.golden.snapshot import load_tables, read_snapshot, snapshot_paths
 from tests.support import (
+    ADMIN,
     AUDITOR,
     INSPECTING_CONNECTOR,
     INTEGRATOR,
@@ -36,13 +36,13 @@ from tests.support import (
     bearer,
     data,
     enabled_plugin,
+    error,
     make_settings,
 )
 
 RATE = 0.3
 RANDOM = {"default_rate": RATE, "channel": "orange", "control_type": "documentary"}
 """The random outcome equals the default rule's recommendation, so a selection changes nothing."""
-DECIDING_OFFICER = bearer("officer-connector", "integrator", "verifier")
 DENIED = (
     "baseline",
     "basis",
@@ -166,12 +166,14 @@ def test_officer_views_do_not_differ_when_only_the_random_draw_differs(
     _setup(client, plugin_hosts)
     ids = (next(_declaration_ids(selected=True)), next(_declaration_ids(selected=False)))
     created = [
-        client.post(
-            "/v1/decisions", json=declaration_payload(declaration_id=one), headers=DECIDING_OFFICER
+        data(
+            client.post(
+                "/v1/decisions", json=declaration_payload(declaration_id=one), headers=INTEGRATOR
+            )
         )
         for one in ids
     ]
-    views = [data(response) for response in created]
+    views = [data(client.get(f"/v1/decisions/{one['id']}", headers=VERIFIER)) for one in created]
     full = [
         data(client.get(f"/v1/decisions/{view['id']}", headers=INSPECTING_CONNECTOR))
         for view in views
@@ -180,7 +182,6 @@ def test_officer_views_do_not_differ_when_only_the_random_draw_differs(
     assert [(one["channel"], one["baseline_channel"]) for one in full] == [("orange", "orange")] * 2
 
     responses = {
-        "create": created,
         "get": [client.get(f"/v1/decisions/{view['id']}", headers=VERIFIER) for view in views],
         "list": [
             client.get("/v1/decisions", params={"declaration_id": one}, headers=VERIFIER)
@@ -230,21 +231,13 @@ def test_no_officer_facing_key_names_anything_about_selection(
     enabled_plugin(client, **ASSISTANT)
     selected_id = next(_declaration_ids(selected=True))
     payload = declaration_payload(declaration_id=selected_id)
-    officers = [
-        VERIFIER,
-        bearer("officer", "verifier", "rule_author"),
-        bearer("officer", "verifier", "auditor"),
-        bearer("officer", "verifier", "risk_admin"),
-        _delegated(client, "verifier"),
-        _delegated(client, "verifier", "rule_author"),
-    ]
+    officers = [VERIFIER, _delegated(client, "verifier")]
 
-    created = client.post("/v1/decisions", json=payload, headers=DECIDING_OFFICER)
-    replayed = client.post("/v1/decisions", json=payload, headers=DECIDING_OFFICER)
+    created = client.post("/v1/decisions", json=payload, headers=INTEGRATOR)
     decision_id = data(created)["id"]
     draw = data(client.get(f"/v1/decisions/{decision_id}", headers=AUDITOR))["result"]["random"]
     assert (draw["selected"], draw["seed_id"], draw["segment"]) == (True, SEED_ID, "NBO:import")
-    responses = [created, replayed]
+    responses = []
     for headers in officers:
         responses.append(client.get(f"/v1/decisions/{decision_id}", headers=headers))
         responses.append(
@@ -252,7 +245,7 @@ def test_no_officer_facing_key_names_anything_about_selection(
         )
 
     for response in responses:
-        assert response.status_code in (200, 201), response.text
+        assert response.status_code == 200, response.text
         leaked = {key for key in _keys(data(response)) for term in DENIED if term in key}
         assert leaked == set()
         values = list(_leaves(data(response)))
@@ -299,23 +292,9 @@ def test_every_decision_stored_by_an_earlier_release_has_reasons_that_match_its_
     assert layers == {"default", "rules", "signals"}
 
 
-# --- A known exposure: officers who hold another role --------------------------------------
+# --- The routes that would reveal the draw -------------------------------------------------
 
-DOORS = ("rule version", "active policy", "audit log", "verification")
-RULES_AND_POLICY = {"rule version", "active policy"}
-EXPOSURE = [
-    (("verifier",), False, set()),
-    (("verifier",), True, set()),
-    (("verifier", "rule_author"), False, RULES_AND_POLICY),
-    (("verifier", "rule_approver"), False, RULES_AND_POLICY),
-    (("verifier", "auditor"), False, set(DOORS)),
-    (("verifier", "risk_admin"), False, set(DOORS)),
-    (("verifier", "rule_author"), True, RULES_AND_POLICY),
-    (("verifier", "auditor"), True, RULES_AND_POLICY),
-    (("verifier", "risk_admin"), True, RULES_AND_POLICY),
-]
-"""Which routes outside the decision routes each officer can reach. A delegated token never
-reaches more than its user: a plain officer's token reaches none of them."""
+CONFLICTING_ROLES = ("rule_author", "rule_approver", "risk_admin", "auditor")
 
 
 @pytest.fixture
@@ -331,7 +310,8 @@ def raised(client: TestClient) -> dict[str, Any]:
     return decision
 
 
-def _doors(decision: dict[str, Any], reason: dict[str, Any]) -> dict[str, tuple[str, str]]:
+def _doors(client: TestClient, decision: dict[str, Any]) -> dict[str, tuple[str, str]]:
+    (reason,) = data(client.get(f"/v1/decisions/{decision['id']}", headers=VERIFIER))["reasons"]
     return {
         "rule version": ("GET", f"/v1/rules/{reason['rule_id']}/versions/{reason['version']}"),
         "active policy": ("GET", "/v1/policies/active"),
@@ -340,45 +320,52 @@ def _doors(decision: dict[str, Any], reason: dict[str, Any]) -> dict[str, tuple[
     }
 
 
-@pytest.mark.parametrize(
-    ("roles", "delegated", "reachable"),
-    EXPOSURE,
-    ids=[("delegated-" if d else "") + "+".join(r) for r, d, _ in EXPOSURE],
-)
-def test_known_exposure_officer_with_another_role_reaches_routes_that_reveal_the_draw(
-    client: TestClient,
-    raised: dict[str, Any],
-    roles: tuple[str, ...],
-    delegated: bool,
-    reachable: set[str],
+def _codes(
+    client: TestClient, requests: list[tuple[str, str]], headers: dict[str, str]
+) -> set[tuple[int, str]]:
+    """The status and error code of each request, which must all be refused."""
+    responses = [client.request(method, path, headers=headers) for method, path in requests]
+    return {(response.status_code, error(response)["code"]) for response in responses}
+
+
+@pytest.mark.parametrize("delegated", [False, True], ids=["officer", "delegated"])
+def test_a_plain_officer_reaches_no_route_that_reveals_the_draw(
+    client: TestClient, raised: dict[str, Any], delegated: bool
 ) -> None:
     enabled_plugin(client, **ASSISTANT)
-    headers = _delegated(client, *roles) if delegated else bearer("officer", *roles)
+    headers = _delegated(client, "verifier") if delegated else VERIFIER
 
     view = data(client.get(f"/v1/decisions/{raised['id']}", headers=headers))
-    (reason,) = view["reasons"]
-    statuses = {
-        door: client.request(method, path, headers=headers).status_code
-        for door, (method, path) in _doors(raised, reason).items()
-    }
+    codes = _codes(client, list(_doors(client, raised).values()), headers)
 
     assert "result" not in view
-    assert {door for door, status in statuses.items() if status == 200} == reachable
-    assert {status for door, status in statuses.items() if door not in reachable} <= {403}
+    assert codes == {(403, "forbidden")}
 
 
-def test_known_exposure_those_routes_let_an_officer_reconstruct_the_baseline(
+@pytest.mark.parametrize("role", CONFLICTING_ROLES)
+def test_an_officer_account_with_a_role_that_reads_the_draw_is_refused_everywhere(
+    client: TestClient, raised: dict[str, Any], role: str
+) -> None:
+    """Formerly an accepted exposure: such an account reached these routes."""
+    headers = bearer("officer", "verifier", role)
+    decision = ("GET", f"/v1/decisions/{raised['id']}")
+
+    codes = _codes(client, [decision, *_doors(client, raised).values()], headers)
+
+    assert codes == {(403, "role_conflict")}
+
+
+def test_those_routes_let_whoever_reads_them_reconstruct_the_baseline(
     client: TestClient, raised: dict[str, Any]
 ) -> None:
-    """What account separation protects: with every route open, the officer view's silence
-    about the draw is undone."""
-    headers = bearer("officer", "verifier", "risk_admin")
-    view = data(client.get(f"/v1/decisions/{raised['id']}", headers=headers))
-    doors = _doors(raised, view["reasons"][0])
+    """Why the roles may not be combined: what the officer view leaves out, a risk
+    administrator reads there."""
+    view = data(client.get(f"/v1/decisions/{raised['id']}", headers=VERIFIER))
+    doors = _doors(client, raised)
 
-    rule = data(client.request(*doors["rule version"], headers=headers))
-    policy = data(client.request(*doors["active policy"], headers=headers))
-    (entry,) = data(client.request(*doors["audit log"], headers=headers))
+    rule = data(client.request(*doors["rule version"], headers=ADMIN))
+    policy = data(client.request(*doors["active policy"], headers=ADMIN))
+    (entry,) = data(client.request(*doors["audit log"], headers=ADMIN))
 
     assert (view["channel"], view["control_type"]) == ("red", "physical")
     assert (rule["channel"], rule["control_type"]) == ("orange", "documentary")

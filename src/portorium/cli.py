@@ -10,8 +10,10 @@ import uvicorn
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from portorium.auth.tokens import issue_dev_token
+from portorium.auth.principal import Principal
+from portorium.auth.tokens import issue_dev_token, refuse_conflicting_roles
 from portorium.db import create_db_engine
+from portorium.errors import RoleConflict
 from portorium.index.service import backfill_missing
 from portorium.logging_config import configure_logging
 from portorium.main import create_app
@@ -50,7 +52,11 @@ def _dev_token(args: argparse.Namespace) -> int:
     settings = _load_settings()
     roles = [role for part in args.roles.split(",") if (role := part.strip())]
     try:
+        # A token the API would refuse on every route is not minted.
+        refuse_conflicting_roles(Principal(args.sub, frozenset(roles)))
         token = issue_dev_token(settings, args.sub, roles, args.ttl, office=args.office)
+    except RoleConflict as refusal:
+        raise SystemExit(refusal.message) from None
     except ValueError as error:
         raise SystemExit(str(error)) from None
     sys.stdout.write(token + "\n")

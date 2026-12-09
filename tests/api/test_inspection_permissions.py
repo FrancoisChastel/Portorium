@@ -1,7 +1,7 @@
 """Who may record and who may read inspections, for every route and combination of roles.
 
-Writing needs ``outcomes:record``: officers (``verifier``) only, whatever else they hold, and never
-through a delegated token. Reading needs ``outcomes:read``, which every role but the integrator has,
+Writing needs ``outcomes:record``: officers (``verifier``) only, and never through a delegated
+token. Reading needs ``outcomes:read``, which every role but the integrator has,
 and a delegated token too.
 """
 
@@ -75,11 +75,7 @@ ROLES: list[tuple[tuple[str, ...], bool, bool, bool]] = [
     (("rule_approver",), False, False, True),
     (("risk_admin",), False, False, True),
     (("auditor",), False, False, True),
-    (("verifier", "auditor"), False, True, True),
-    (("verifier", "risk_admin"), False, True, True),
-    (("integrator", "verifier"), False, True, True),
     (("verifier",), True, False, True),
-    (("verifier", "risk_admin"), True, False, True),
     (("rule_author",), True, False, True),
 ]
 IDS = [("delegated-" if d else "") + "+".join(r) for r, d, _, _ in ROLES]
