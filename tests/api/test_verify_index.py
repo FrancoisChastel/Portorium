@@ -244,10 +244,10 @@ def test_failure_while_writing_the_index_rolls_the_decision_back(
 
 
 def _changed_derivation(version: int) -> Derivation:
-    """Version 1 with another basis layer, standing in for a later change to the derivation."""
+    """Version 2 with another basis layer, standing in for a later change to the derivation."""
 
     def derive(decision: rows.StoredDecision, thresholds: Sequence[SignalThreshold]) -> IndexRows:
-        first = rows.DERIVATIONS[1](decision, thresholds)
+        first = rows.DERIVATIONS[2](decision, thresholds)
         fact = dataclasses.replace(first.fact, basis_layer="changed", index_version=version)
         return dataclasses.replace(first, fact=fact)
 
@@ -258,8 +258,8 @@ def test_decision_keeps_verifying_with_the_index_version_it_was_written_with(
     client: TestClient, plugin_hosts: FakePluginHosts, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     earlier = _flagged(client, plugin_hosts)
-    monkeypatch.setitem(rows.DERIVATIONS, 2, _changed_derivation(2))
-    monkeypatch.setattr(rows, "INDEX_VERSION", 2)
+    monkeypatch.setitem(rows.DERIVATIONS, 3, _changed_derivation(3))
+    monkeypatch.setattr(rows, "INDEX_VERSION", 3)
 
     later = _decide(client, declaration_id="D-LATER")
 
@@ -269,13 +269,13 @@ def test_decision_keeps_verifying_with_the_index_version_it_was_written_with(
     )
     assert earlier_fact is not None
     assert later_fact is not None
-    assert (earlier_fact.index_version, later_fact.index_version) == (1, 2)
+    assert (earlier_fact.index_version, later_fact.index_version) == (2, 3)
     assert later_fact.basis_layer == "changed"
     for decision in (earlier, later):
         assert _verify(client, decision["id"]) == {"status": "reproduced", "differences": []}
 
 
-@pytest.mark.parametrize("claimed", [2, 7], ids=["another-known-version", "unknown-version"])
+@pytest.mark.parametrize("claimed", [3, 7], ids=["another-known-version", "unknown-version"])
 def test_fact_claiming_another_index_version_is_a_mismatch(
     client: TestClient,
     plugin_hosts: FakePluginHosts,
@@ -284,7 +284,7 @@ def test_fact_claiming_another_index_version_is_a_mismatch(
     claimed: int,
 ) -> None:
     created = _flagged(client, plugin_hosts)
-    monkeypatch.setitem(rows.DERIVATIONS, 2, _changed_derivation(2))
+    monkeypatch.setitem(rows.DERIVATIONS, 3, _changed_derivation(3))
     with tampering(db):
         db.execute(
             update(DecisionFact)

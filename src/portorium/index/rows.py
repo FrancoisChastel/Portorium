@@ -9,6 +9,10 @@ The derivation is versioned. A fact records the ``index_version`` it was derived
 verification derives it again with that version, so a later change to the derivation adds a
 version instead of turning every earlier decision into a mismatch.
 
+- Version 1: the rows of 0.1 (migration 0004).
+- Version 2 adds ``standing_since_version`` to the fact: the version the control of a decision held
+  at its standing stands since (ADR 0015), ``None`` without a standing. Version 1 leaves it empty.
+
 This module is pure: no database, no clock, no state.
 """
 
@@ -24,8 +28,10 @@ from pydantic import BaseModel, ConfigDict
 from portorium.canonical import digest
 from portorium.decisions.policy import SignalThreshold
 
-INDEX_VERSION = 1
+INDEX_VERSION = 2
 """The derivation new index rows follow."""
+_STANDING_SINCE = 2
+"""The first index version that records a decision's standing."""
 
 
 class StoredDecision(Protocol):
@@ -78,6 +84,10 @@ class _Hit(_Read):
     mandatory: bool
 
 
+class _Standing(_Read):
+    since_version: int
+
+
 class _Result(_Read):
     outcome: _Outcome
     baseline: _Outcome
@@ -86,6 +96,7 @@ class _Result(_Read):
     rule_hits: list[_Hit]
     signals: dict[str, float]
     unavailable_signals: list[str]
+    standing: _Standing | None = None
 
 
 class _Call(_Read):
@@ -123,6 +134,8 @@ class FactRow:
     control_type: str
     basis_layer: str
     index_version: int
+    standing_since_version: int | None = None
+    """Since index version 2: the version a standing holds the control since (ADR 0015)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,7 +179,9 @@ def rule_set_of(evaluated_rules: Sequence[Mapping[str, Any]]) -> RuleSetRow:
     return RuleSetRow(id=digest(rules), rules=rules)
 
 
-def _fact(decision: StoredDecision, result: _Result, rule_set_id: str) -> FactRow:
+def _fact(decision: StoredDecision, result: _Result, rule_set_id: str, version: int) -> FactRow:
+    """The fact by index version ``version``: 1 records no standing."""
+    standing = result.standing if version >= _STANDING_SINCE else None
     return FactRow(
         decision_id=decision.id,
         declaration_id=decision.declaration_id,
@@ -182,7 +197,8 @@ def _fact(decision: StoredDecision, result: _Result, rule_set_id: str) -> FactRo
         channel=result.outcome.channel,
         control_type=result.outcome.control_type,
         basis_layer=result.basis.layer,
-        index_version=1,
+        index_version=version,
+        standing_since_version=None if standing is None else standing.since_version,
     )
 
 
@@ -220,14 +236,16 @@ def _signal_scores(
     )
 
 
-def _rows_v1(decision: StoredDecision, thresholds: Sequence[SignalThreshold]) -> IndexRows:
+def _rows(
+    decision: StoredDecision, thresholds: Sequence[SignalThreshold], version: int
+) -> IndexRows:
     result = _Result.model_validate(decision.result)
     calls = [_Call.model_validate(call) for call in decision.plugin_calls]
     rule_set = rule_set_of(decision.evaluated_rules)
     hits = sorted(result.rule_hits, key=lambda hit: (hit.rule_id, hit.version))
     return IndexRows(
         rule_set=rule_set,
-        fact=_fact(decision, result, rule_set.id),
+        fact=_fact(decision, result, rule_set.id, version),
         rule_hits=tuple(
             RuleHitRow(
                 decision_id=decision.id,
@@ -243,8 +261,16 @@ def _rows_v1(decision: StoredDecision, thresholds: Sequence[SignalThreshold]) ->
     )
 
 
+def _rows_v1(decision: StoredDecision, thresholds: Sequence[SignalThreshold]) -> IndexRows:
+    return _rows(decision, thresholds, 1)
+
+
+def _rows_v2(decision: StoredDecision, thresholds: Sequence[SignalThreshold]) -> IndexRows:
+    return _rows(decision, thresholds, 2)
+
+
 Derivation = Callable[[StoredDecision, Sequence[SignalThreshold]], IndexRows]
-DERIVATIONS: dict[int, Derivation] = {1: _rows_v1}
+DERIVATIONS: dict[int, Derivation] = {1: _rows_v1, 2: _rows_v2}
 
 
 def index_rows(

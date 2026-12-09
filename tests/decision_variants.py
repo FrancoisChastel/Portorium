@@ -14,10 +14,11 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from portorium.decisions.engine import decide
+from portorium.decisions.engine import decide, hold
 from portorium.decisions.orm import Decision
 from portorium.decisions.policy import PolicyDocument
 from portorium.decisions.policy_orm import PolicyVersion
+from portorium.decisions.standing import Standing
 from portorium.declarations.models import Declaration
 from portorium.index.service import write_index
 from portorium.plugins.client import CallStatus, PluginCall
@@ -72,11 +73,15 @@ def stored_decision(
     calls: Sequence[PluginCall] = (),
     policy_version: int = BASE_POLICY,
     decided_at: datetime = DECIDED_AT,
+    standing: Standing | None = None,
 ) -> Decision:
-    """A decision row as the service stores it, taken by the engine on these inputs."""
+    """A decision row as the service stores it, taken by the engine on these inputs and held at
+    ``standing``."""
     subject = subject or declaration()
     document = PolicyDocument.model_validate(VARIANT_POLICIES[policy_version])
-    result = decide(subject, rules, signals or {}, document, SEED, SEED_ID)
+    result = hold(
+        decide(subject, rules, signals or {}, document, SEED, SEED_ID), standing, document
+    )
     return Decision(
         id=decision_id,
         declaration_id=subject.declaration_id,
