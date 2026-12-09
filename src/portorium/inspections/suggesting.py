@@ -10,7 +10,9 @@ the plugin (ADR 0009):
 2. it builds the request from the inspection: the findings list it was opened with, the
    snapshot's lines and the reasons of the officer view (``suggestions``);
 3. it ends the read transaction, so no database connection is held while the plugin answers, as
-   for a decision, and calls the plugin with a service token;
+   for a decision, and calls the plugin with a service token. A request that would exceed the
+   plugin's cap even with the declaration's first lines only is not sent, and is recorded as an
+   ``error``, ``request_too_large``;
 4. it checks the answer against that findings list and appends one ``suggestion_recorded`` event
    under the ``expected_sequence`` the client gave. A call that failed, or a plugin that could not
    be called, is recorded too, with its status and no candidates.
@@ -21,7 +23,6 @@ If the inspection changed while the plugin answered, the write is refused like a
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -35,7 +36,7 @@ from portorium.inspections import service
 from portorium.inspections.commands import Context
 from portorium.inspections.events import SuggestionRecorded
 from portorium.inspections.state import InspectionState, Suggestion
-from portorium.inspections.suggestions import checked_candidates, suggestion_request
+from portorium.inspections.suggestions import checked_candidates, request_body
 from portorium.outcomes.taxonomy_service import get_taxonomy
 from portorium.plugins.contract import PluginManifest
 from portorium.plugins.service import (
@@ -46,6 +47,9 @@ from portorium.plugins.service import (
 )
 from portorium.plugins.suggest import SuggestionCall, ask_for_suggestions
 from portorium.settings import Settings
+
+REQUEST_TOO_LARGE = "request_too_large"
+"""The request would exceed the plugin's cap even with the first lines only: it is not sent."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,11 +88,11 @@ def _plugin(session: Session, settings: Settings) -> _Plugin:
     return _Plugin(plugin.id, manifest.version, manifest)
 
 
-def _body(session: Session, loaded: service.Loaded, asked: Asked, request_id: str) -> bytes:
+def _body(session: Session, loaded: service.Loaded, asked: Asked, request_id: str) -> bytes | None:
     state = loaded.state
     document = get_taxonomy(session, state.taxonomy_version).document
     reasons = instruction(session, loaded.controlling).reasons
-    body = suggestion_request(
+    return request_body(
         request_id,
         asked.text,
         asked.locale,
@@ -96,12 +100,13 @@ def _body(session: Session, loaded: service.Loaded, asked: Asked, request_id: st
         loaded.context.snapshot,
         reasons,
     )
-    return json.dumps(body, separators=(",", ":")).encode("utf-8")
 
 
-def _call(plugin: _Plugin, body: bytes, runtime: SuggestRuntime) -> SuggestionCall:
+def _call(plugin: _Plugin, body: bytes | None, runtime: SuggestRuntime) -> SuggestionCall:
     if plugin.manifest is None:
         return SuggestionCall("error", 0, error=plugin.problem)
+    if body is None:
+        return SuggestionCall("error", 0, error=REQUEST_TOO_LARGE)
     token = runtime.issue_service_token(plugin.id)
     return ask_for_suggestions(runtime.http, plugin.manifest, body, token)
 

@@ -3,8 +3,10 @@
 ``suggestion_request`` builds the request from the inspection alone: the officer's text and
 locale, the whole findings list the inspection was opened with and its ``document_sha256``, the
 snapshot's lines under the names of the canonical ``LineItem``, and the reasons of the officer view
-of the controlling decision, each reduced to its kind and its title or signal. Nothing that
-depends on the random draw is in the officer view (ADR 0013), and nothing else is sent.
+of the controlling decision, each reduced to its kind and its title or signal, within the limits
+the plugin reads. Nothing that depends on the random draw is in the officer view (ADR 0013), and
+nothing else is sent. ``request_body`` encodes it as UTF-8 JSON within the plugin's cap: with every
+line, else with the first ``TRIMMED_LINES``, else not at all.
 
 ``checked_candidates`` checks each candidate of the answer against that findings list, as
 proposals of signal providers are checked when an inspection opens (``fitting``): a candidate of a
@@ -18,6 +20,7 @@ Pure: values in, values out.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -48,6 +51,15 @@ CONTEXT_LINE_FIELDS: set[str] = {
     "unit",
 }
 """What the plugin is told of each line, by the names of the canonical ``LineItem``."""
+MAX_REQUEST_BYTES = 2 * 1024 * 1024
+"""The largest body the text-to-finding plugin accepts: its contract caps the request at 2 MB
+(2 MiB; above it the plugin answers ``413 payload_too_large``). See ``docs/plugins.md``."""
+TRIMMED_LINES = 20
+"""The lines sent when the whole declaration would not fit: the first ones, as many as the
+plugin's model reads at most."""
+MAX_REASONS = 100
+MAX_REASON_TEXT = 200
+"""The plugin reads at most 100 reasons, each title or signal at most 200 characters."""
 _CANDIDATE: TypeAdapter[CandidateIn] = TypeAdapter(CandidateIn)
 _TYPE: TypeAdapter[str] = TypeAdapter(ProposedType)
 _TERM: TypeAdapter[str] = TypeAdapter(ShortText)
@@ -55,8 +67,8 @@ _TERM: TypeAdapter[str] = TypeAdapter(ShortText)
 
 def _reason(reason: Reason) -> dict[str, str]:
     if isinstance(reason, RuleReason):
-        return {"kind": "rule", "title": reason.title}
-    return {"kind": "signal", "signal": reason.signal}
+        return {"kind": "rule", "title": reason.title[:MAX_REASON_TEXT]}
+    return {"kind": "signal", "signal": reason.signal[:MAX_REASON_TEXT]}
 
 
 def suggestion_request(
@@ -66,9 +78,12 @@ def suggestion_request(
     findings_list: tuple[int, Mapping[str, Any]],
     snapshot: Declaration,
     reasons: Sequence[Reason],
+    *,
+    max_lines: int | None = None,
 ) -> dict[str, Any]:
     """The body of ``POST /v1/findings/suggest``. ``findings_list`` is the version the inspection
-    was opened with and its document as stored, which the hash is computed over."""
+    was opened with and its document as stored, which the hash is computed over. The reasons are
+    the first ``MAX_REASONS``, in the officer view's order; ``max_lines`` keeps the first lines."""
     version, document = findings_list
     return {
         "contract_version": CONTRACT_VERSION,
@@ -79,11 +94,33 @@ def suggestion_request(
         "context": {
             "lines": [
                 line.model_dump(mode="json", include=CONTEXT_LINE_FIELDS, exclude_none=True)
-                for line in snapshot.line_items
+                for line in snapshot.line_items[:max_lines]
             ],
-            "reasons": [_reason(reason) for reason in reasons],
+            "reasons": [_reason(reason) for reason in reasons[:MAX_REASONS]],
         },
     }
+
+
+def request_body(
+    request_id: str,
+    text: str,
+    locale: str,
+    findings_list: tuple[int, Mapping[str, Any]],
+    snapshot: Declaration,
+    reasons: Sequence[Reason],
+) -> bytes | None:
+    """The request as UTF-8 JSON, at most ``MAX_REQUEST_BYTES``: with every line, else with the
+    first ``TRIMMED_LINES``, else ``None``. Not escaping non-ASCII characters keeps a findings list
+    in Arabic or Russian near its own size; the hash is the digest of the document, whatever the
+    encoding on the wire."""
+    for max_lines in (None, TRIMMED_LINES):
+        body = suggestion_request(
+            request_id, text, locale, findings_list, snapshot, reasons, max_lines=max_lines
+        )
+        encoded = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        if len(encoded) <= MAX_REQUEST_BYTES:
+            return encoded
+    return None
 
 
 def _named(raw: JsonValue) -> str | None:

@@ -259,10 +259,17 @@ core calls it only for `POST /v1/inspections/{id}/suggest`.
 | `findings_list.document` | That version's whole document, as the core stores it. The plugin's service token cannot read the core, so the list travels with every request |
 | `findings_list.sha256` | The core's `document_sha256` of that document: the SHA-256 of its canonical JSON (`json.dumps(document, sort_keys=True, separators=(",", ":"))`, ASCII escaping), as `GET /v1/taxonomies` gives it |
 | `context.lines[]` | The snapshot's lines, under the names of the canonical `LineItem`: `line_no`, `hs_code`, `description`, `customs_value`, `gross_weight_kg`, `origin_country`, `quantity`, `unit`. Amounts are decimal strings; a field the line does not have is left out |
-| `context.reasons[]` | The reasons of the **officer view** of the decision the inspection follows, each reduced to its `kind` and its rule's `title` or its `signal`. Never the baseline, the basis, the draw, a rule id, a trigger, a score or a recommendation (ADR 0013) |
+| `context.reasons[]` | The reasons of the **officer view** of the decision the inspection follows, each reduced to its `kind` and its rule's `title` or its `signal`: the first 100 in the officer view's order, each text cut to 200 characters, as the plugin reads them. Never the baseline, the basis, the draw, a rule id, a trigger, a score or a recommendation (ADR 0013) |
 
-Nothing else is sent. The plugin must ignore request fields it does not read; the plugin we
-integrate with caps the body at 2 MB.
+Nothing else is sent. The plugin must ignore request fields it does not read.
+
+**Size.** The body is UTF-8 JSON, without escaping non-ASCII characters, so a findings list in
+Arabic or Russian travels near its own size; the hash is computed over the document, whatever the
+encoding. The plugin caps the body at 2 MB (2 MiB), and so does the core (`MAX_REQUEST_BYTES`):
+when the whole declaration would not fit, only its first 20 lines are sent (as many as the
+plugin's model reads); when even that would not fit, nothing is sent and the suggestion is recorded
+as an `error`, `request_too_large`. The example findings list is about 100 kB, and with it a
+declaration of 999 lines with 400-character descriptions still fits whole.
 
 **The answer.**
 

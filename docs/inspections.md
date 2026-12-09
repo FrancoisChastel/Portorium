@@ -279,7 +279,8 @@ Authorization: Bearer <officer token>
 - **A failed call is recorded too,** and answered `200` with no candidates and its `status`, so the
   console can say there is no suggestion. A plugin that could not be called (its host left the
   allowlist, or its stored manifest no longer validates) is recorded the same way, with status
-  `error` and the reason.
+  `error` and the reason, and so is a request too large for the plugin even with the
+  declaration's first 20 lines (`request_too_large`).
 - **The answer** is `{"sequence", "suggestion"}`: the inspection's new last event, and the
   suggestion as recorded. If the inspection changed while the plugin answered, the write is refused
   like any other (`409 inspection_changed`) and that exchange is not recorded; the client reloads

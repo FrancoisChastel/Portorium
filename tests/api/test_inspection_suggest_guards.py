@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from portorium.inspections import suggestions
 from portorium.plugins.orm import Plugin
 from tests.conftest import FakePluginHosts
 from tests.inspections_support import (
@@ -114,6 +115,26 @@ def test_a_plugin_whose_stored_manifest_no_longer_validates_is_not_called(
 
     assert (suggestion["status"], suggestion["error"]) == ("error", "invalid_manifest")
     assert fake.seen == []
+
+
+def test_a_request_too_large_for_the_plugin_is_recorded_and_not_sent(
+    client: TestClient,
+    plugin_hosts: FakePluginHosts,
+    inspection: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = suggester(client, plugin_hosts)
+    monkeypatch.setattr(suggestions, "MAX_REQUEST_BYTES", 1000)
+
+    suggestion = data(ask(client, inspection))["suggestion"]
+
+    assert fake.seen == []
+    assert (suggestion["status"], suggestion["error"], suggestion["candidates"]) == (
+        "error",
+        "request_too_large",
+        [],
+    )
+    assert events(client, inspection)[-1]["kind"] == "suggestion_recorded"
 
 
 @pytest.mark.parametrize(
