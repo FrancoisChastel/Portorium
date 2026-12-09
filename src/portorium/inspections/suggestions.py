@@ -12,8 +12,9 @@ line, else with the first ``TRIMMED_LINES``, else not at all.
 proposals of signal providers are checked when an inspection opens (``fitting``): a candidate of a
 type the list does not have, or that does not have the contract's shape, is dropped; so are its
 line when the declaration has no such line or the type is not about one, its pre-filled values for
-fields the type does not declare or that do not fit, and matched terms that are not plain text.
-Everything dropped is noted with the candidate's position.
+fields the type does not declare or that do not fit, matched terms that are not plain text of at
+most 200 characters, and the terms after the twentieth. Everything dropped is noted with the
+candidate's position.
 
 Pure: values in, values out.
 """
@@ -22,7 +23,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
@@ -35,10 +36,10 @@ from portorium.inspections.state import (
     SuggestionDrop,
     SuggestionDropReason,
 )
-from portorium.inspections.values import ShortText
+from portorium.localized import SingleLine, bounded
 from portorium.outcomes.taxonomy import LINE_NO, FindingType, TaxonomyDocument
 from portorium.plugins.contract import CONTRACT_VERSION, ProposedType
-from portorium.plugins.suggest import CandidateIn
+from portorium.plugins.suggest import MAX_MATCHED_TERMS, MAX_TERM_LENGTH, CandidateIn
 
 CONTEXT_LINE_FIELDS: set[str] = {
     "line_no",
@@ -62,7 +63,7 @@ MAX_REASON_TEXT = 200
 """The plugin reads at most 100 reasons, each title or signal at most 200 characters."""
 _CANDIDATE: TypeAdapter[CandidateIn] = TypeAdapter(CandidateIn)
 _TYPE: TypeAdapter[str] = TypeAdapter(ProposedType)
-_TERM: TypeAdapter[str] = TypeAdapter(ShortText)
+_TERM: TypeAdapter[str] = TypeAdapter(Annotated[str, bounded(MAX_TERM_LENGTH), SingleLine])
 
 
 def _reason(reason: Reason) -> dict[str, str]:
@@ -151,9 +152,12 @@ def _fitted(
     losses = [] if line_problem is None else [drop(LINE_NO, line_problem)]
     prefill, lost = fitted_prefill(kind, parsed.prefill)
     losses.extend(drop(name, reason) for name, reason in lost)
-    terms = [term for term in parsed.matched_terms if _plain(term)]
-    invalid_terms = len(parsed.matched_terms) - len(terms)
+    considered = parsed.matched_terms[:MAX_MATCHED_TERMS]
+    terms = [term for term in considered if _plain(term)]
+    invalid_terms = len(considered) - len(terms)
     losses.extend(drop("matched_terms", "invalid_value") for _ in range(invalid_terms))
+    if len(parsed.matched_terms) > MAX_MATCHED_TERMS:
+        losses.append(drop("matched_terms", "invalid_value"))
     candidate = SuggestedCandidate(
         type=kind.code,
         confidence=parsed.confidence,

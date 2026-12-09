@@ -56,6 +56,7 @@ _TIMED_OUT = "The plugin did not answer in time."
 
 
 MAX_MATCHED_TERMS = 20
+MAX_TERM_LENGTH = 200
 MAX_PREFILLED = 40
 
 
@@ -63,16 +64,17 @@ class CandidateIn(BaseModel):
     """One candidate as the plugin sends it, before the findings list is applied to it.
 
     A candidate that does not have this shape (no type, a confidence outside 0 to 1, a pre-fill
-    that is neither a string nor a number) is dropped on its own; the others are kept.
+    that is neither a string nor a number, a matched term that is not a string) is dropped on its
+    own; the others are kept.
     """
 
     model_config = ConfigDict(frozen=True, extra="ignore")
 
     type: ProposedType
     confidence: Score
-    matched_terms: list[Annotated[StrictStr, StringConstraints(max_length=200)]] = Field(
-        default_factory=list, max_length=MAX_MATCHED_TERMS
-    )
+    matched_terms: list[StrictStr] = Field(default_factory=list)
+    """Checked term by term later: the first ``MAX_MATCHED_TERMS`` are kept if they are plain
+    text of at most ``MAX_TERM_LENGTH`` characters, and the rest is noted, never the candidate."""
     prefill: dict[ProposedField, ProposedValue] = Field(
         default_factory=dict, max_length=MAX_PREFILLED
     )

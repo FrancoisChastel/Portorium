@@ -172,6 +172,7 @@ def test_a_confidence_of_minus_zero_is_read_as_zero() -> None:
         ({"prefill": {"line_no": 1}}, "line_no", "undeclared_field"),
         ({"line_no": 7}, "line_no", "no_such_line"),
         ({"matched_terms": ["ok", "bad\u202eterm"]}, "matched_terms", "invalid_value"),
+        ({"matched_terms": ["ok", "t" * 201]}, "matched_terms", "invalid_value"),
     ],
     ids=[
         "undeclared-field",
@@ -180,6 +181,7 @@ def test_a_confidence_of_minus_zero_is_read_as_zero() -> None:
         "line-in-prefill",
         "no-such-line",
         "bidi-term",
+        "term-too-long",
     ],
 )
 def test_what_does_not_fit_is_dropped_and_the_candidate_kept(
@@ -190,6 +192,18 @@ def test_what_does_not_fit_is_dropped_and_the_candidate_kept(
     assert kept.type == "VAL.001"
     assert dropped == [{"index": 0, "type": "VAL.001", "field": field, "reason": reason}]
     assert field not in kept.prefill
+
+
+def test_a_candidate_with_more_than_twenty_terms_keeps_the_first_twenty() -> None:
+    terms = [f"term {n}" for n in range(25)]
+
+    (kept,), dropped = _checked(UNDERVALUED | {"matched_terms": terms})
+
+    assert kept.matched_terms == terms[:20]
+    assert (kept.prefill, kept.line_no) == ({"declared_value": "10000", "found_value": "15000"}, 1)
+    assert dropped == [
+        {"index": 0, "type": "VAL.001", "field": "matched_terms", "reason": "invalid_value"}
+    ]
 
 
 def test_a_line_on_a_type_that_is_not_about_one_is_dropped() -> None:

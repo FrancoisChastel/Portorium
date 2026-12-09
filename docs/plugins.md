@@ -295,7 +295,7 @@ declaration of 999 lines with 400-character descriptions still fits whole.
 | `candidates` | Required, at most 4, best first |
 | `candidates[].type` | Required: a finding type code, 1 to 32 printable ASCII characters |
 | `candidates[].confidence` | Required, between 0 and 1 (`-0.0` is read as `0.0`) |
-| `candidates[].matched_terms` | Optional: at most 20 strings of at most 200 characters, the words of the text that matched |
+| `candidates[].matched_terms` | Optional: strings, the words of the text that matched. The core keeps the first 20, each at most 200 characters of plain text |
 | `candidates[].prefill` | Optional: values for the type's fields by field name, as for [proposed findings](#proposed-findings) (at most 40; strings, or numbers within plus or minus 10^15). The line goes in `line_no` |
 | `candidates[].line_no` | Optional: the declaration line the candidate is about |
 
@@ -316,7 +316,8 @@ dropped and noted with the candidate's position:
 | A pre-filled value that does not fit its field | `invalid_value` |
 | The line: the declaration has no such line | `no_such_line` |
 | The line: the type is not about a line | `not_line_level` |
-| A matched term with control or bidirectional characters | `invalid_value`, field `matched_terms` |
+| A matched term with control or bidirectional characters, or longer than 200 characters | `invalid_value`, field `matched_terms` (one entry per term) |
+| The matched terms after the twentieth | `invalid_value`, field `matched_terms` (one entry for them all); the candidate and its first 20 terms are kept |
 
 The exchange is then recorded as one event of the inspection, whatever happened: a timeout, an
 error or an invalid answer is recorded with no candidates, and the officer is told there is no
