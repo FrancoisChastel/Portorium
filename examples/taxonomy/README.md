@@ -54,11 +54,13 @@ What changed from the prototype:
 - **Keywords were written for this file** from each type's label and description, then
   extended with the words officers actually write, in English and French: "undervalued", "too
   cheap", "overvalued", "inflated", "proforma", "misclassified", "wrong tariff", "wrong origin",
-  "transshipment", "shortage", "fewer than declared", "extra units", "hidden", "concealed", "not
-  declared", "smuggled", "compartment", "knock-off", "pirated", drug and weapon names,
+  "transshipment", "shortage", "fewer than declared", "extra units", "hidden goods", "concealed",
+  "goods not declared", "smuggled", "compartment", "knock-off", "pirated", drug and weapon names,
   "antique", "artefact", "inconsistent", "do not match" ("ne concordent pas"), "unsigned"
-  ("non signé")... Single generic words that drew unrelated sentences to a type
-  ("documents" alone, "other", "autre") were removed. These are the words the text-to-finding
+  ("non signé")... Words that say nothing of a finding on their own and drew unrelated
+  sentences to a type ("documents" alone, "other", "autre", "hidden", "not declared", "trop bas",
+  "manque") were removed or replaced with phrases tied to the finding ("hidden goods", "goods not
+  declared", "prix trop bas", "colis manquants"). These are the words the text-to-finding
   plugin's heuristic searches by.
 
 ## The references are unverified

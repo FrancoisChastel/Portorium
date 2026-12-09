@@ -488,7 +488,6 @@
           "sous-facturation",
           "valeur déclarée trop basse",
           "sous-évalué",
-          "trop bas",
           "prix trop bas",
           "valeur trop basse",
           "sous-facturé"
@@ -2349,9 +2348,10 @@
           "déficit",
           "moins que déclaré",
           "en moins",
-          "manque",
           "quantité manquante",
-          "cartons manquants"
+          "cartons manquants",
+          "colis manquants",
+          "unités manquantes"
         ]
       },
       "correctable_from": [
@@ -2608,23 +2608,24 @@
           "concealment",
           "smuggling",
           "hidden goods",
-          "hidden",
           "concealed",
-          "not declared",
           "smuggled",
           "compartment",
-          "hidden compartment"
+          "hidden compartment",
+          "goods hidden",
+          "concealed goods",
+          "goods not declared"
         ],
         "fr": [
           "marchandises non déclarées",
           "dissimulation",
           "contrebande",
           "cache aménagée",
-          "caché",
           "dissimulé",
-          "non déclaré",
           "introduit en fraude",
-          "compartiment"
+          "compartiment",
+          "marchandises cachées",
+          "colis cachés"
         ]
       },
       "correctable_from": [
