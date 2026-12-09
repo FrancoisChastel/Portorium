@@ -1,7 +1,8 @@
 # 0007. Rule and signal performance against the random control group
 
 - Status: accepted
-- Date: 2026-12-08 (methods revised before release, after an independent review)
+- Date: 2026-12-08 (methods revised before release, after an independent review; decisions
+  taken while implementing added on 2026-12-09)
 
 ## Context
 
@@ -25,8 +26,17 @@ performed.
 - The control-group-only lift, using only random checks the rule also flagged, is used for
   **recall**, and for rules that recommend the default channel.
 
-**The control group counts each declaration once.** The draw is per declaration, so an amended
-declaration counts once, at the version inspected (or the latest).
+**The control group counts each declaration once.** The draw is per declaration:
+- a declaration is a member as of `as_of` if any version decided by then was selected;
+- it is counted once, at its **first selected version**, which gives its segment, rate and
+  weight, so an amendment into a segment with a lower rate leaves it in at that weight;
+- its outcome is its latest report signed by `as_of`;
+- it is **non-response**, not clean, when it was never inspected, when that report is
+  `not_performed`, or when the report inspected a version earlier than the first selected one.
+
+**What a rule flags.** A rule version flags a declaration if it hit any version decided by
+`as_of`. Its census keeps the declarations whose latest report is performed and of the version
+first flagged or a later one.
 
 **Weights.**
 - Overall figures across segments are weighted by the inverse of the sampling rate and the inverse
@@ -48,9 +58,32 @@ declaration counts once, at the version inspected (or the latest).
 **Material findings.** Lift is also reported for findings of medium or high severity.
 
 **Configuration.** The weighting and the confidence level are settings with bounds. Every response
-states its method and its `as_of`.
+states its method and its `as_of`. The method is chosen by the rule, not by the request: hybrid,
+or control-group for a rule that recommends the default channel.
 
 **Statistics are computed by pure functions,** separate from the queries that feed them.
+
+## Decided since
+
+Settled while implementing (phase P4), and applied above:
+
+- **No daily counts are kept.** Every figure is computed from the decision index and the report
+  rows as of `as_of`. On 500,000 synthetic decisions in PostgreSQL every route answers in a few
+  seconds with no new index ([statistics.md](../statistics.md#how-fast-it-is)); daily aggregates
+  would add a table, a job and a second truth for little gain.
+- **The control-group unit** is the first selected version, with the non-response cases above.
+- **The control-group lift's interval.** Flagged random checks are part of all random checks, so
+  the interval is Miettinen and Nurminen's for flagged against unflagged random checks, mapped to
+  the lift with the share flagged.
+- **Recall** is measured within the control type performed, like everything else.
+- **Material** means an infraction of medium or high severity.
+- **Selectivity** counts decided versions: those flagged over those the rule was evaluated on.
+- **The census overlaps the control group** (the random checks a rule flagged are in both). That
+  makes the hybrid interval conservative; the overlap is kept so that the census is complete.
+- **A threshold** is `(signal, at_least, channel, control_type)` and flags only under a policy
+  that holds it.
+- **The minimum** has bounds: at least 5 irregularities and 20 inspections per cell, with no more
+  irregularities than inspections.
 
 ## Consequences
 

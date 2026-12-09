@@ -264,6 +264,33 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   revision, and an inspection moving to `signed` other than from open, without `closed_at` or
   without its report. CHECK constraints hold with the triggers switched off. Grant the service's database role
   `SELECT` and `INSERT` on `inspection_reports`.
+- **Rule and control-group statistics.** For every rule version and signal threshold, as of a
+  time: selectivity, precision, base rate, lift and recall, within each control type performed,
+  for every irregularity and for material ones (an infraction of medium or high severity), with
+  the census and control-group response rates. Lift is hybrid by default (the census of what a
+  rule flagged over the control group's rate) and control-group-only for a rule of the default
+  channel. Each figure carries its interval (Wilson's, on Kish's effective sample size when
+  weighted; Miettinen and Nurminen's for a lift, defined at zero events), its counts and response
+  rate, and is withheld as `not_enough_inspections`, with what is missing, below a minimum of
+  irregularities and inspections per cell. Random checks are weighted by the inverse sampling rate
+  times the inverse response rate of their segment. Computed from the decision index and the
+  report rows; nothing is aggregated in advance. See `docs/statistics.md`.
+- **Statistics API,** for analysts only: `GET /v1/performance/rules`,
+  `GET /v1/rules/{id}/versions/{v}/performance`, `GET /v1/performance/thresholds`,
+  `GET /v1/performance/control-group` (per segment and overall, with an alert below the
+  minimum), `GET /v1/performance/control-group/power`, `GET /v1/performance/random-quality`
+  (random checks against targeted inspections, for the network and offices with at least five
+  officers, never per officer) and `GET /v1/performance/amendments`. Each needs `rules:read` and
+  is refused to anyone holding `decisions:instruct`. Every response states its `as_of`, its
+  confidence level and the settings used.
+- **Settings** `PORTORIUM_STATISTICS_WEIGHTING` (`inverse_rate` or `unweighted`),
+  `PORTORIUM_STATISTICS_CONFIDENCE` (0.80 to 0.99, 0.95 by default),
+  `PORTORIUM_STATISTICS_MIN_IRREGULARITIES` (5 to 1,000, 10 by default) and
+  `PORTORIUM_STATISTICS_MIN_INSPECTIONS` (20 to 100,000 and at least the irregularities, 30 by
+  default). No request parameter overrides them.
+- **Development dependency** `statsmodels` (with SciPy), used only by the tests that cross-check
+  the intervals; the statistics themselves are pure Python. `tests/perf/benchmark_statistics.py`
+  times the statistics on synthetic decisions, on demand.
 
 ### Changed
 

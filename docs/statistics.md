@@ -375,6 +375,35 @@ the documentary lift; numbers rounded:
  "error": null, "meta": null}
 ```
 
+## How fast it is
+
+`tests/perf/benchmark_statistics.py` fills an empty PostgreSQL database with synthetic decisions
+(five offices, imports and exports, 2% amended once, ten rules each hitting 1.5% of decisions, a
+signal scored on every decision, the control group drawn at 2% to 10%, and a signed report, padded
+to a realistic size, for 90% of the declarations sent to control) and times each route three
+times. It runs on demand, never in the test suite:
+
+    PORTORIUM_TEST_DATABASE_URL=postgresql://... uv run python -m tests.perf.benchmark_statistics 100000 500000
+
+Medians on PostgreSQL 14 on a developer laptop (Apple silicon), with no index beyond those of
+migrations 0004 to 0006:
+
+| Route | 100,000 declarations (102,000 decisions, 22,954 reports, 3,864 members) | 500,000 (510,000 decisions, 115,399 reports, 19,545 members) |
+|---|---|---|
+| Every rule version (10, one page) | 0.38 s | 2.19 s |
+| One rule version | 0.26 s | 1.41 s |
+| Thresholds | 0.33 s | 1.80 s |
+| Control group | 0.22 s | 1.31 s |
+| Random-check quality | 0.43 s | 2.31 s |
+| Amendments (P3's query) | 0.47 s | 2.54 s |
+
+Time grows linearly with the store. The reads that cost most at 500,000 decisions are the first
+reports of the quality monitor (2.4 s, three paths of every report's frozen inputs) and the
+latest reports (1.0 s); the control group (0.3 s) and the rule and threshold flags (0.2 to 0.3 s)
+are cheap. These are analysts' pages, not the decision path, so no daily counts and no new index
+are kept; restricting the latest reports to the declarations a figure needs is the first thing to
+do if a store grows well beyond this.
+
 ## How it is checked
 
 - **Intervals against independent implementations.** Wilson's interval matches statsmodels'

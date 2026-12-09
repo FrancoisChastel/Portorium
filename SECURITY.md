@@ -129,6 +129,13 @@ these does not hold is a valid vulnerability.
   verification found different, without their values. The intelligence list needs `rules:read`
   and is refused to anyone holding `decisions:instruct`, that is to officers whatever else they
   hold, and to the tokens they delegate.
+- Statistics (`/v1/performance/...` and `/v1/rules/{id}/versions/{v}/performance`) need
+  `rules:read` and are refused to anyone holding `decisions:instruct`, like the intelligence list:
+  a rule's lift or the control group's base rate would tell an officer where random checks are
+  measured. The random-check monitor gives office figures only for offices with at least five
+  officers in the period and never figures per officer; an analyst who compares two periods that
+  differ by one inspection still learns about it. The weighting, the confidence level and the
+  minimum are settings, not request parameters.
 - An inspection embeds the officer view of its controlling decision, never the full view, whoever
   reads it, and the waiting list carries no reasons, so inspections do not label random checks
   either. Officers are served the oldest waiting declaration with "start next"; opening a chosen
