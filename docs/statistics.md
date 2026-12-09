@@ -271,3 +271,128 @@ targeted, with its interval; a group with fewer inspections than the minimum sho
 instead. The figures are for the network and for each office with **at least five distinct
 officers** (signers of its first reports in the period); smaller offices are counted in the network
 figure only and listed in `folded_offices`. Nothing is ever given per officer.
+
+## What the figures do not prove
+
+- **A lift is an association, not a cause.** Flagged declarations being irregular more often says
+  the rule points at the right ones; it says nothing of what would happen without it.
+- **Detection is not truth.** An irregularity is what an inspection found. A lighter inspection
+  finds less, which is why the figures stay within the control type performed and why the
+  random-check monitor exists. A gap there means the base rate, and so every lift, is biased.
+- **Within a control type other than the random one, the control group is not random.** Random
+  checks get the policy's random control type unless something raised them: the members checked
+  physically are mostly those a rule or a threshold sent to a physical check, or that an officer
+  escalated. Their base rate is shown, but it is the base rate of a selected group.
+- **Non-response is assumed to be at random within a segment.** If declarations that are never
+  inspected, or whose goods are gone, are more often irregular, the base rate is too low. The
+  response rate says how much rests on this.
+- **`inconclusive` counts as no irregularity found.** It cannot hold an infraction, so it cannot
+  count as one; it lowers rates a little where analyses come back inconclusive.
+- **The census and the control group share the flagged random checks.** This makes the hybrid
+  interval wider than it needs to be, never narrower. The control-group lift treats the share
+  flagged as known, which makes its interval slightly narrow.
+- **Weighted intervals rest on Kish's effective sample size,** an approximation that ignores the
+  correlation between a weight and the outcome.
+- **A 95% interval misses one time in twenty.** Across many rules, control types, segments and
+  material and every-irregularity figures, some intervals will miss by chance; a single surprising
+  figure is a reason to look, not a conclusion.
+- **Figures for a past `as_of` are stable** once the decisions in flight at that moment are written
+  (up to the longest plugin timeout), but a report revised later changes the outcome for every
+  `as_of` after its signing.
+- **Office figures are not officer figures,** but an analyst who compares two periods that differ
+  by one inspection learns about that inspection. The office threshold limits this; it does not
+  rule it out.
+
+## Settings
+
+| Setting | Default | Bounds | What it does |
+|---|---|---|---|
+| `PORTORIUM_STATISTICS_WEIGHTING` | `inverse_rate` | `inverse_rate` or `unweighted` | How random checks are weighted ([above](#weights-and-non-response)) |
+| `PORTORIUM_STATISTICS_CONFIDENCE` | `0.95` | 0.80 to 0.99 | The confidence level of every interval |
+| `PORTORIUM_STATISTICS_MIN_IRREGULARITIES` | `10` | 5 to 1,000 | Irregularities each cell needs |
+| `PORTORIUM_STATISTICS_MIN_INSPECTIONS` | `30` | 20 to 100,000, and at least the irregularities | Inspections each cell needs |
+
+They are read at startup. No request can change them, and every response states them.
+
+## API
+
+Every route needs `rules:read` and is refused (`403 forbidden`) to any caller holding
+`decisions:instruct`: officers, whatever other roles they hold, and the tokens they delegate. A
+token delegated by an analyst reads them. Statistics are not limited by a token's office claim.
+Every route takes `as_of` (a time with its zone; now by default), and every response states its
+`as_of`, its `confidence` and the `settings` it used.
+
+| Route | Gives |
+|---|---|
+| `GET /v1/performance/rules?rule_id=&segment=&as_of=&limit=&offset=` | Every rule version evaluated by `as_of` (or those of `rule_id`), with its figures; paginated |
+| `GET /v1/rules/{id}/versions/{v}/performance?segment=&as_of=` | One rule version's figures (`404` if it does not exist) |
+| `GET /v1/performance/thresholds?signal=&segment=&as_of=&limit=&offset=` | Every threshold of a policy that decided something by `as_of`, with its figures; paginated |
+| `GET /v1/performance/control-group?segment=&as_of=` | The control group per segment and overall, with alerts |
+| `GET /v1/performance/control-group/power?base_rate=&half_width=` or `&inspections=` | The inspections a base rate needs, or the half-width they give (exactly one of the two; `422` otherwise) |
+| `GET /v1/performance/random-quality?since=&as_of=` | Random checks against targeted inspections, for the network and each office with five officers (`422` when `since` is after `as_of`) |
+| `GET /v1/performance/amendments?as_of=&limit=&offset=` | The declarations amended after a control channel (P3's `amended_after_control`); paginated |
+
+A rule version or threshold gives `method` (`hybrid` or `control_group`), the `channel` and
+`control_type` it recommends, `flagged` (declarations), `selectivity`, `census_response`
+(`null` for the control-group method), `control_group_response`, `unrepresented` segments, and
+`by_control_type`: for each control type performed, `all` and `material`, each with `precision`,
+`base_rate`, `lift` and `recall`. Each figure has `status`, `method`, `value`, `lower`, `upper`,
+`counts` (each with `name`, `events`, `n`, `effective_n` and its `response`) and `missing`.
+A report whose findings, control or active time cannot be read stops the figures with
+`409 report_unreadable` and its `report_id`, as the intelligence list does.
+
+A response from the end-to-end scenario (`tests/api/test_performance_scenario.py`), abridged to
+the documentary lift; numbers rounded:
+
+```json
+{"data": {
+  "as_of": "2030-01-01T00:00:00Z", "confidence": 0.95, "segment": null,
+  "settings": {"weighting": "inverse_rate", "confidence": 0.95,
+               "min_irregularities": 10, "min_inspections": 30},
+  "rule": {
+    "rule_id": "R-6784B06123", "version": 1, "title": "Footwear, chapter 64",
+    "method": "hybrid", "channel": "orange", "control_type": "documentary", "flagged": 80,
+    "selectivity": {"status": "shown", "method": "wilson", "value": 0.333, "lower": 0.277,
+                    "upper": 0.395, "missing": [],
+                    "counts": [{"name": "evaluated", "events": 80, "n": 240,
+                                "effective_n": null, "response": null}]},
+    "census_response": {"events": 80, "n": 80, "value": 1.0, "lower": 0.954, "upper": 1.0,
+                        "method": "wilson"},
+    "control_group_response": {"events": 71, "n": 79, "value": 0.899, "lower": 0.813,
+                               "upper": 0.948, "method": "wilson"},
+    "unrepresented": [],
+    "by_control_type": [{"control_type": "documentary", "all": {
+      "lift": {"status": "shown", "method": "miettinen_nurminen",
+               "value": 1.738, "lower": 1.206, "upper": 2.589, "missing": [],
+               "counts": [
+                 {"name": "flagged", "events": 48, "n": 80, "effective_n": null,
+                  "response": {"events": 80, "n": 80, "value": 1.0, "lower": 0.954,
+                               "upper": 1.0, "method": "wilson"}},
+                 {"name": "control_group", "events": 26, "n": 71, "effective_n": 64.05,
+                  "response": {"events": 71, "n": 79, "value": 0.899, "lower": 0.813,
+                               "upper": 0.948, "method": "wilson"}}]},
+      "precision": "...", "base_rate": "...", "recall": "..."}, "material": "..."}]}},
+ "error": null, "meta": null}
+```
+
+## How it is checked
+
+- **Intervals against independent implementations.** Wilson's interval matches statsmodels'
+  `proportion_confint(method="wilson")` to 1e-12 and Newcombe's published 95% intervals; Newcombe's
+  difference matches statsmodels' `method="newcomb"` and his published examples; Welch's interval
+  matches statsmodels' `tconfint_diff(usevar="unequal")` to 1e-9; the t quantile matches SciPy's
+  `t.ppf` to 1e-9 relative, from 1 to 10,000 degrees of freedom. statsmodels and SciPy are
+  development dependencies only.
+- **The ratio interval** matches statsmodels' `confint_proportions_2indep(compare="ratio",
+  method="score")` (Miettinen and Nurminen, solved there as Nam's cubic) to 1e-7 relative on 21
+  cases at 80%, 95% and 99%, including no event and every event above. Where statsmodels 0.15
+  breaks, when the second group has every event (it answers 0.7857 to 0.7857 for 10/40 against
+  100/100, and complex numbers for 30/30 against 30/30), the bounds are checked to be roots of the
+  score equation instead. A worked example in the test's docstring follows the arithmetic by hand.
+- **An end-to-end scenario** decides 240 declarations through the API with a known irregularity
+  probability for each, inspects and signs what was sent to control through the real routes (with
+  declarations never inspected and inspections not performed), and requires the precision, base
+  rate, lift, recall and selectivity intervals to hold the true values, on SQLite and PostgreSQL.
+- **Small cases** pin non-response, amendments, the minimum, the method of a default-channel rule,
+  thresholds, `as_of`, the office threshold and that officers are refused, and that no parameter
+  changes the method, the confidence or the minimum.
