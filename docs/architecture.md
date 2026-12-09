@@ -47,6 +47,7 @@ decision policy, decisions and the audit log. Everything else is a plugin reache
 | `outcomes` | The finding taxonomy and its versions; see [outcomes.md](outcomes.md) |
 | `inspections` | Inspection drafts: hash-chained events, their pure fold and checks, ownership, lists and "start next"; see [inspections.md](inspections.md) |
 | `reports` | Signed inspection reports: frozen inputs, the pure builder and renderer, the platform's signature, verification, revisions, and the latest report of each declaration for statistics; see [reports.md](reports.md) |
+| `statistics` | Rule, threshold and control-group statistics against the random control group: pure interval and figure functions, the reads that feed them as of a time, and the analysts' routes; see [statistics.md](statistics.md) |
 | `configuration` | Deployment settings: languages, labels, inspection sections and checklists, and their versions; see [settings.md](settings.md) |
 | `plugins` | Contract, registry, signal client, delegated tokens |
 | `audit` | Hash-chained append-only log |
@@ -373,6 +374,28 @@ sequenceDiagram
 
 See [reports.md](reports.md) and [report-signatures.md](report-signatures.md).
 
+## Statistics
+
+Every rule version and signal threshold is measured against the random control group, as of a
+time, from the decision index and the signed reports: nothing is aggregated in advance.
+
+- **Pure functions** compute every figure: Wilson's interval (on Kish's effective sample size when
+  weighted), Miettinen and Nurminen's interval for a lift, Newcombe's and Welch's for the
+  random-check monitor, the weights and the minimum. The reads that feed them (`queries.py`,
+  `flags.py`, `inspected.py`) only read.
+- **The control group** comes from `control_group` with the reports' `inspected_versions` seam,
+  so membership, weight and non-response follow [the unit above](#the-unit-of-the-control-group).
+- **Lift** is hybrid by default (the census of what a rule flagged, over the control group's rate
+  within the control type performed) and control-group-only for a rule of the default channel.
+  Random checks are a reference only at the policy's random control type, and a rule is measured
+  only on the random checks it could have flagged. Every figure carries its interval, counts and
+  response rate, and is withheld below a minimum that no request can lower.
+- **Officers never see them:** every route needs `rules:read` and refuses `decisions:instruct`.
+  The random-check monitor answers per month that has ended and never shows a group of fewer than
+  five officers, directly or by subtraction.
+
+See [statistics.md](statistics.md) and [ADR 0007](adr/0007-performance-against-the-control-group.md).
+
 ## Governance of change
 
 Rules, policies, finding taxonomies and deployment settings follow the same pattern: a draft is
@@ -452,7 +475,7 @@ precedence over `decisions:inspect`, so a token delegated by an officer gets the
 | `decisions:inspect` (full view) | | | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `decisions:instruct` (officer view) | | ✓ | | | | | ✓ |
 | `decisions:verify` | | | | | ✓ | ✓ | |
-| `rules:read` (also the intelligence list, except for officers) | | | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `rules:read` (also statistics and the intelligence list, except for officers) | | | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `rules:write` | | | ✓ | | | | |
 | `rules:approve` | | | | ✓ | | | |
 | `rules:pause` | | | | ✓ | ✓ | | |
@@ -584,8 +607,8 @@ erDiagram
 
 ## What is deliberately not here yet
 
-Signed inspection reports and the learning loop, a web console, connectors, and asynchronous
-signals.
+The rest of the learning loop (rule sandbox, overlap and pruning suggestions), a web console,
+connectors, and asynchronous signals.
 `ROADMAP.md` lists them in order. `docs/migration/feature-review.md` explains what was carried over
 from the prototype this project grew out of, and what was left behind.
 

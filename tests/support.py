@@ -68,6 +68,10 @@ def settings_values(**overrides: Any) -> dict[str, Any]:
         "plugin_token_ttl_seconds": 900,
         "max_request_bytes": 1_000_000,
         "document_reference_schemes": "https,urn",
+        "statistics_weighting": "inverse_rate",
+        "statistics_confidence": 0.95,
+        "statistics_min_irregularities": 10,
+        "statistics_min_inspections": 30,
     }
     return base | overrides
 
