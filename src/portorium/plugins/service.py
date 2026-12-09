@@ -209,6 +209,7 @@ def _summary(manifest: PluginManifest) -> dict[str, Any]:
         "kind": manifest.kind.value,
         "base_url": str(manifest.base_url),
         "signals": list(manifest.signals),
+        "capabilities": [capability.value for capability in manifest.capabilities],
         "timeout_ms": manifest.timeout_ms,
         "manifest_sha256": manifest_sha256(manifest),
     }

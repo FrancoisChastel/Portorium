@@ -59,7 +59,9 @@ Unknown manifest fields are rejected.
 4. Replacing its manifest (`PUT /v1/plugins/{id}`) disables it. What was enabled was the previous
    manifest, so the new one has to be enabled again, with a reason.
 
-Every step is written to the audit log, with the manifest's SHA-256. A disabled plugin is never
+Every step is written to the audit log, with the manifest's SHA-256. Registering and replacing a
+manifest also record its version, kind, address, signals, capabilities and timeout, so a plugin
+that will receive officers' sentences (`text_to_findings`) is visible as such in the log. A disabled plugin is never
 called and no token is issued for it.
 
 The allowlist and the manifest are checked again before every call. A plugin whose host has left
