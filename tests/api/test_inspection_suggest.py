@@ -28,6 +28,7 @@ RECORDED: dict[str, Any] = {
     "source": "heuristic",
     "model_version": "heuristic-2",
     "fallback_reason": "no_model_configured",
+    "fallback_detail": None,
     "status": "ok",
     "error": None,
     "candidates": [
@@ -147,6 +148,22 @@ def test_what_the_findings_list_does_not_accept_is_dropped_and_recorded(
         {"index": 2, "type": "QTY.003", "field": None, "reason": "invalid_candidate"},
     ]
     assert events(client, inspection)[-1]["payload"]["dropped"] == suggestion["dropped"]
+
+
+def test_a_fallback_reason_the_core_does_not_know_keeps_the_answer(
+    client: TestClient, plugin_hosts: FakePluginHosts, inspection: dict[str, Any]
+) -> None:
+    fake = suggester(client, plugin_hosts)
+    fake.answer = lambda body: httpx.Response(200, json=ANSWER | {"fallback_reason": "quota"})
+
+    suggestion = data(ask(client, inspection))["suggestion"]
+
+    assert (suggestion["status"], suggestion["fallback_reason"], suggestion["fallback_detail"]) == (
+        "ok",
+        "other",
+        "quota",
+    )
+    assert [candidate["type"] for candidate in suggestion["candidates"]] == ["VAL.001"]
 
 
 def _slow(body: dict[str, Any]) -> httpx.Response:

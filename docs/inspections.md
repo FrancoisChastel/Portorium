@@ -122,7 +122,7 @@ candidates, the finding a confirmation creates.
 | `proposal_confirmed` | `…/events` | `proposal_id`, `finding` |
 | `proposal_rejected` | `…/events` | `proposal_id`, `reason` |
 | `proposal_reopened` | `…/events` | `proposal_id`; a rejected proposal is undecided again |
-| `suggestion_recorded` | `…/suggest` | `suggestion_id` (`S1`, `S2`…), `text`, `locale`, `plugin_id`, `plugin_version`, `source`, `model_version`, `fallback_reason`, `status`, `duration_ms`, `error`, `candidates`, `dropped` ([Suggestions](#suggestions)) |
+| `suggestion_recorded` | `…/suggest` | `suggestion_id` (`S1`, `S2`…), `text`, `locale`, `plugin_id`, `plugin_version`, `source`, `model_version`, `fallback_reason`, `fallback_detail`, `status`, `duration_ms`, `error`, `candidates`, `dropped` ([Suggestions](#suggestions)) |
 | `findings_added` | `…/events` | `findings` (1 to 50) |
 | `finding_updated` | `…/events` | `finding`, as it now is |
 | `finding_removed` | `…/events` | `finding_id`; what proposed it is undecided again |
@@ -272,7 +272,8 @@ Authorization: Bearer <officer token>
 - **It records the exchange** as one event, `suggestion_recorded`, appended under the
   `expected_sequence` given: `suggestion_id` (`S1`, `S2`…, in order, never reused, carried into a
   revision), the `text` and `locale`, the `plugin_id` and its manifest `plugin_version`, `source`
-  (`model` or `heuristic`), `model_version`, `fallback_reason`, the call's `status` (`ok`,
+  (`model` or `heuristic`), `model_version`, `fallback_reason` (`other` for a reason the contract
+  does not list, with the plugin's value in `fallback_detail`), the call's `status` (`ok`,
   `timeout`, `error`, `invalid_response`), `duration_ms` and `error`, the `candidates` kept (type,
   confidence, matched terms, canonical pre-fills, line) and what was `dropped`. The officer's text
   belongs to the inspection's record and is frozen with its report.

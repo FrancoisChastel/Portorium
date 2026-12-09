@@ -16,7 +16,12 @@ import httpx
 import pytest
 
 from portorium.plugins.contract import PluginManifest
-from portorium.plugins.suggest import SUGGEST_PATH, SuggestionCall, ask_for_suggestions
+from portorium.plugins.suggest import (
+    SUGGEST_PATH,
+    SuggestionCall,
+    ask_for_suggestions,
+    fallback_of,
+)
 from tests.support import manifest_payload
 
 BODY = b'{"contract_version":"1","text":"two cartons short"}'
@@ -96,12 +101,43 @@ def test_a_model_answer_has_no_fallback_reason() -> None:
     assert (call.answer.source, call.answer.fallback_reason) == ("model", None)
 
 
-@pytest.mark.parametrize("reason", ["timeout", "busy", "refusal", "model_error"])
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "no_model_configured",
+        "timeout",
+        "busy",
+        "refusal",
+        "model_error",
+        "invalid_model_output",
+    ],
+)
 def test_every_fallback_reason_of_the_contract_is_read(reason: str) -> None:
     call = _ask(_json(ANSWER | {"fallback_reason": reason}))
 
     assert call.answer is not None
-    assert call.answer.fallback_reason == reason
+    assert fallback_of(call.answer.fallback_reason) == (reason, None)
+
+
+@pytest.mark.parametrize(
+    ("given", "recorded"),
+    [
+        ("rate_limited", ("other", "rate_limited")),
+        ("x" * 100, ("other", "x" * 64)),
+        ("bad\u202ereason", ("other", None)),
+        ("   ", ("other", None)),
+        (None, (None, None)),
+    ],
+    ids=["new-reason", "too-long", "bidi", "blank", "none"],
+)
+def test_a_fallback_reason_the_contract_does_not_know_is_kept_as_other(
+    given: str | None, recorded: tuple[str | None, str | None]
+) -> None:
+    call = _ask(_json(ANSWER | {"fallback_reason": given}))
+
+    assert call.status == "ok"
+    assert call.answer is not None
+    assert fallback_of(call.answer.fallback_reason) == recorded
 
 
 @pytest.mark.parametrize(
@@ -110,7 +146,7 @@ def test_every_fallback_reason_of_the_contract_is_read(reason: str) -> None:
         b"<html>not json</html>",
         json.dumps({k: v for k, v in ANSWER.items() if k != "source"}).encode(),
         json.dumps(ANSWER | {"source": "oracle"}).encode(),
-        json.dumps(ANSWER | {"fallback_reason": "tired"}).encode(),
+        json.dumps(ANSWER | {"fallback_reason": 7}).encode(),
         json.dumps(ANSWER | {"contract_version": "2"}).encode(),
         json.dumps(ANSWER | {"model_version": ""}).encode(),
         json.dumps(ANSWER | {"candidates": {"type": "QTY.001"}}).encode(),
@@ -120,7 +156,7 @@ def test_every_fallback_reason_of_the_contract_is_read(reason: str) -> None:
         "not-json",
         "no-source",
         "unknown-source",
-        "unknown-fallback",
+        "fallback-not-text",
         "other-contract",
         "empty-model-version",
         "candidates-not-a-list",

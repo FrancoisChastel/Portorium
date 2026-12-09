@@ -18,7 +18,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast, get_args
 
 import httpx
 from pydantic import (
@@ -29,9 +29,11 @@ from pydantic import (
     StrictInt,
     StrictStr,
     StringConstraints,
+    TypeAdapter,
     ValidationError,
 )
 
+from portorium.localized import SingleLine, bounded
 from portorium.plugins.client import CallFailure, CallStatus, post
 from portorium.plugins.contract import (
     CONTRACT_VERSION,
@@ -47,10 +49,15 @@ logger = logging.getLogger(__name__)
 SUGGEST_PATH = "/v1/findings/suggest"
 MAX_CANDIDATES = 4
 Source = Literal["model", "heuristic"]
-FallbackReason = Literal[
+ContractFallback = Literal[
     "no_model_configured", "timeout", "refusal", "model_error", "invalid_model_output", "busy"
 ]
-"""Why the plugin's heuristic answered instead of its model."""
+"""Why the plugin's heuristic answered instead of its model, as contract version 1 lists them."""
+FallbackReason = ContractFallback | Literal["other"]
+"""As recorded: ``other`` stands for a reason this core does not know yet."""
+_CONTRACT_FALLBACKS = frozenset(get_args(ContractFallback))
+MAX_FALLBACK_DETAIL = 64
+_DETAIL: TypeAdapter[str] = TypeAdapter(Annotated[str, bounded(MAX_FALLBACK_DETAIL), SingleLine])
 _CONTRACT_ERROR = "The response did not match the text-to-finding contract."
 _TIMED_OUT = "The plugin did not answer in time."
 
@@ -91,8 +98,23 @@ class SuggestAnswer(BaseModel):
     contract_version: Literal["1"] = CONTRACT_VERSION
     source: Source
     model_version: Annotated[str, StringConstraints(min_length=1, max_length=120)]
-    fallback_reason: FallbackReason | None = None
+    fallback_reason: StrictStr | None = None
+    """Read with ``fallback_of``: a reason this core does not know is kept, as ``other``, so a
+    plugin can add one (``busy`` came later) without losing its answers."""
     candidates: list[JsonValue] = Field(max_length=MAX_CANDIDATES)
+
+
+def fallback_of(given: str | None) -> tuple[FallbackReason | None, str | None]:
+    """The fallback reason to record, and what the plugin gave when the contract does not know
+    it: at most ``MAX_FALLBACK_DETAIL`` characters of plain text, else nothing."""
+    if given is None:
+        return None, None
+    if given in _CONTRACT_FALLBACKS:
+        return cast(ContractFallback, given), None
+    try:
+        return "other", _DETAIL.validate_python(given[:MAX_FALLBACK_DETAIL])
+    except ValidationError:
+        return "other", None
 
 
 @dataclass(frozen=True, slots=True)

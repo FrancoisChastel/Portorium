@@ -31,7 +31,8 @@ proposed, what the officer chose.
   fields, line), says whether they came from a model or from a heuristic, which model or heuristic
   version answered, and, when the heuristic answered, why: no model configured, a timeout, a
   refusal, a model error, an invalid model output, or `busy` (every model worker was in use, so the
-  plugin answered at once rather than queue).
+  plugin answered at once rather than queue). A reason the core does not know yet is recorded as
+  `other`, with the plugin's value, so that adding one does not cost a plugin its answers.
 - The core checks each candidate against that findings list and drops what does not fit (unknown
   types, pre-fills for undeclared fields or with invalid values, lines the declaration does not
   have), records the exchange with the inspection as one event, a failed call too, and returns the

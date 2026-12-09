@@ -215,6 +215,8 @@ class Suggestion(_Frozen):
     source: Source | None = None
     model_version: str | None = None
     fallback_reason: FallbackReason | None = None
+    fallback_detail: str | None = None
+    """The plugin's own reason when the contract does not know it (``fallback_reason: other``)."""
     status: CallStatus
     duration_ms: int = Field(ge=0)
     error: str | None = None

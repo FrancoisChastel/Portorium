@@ -46,7 +46,7 @@ from portorium.plugins.service import (
     stored_version,
     text_to_finding_plugin,
 )
-from portorium.plugins.suggest import SuggestionCall, ask_for_suggestions
+from portorium.plugins.suggest import SuggestionCall, ask_for_suggestions, fallback_of
 from portorium.settings import Settings
 
 REQUEST_TOO_LARGE = "request_too_large"
@@ -121,6 +121,7 @@ def _recorded(
         if answer is None
         else checked_candidates(answer.candidates, context.snapshot, context.taxonomy)
     )
+    fallback, detail = fallback_of(None if answer is None else answer.fallback_reason)
     return SuggestionRecorded(
         suggestion_id=f"S{len(state.suggestions) + 1}",
         text=asked.text,
@@ -129,7 +130,8 @@ def _recorded(
         plugin_version=plugin.version,
         source=None if answer is None else answer.source,
         model_version=None if answer is None else answer.model_version,
-        fallback_reason=None if answer is None else answer.fallback_reason,
+        fallback_reason=fallback,
+        fallback_detail=detail,
         status=call.status,
         duration_ms=call.duration_ms,
         error=call.error,

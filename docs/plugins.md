@@ -291,7 +291,7 @@ declaration of 999 lines with 400-character descriptions still fits whole.
 | `contract_version` | `"1"`, or absent |
 | `source` | Required: `model` or `heuristic` |
 | `model_version` | Required, 1 to 120 characters: the model or heuristic that answered |
-| `fallback_reason` | Why the heuristic answered: `no_model_configured`, `timeout`, `refusal`, `model_error`, `invalid_model_output` or `busy` (every model worker was in use); `null` or absent when the model answered |
+| `fallback_reason` | Why the heuristic answered: `no_model_configured`, `timeout`, `refusal`, `model_error`, `invalid_model_output` or `busy` (every model worker was in use); `null` or absent when the model answered. A reason the core does not know is not an error: the answer is kept, and the core records `other`, with the plugin's own value in `fallback_detail` when it is plain text (cut to 64 characters) |
 | `candidates` | Required, at most 4, best first |
 | `candidates[].type` | Required: a finding type code, 1 to 32 printable ASCII characters |
 | `candidates[].confidence` | Required, between 0 and 1 (`-0.0` is read as `0.0`) |
@@ -300,7 +300,7 @@ declaration of 999 lines with 400-character descriptions still fits whole.
 | `candidates[].line_no` | Optional: the declaration line the candidate is about |
 
 Unknown fields are ignored, at every level. An answer that does not fit these rules (no `source`,
-an unknown `fallback_reason`, `candidates` not a list or longer than four, not JSON) is an
+a `fallback_reason` that is not a string, `candidates` not a list or longer than four, not JSON) is an
 `invalid_response`; so is one that is compressed or larger than 1 MB. A non-200 status is an
 `error`, recorded as `http_<status>` without what the plugin said.
 
