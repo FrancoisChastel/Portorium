@@ -43,7 +43,6 @@ from tests.support import (
 RATE = 0.3
 RANDOM = {"default_rate": RATE, "channel": "orange", "control_type": "documentary"}
 """The random outcome equals the default rule's recommendation, so a selection changes nothing."""
-DECIDING_OFFICER = bearer("officer-connector", "integrator", "verifier")
 DENIED = (
     "baseline",
     "basis",
@@ -167,12 +166,14 @@ def test_officer_views_do_not_differ_when_only_the_random_draw_differs(
     _setup(client, plugin_hosts)
     ids = (next(_declaration_ids(selected=True)), next(_declaration_ids(selected=False)))
     created = [
-        client.post(
-            "/v1/decisions", json=declaration_payload(declaration_id=one), headers=DECIDING_OFFICER
+        data(
+            client.post(
+                "/v1/decisions", json=declaration_payload(declaration_id=one), headers=INTEGRATOR
+            )
         )
         for one in ids
     ]
-    views = [data(response) for response in created]
+    views = [data(client.get(f"/v1/decisions/{one['id']}", headers=VERIFIER)) for one in created]
     full = [
         data(client.get(f"/v1/decisions/{view['id']}", headers=INSPECTING_CONNECTOR))
         for view in views
@@ -181,7 +182,6 @@ def test_officer_views_do_not_differ_when_only_the_random_draw_differs(
     assert [(one["channel"], one["baseline_channel"]) for one in full] == [("orange", "orange")] * 2
 
     responses = {
-        "create": created,
         "get": [client.get(f"/v1/decisions/{view['id']}", headers=VERIFIER) for view in views],
         "list": [
             client.get("/v1/decisions", params={"declaration_id": one}, headers=VERIFIER)
@@ -231,18 +231,13 @@ def test_no_officer_facing_key_names_anything_about_selection(
     enabled_plugin(client, **ASSISTANT)
     selected_id = next(_declaration_ids(selected=True))
     payload = declaration_payload(declaration_id=selected_id)
-    officers = [
-        VERIFIER,
-        bearer("officer", "integrator", "verifier"),
-        _delegated(client, "verifier"),
-    ]
+    officers = [VERIFIER, _delegated(client, "verifier")]
 
-    created = client.post("/v1/decisions", json=payload, headers=DECIDING_OFFICER)
-    replayed = client.post("/v1/decisions", json=payload, headers=DECIDING_OFFICER)
+    created = client.post("/v1/decisions", json=payload, headers=INTEGRATOR)
     decision_id = data(created)["id"]
     draw = data(client.get(f"/v1/decisions/{decision_id}", headers=AUDITOR))["result"]["random"]
     assert (draw["selected"], draw["seed_id"], draw["segment"]) == (True, SEED_ID, "NBO:import")
-    responses = [created, replayed]
+    responses = []
     for headers in officers:
         responses.append(client.get(f"/v1/decisions/{decision_id}", headers=headers))
         responses.append(
@@ -250,7 +245,7 @@ def test_no_officer_facing_key_names_anything_about_selection(
         )
 
     for response in responses:
-        assert response.status_code in (200, 201), response.text
+        assert response.status_code == 200, response.text
         leaked = {key for key in _keys(data(response)) for term in DENIED if term in key}
         assert leaked == set()
         values = list(_leaves(data(response)))

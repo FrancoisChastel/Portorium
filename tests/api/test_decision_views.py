@@ -71,13 +71,11 @@ READERS = [
     (("rule_approver",), FULL),
     (("risk_admin",), FULL),
     (("auditor",), FULL),
-    (("integrator", "verifier"), INSTRUCTION),
     (("integrator", "auditor"), FULL),
 ]
-"""Every role, and the combinations a connector's account may hold."""
+"""Every role, and an inspecting connector; no account may combine the officer role with another."""
 CREATORS = [
     (("integrator",), SUMMARY),
-    (("integrator", "verifier"), INSTRUCTION),
     (("integrator", "auditor"), FULL),
 ]
 DELEGATORS = [

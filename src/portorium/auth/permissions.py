@@ -122,8 +122,8 @@ how it was reached. The integrator, which can submit any declaration it likes,
 has only the first, so it cannot probe the rules or the random control group.
 ``decisions:instruct`` gives officers their own view: the outcome, the reasons and
 the services that failed, but nothing that tells a random check apart (ADR 0013).
-It cannot be held with a permission that reveals the draw (``REVEALS_THE_DRAW``), and
-it takes precedence over ``decisions:inspect``.
+It cannot be held with a permission that reveals or shapes the draw
+(``REVEALS_OR_SHAPES_THE_DRAW``), and it takes precedence over ``decisions:inspect``.
 ``outcomes:read`` reads the finding taxonomy, the vocabulary of inspection outcomes, and
 inspections. ``outcomes:record`` opens, takes over and writes inspections: officers only, and
 never through a delegated token.
@@ -143,12 +143,36 @@ DELEGATED_PERMISSIONS: frozenset[Permission] = frozenset(
 """The most a token delegated to a plugin can do, whatever the user's roles."""
 
 
-REVEALS_THE_DRAW: frozenset[Permission] = frozenset(
-    {_P.RULES_READ, _P.POLICIES_READ, _P.AUDIT_READ, _P.DECISIONS_VERIFY}
+REVEALS_OR_SHAPES_THE_DRAW: frozenset[Permission] = frozenset(
+    {
+        _P.DECISIONS_CREATE,
+        _P.DECISIONS_INSPECT,
+        _P.DECISIONS_VERIFY,
+        _P.RULES_READ,
+        _P.RULES_WRITE,
+        _P.RULES_APPROVE,
+        _P.RULES_PAUSE,
+        _P.POLICIES_READ,
+        _P.POLICIES_WRITE,
+        _P.POLICIES_APPROVE,
+        _P.AUDIT_READ,
+    }
 )
-"""What tells the random checks the officer view hides (ADR 0013): a reason's rule version gives
-its recommendation, the policy the random outcome, and the audit log and verification the
-baseline. No one may hold any of these together with ``decisions:instruct``."""
+"""What tells apart the random checks the officer view hides, or sets how they are drawn (ADR
+0014). No one may hold any of these together with ``decisions:instruct``.
+
+- ``decisions:create``: a decision for a declaration the caller made up, or a new version of a
+  real one, is controlled with no reason exactly when the draw selects its id.
+- ``decisions:inspect``: the full view, with the draw itself, on any route that checks only it.
+- ``decisions:verify``: verification replays a decision and reports what it stored.
+- ``rules:*``: reading, writing, approving or pausing a rule version returns it, and a reason's
+  rule version gives its recommendation.
+- ``policies:*``: reading, writing or approving a policy returns it, and the policy sets the
+  random outcome and the rates.
+- ``audit:read``: the audit entry of a decision records its baseline.
+
+Nothing else returns rule or policy content, the full view, the audit log, verification or a
+decision for a declaration the caller chose."""
 
 
 def permissions_for(roles: Iterable[str]) -> frozenset[Permission]:
@@ -161,8 +185,8 @@ def permissions_for(roles: Iterable[str]) -> frozenset[Permission]:
 
 def conflicting_permissions(granted: frozenset[Permission]) -> frozenset[Permission]:
     """The permissions in ``granted`` that may not be held together: ``decisions:instruct`` and
-    each one that reveals the draw. Empty when there is no conflict."""
-    revealing = granted & REVEALS_THE_DRAW
+    each one that reveals or shapes the draw. Empty when there is no conflict."""
+    revealing = granted & REVEALS_OR_SHAPES_THE_DRAW
     if _P.DECISIONS_INSTRUCT not in granted or not revealing:
         return frozenset()
     return revealing | {_P.DECISIONS_INSTRUCT}

@@ -1,9 +1,9 @@
-"""Roles that may not be held together: the officer's, with any that tells random checks apart.
+"""Roles that may not be held together: the officer's, with any that reveals or shapes the draw.
 
-The officer view hides the random draw (ADR 0013). A rule version gives a reason's
-recommendation, the policy gives the random outcome, and the audit log and verification give the
-baseline, so whoever reads them as well as the officer view can tell the random checks. The rule
-is on permissions, so a role added later is judged by what it grants, not by its name.
+The officer view hides the random draw (ADR 0013, ADR 0014). Whoever also reads or changes rules
+and policies, reads the full view of a decision, the audit log or verification, or obtains a
+decision for a declaration they made up can tell the random checks apart. The rule is on
+permissions, so a role added later is judged by what it grants, not by its name.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from portorium.auth import permissions
 from portorium.auth.keys import PlatformKeys
 from portorium.auth.permissions import (
-    REVEALS_THE_DRAW,
+    REVEALS_OR_SHAPES_THE_DRAW,
     ROLE_PERMISSIONS,
     Permission,
     conflicting_permissions,
@@ -34,23 +34,58 @@ from tests.unit.test_tokens import PLUGIN, _dev_token, _enabled, _Jwks, _oidc_se
 
 P = Permission
 INSTRUCT = P.DECISIONS_INSTRUCT
-REVEALING = {P.RULES_READ, P.POLICIES_READ, P.AUDIT_READ, P.DECISIONS_VERIFY}
-"""Restated from the specification, so that changing the rule is a deliberate change here too."""
-READS_RULES_AND_POLICIES = {INSTRUCT, P.RULES_READ, P.POLICIES_READ}
-READS_EVERYTHING = READS_RULES_AND_POLICIES | {P.AUDIT_READ, P.DECISIONS_VERIFY}
-MATRIX = {
-    ("auditor", "verifier"): READS_EVERYTHING,
-    ("risk_admin", "verifier"): READS_EVERYTHING,
-    ("rule_approver", "verifier"): READS_RULES_AND_POLICIES,
-    ("rule_author", "verifier"): READS_RULES_AND_POLICIES,
+REVEALING = {
+    P.DECISIONS_CREATE,
+    P.DECISIONS_INSPECT,
+    P.DECISIONS_VERIFY,
+    P.RULES_READ,
+    P.RULES_WRITE,
+    P.RULES_APPROVE,
+    P.RULES_PAUSE,
+    P.POLICIES_READ,
+    P.POLICIES_WRITE,
+    P.POLICIES_APPROVE,
+    P.AUDIT_READ,
 }
-"""Every pair of roles in conflict, with the permissions in conflict. Any other pair may be held
-together, the integrator with the verifier included."""
+"""Restated from the specification, so that changing the rule is a deliberate change here too."""
+OFFICERS_MAY_HOLD = {
+    P.DECISIONS_READ,
+    P.DECISIONS_INSTRUCT,
+    P.PLUGINS_READ,
+    P.PLUGINS_MANAGE,
+    P.PLUGINS_USE,
+    P.OUTCOMES_READ,
+    P.OUTCOMES_RECORD,
+    P.TAXONOMY_WRITE,
+    P.TAXONOMY_APPROVE,
+    P.SETTINGS_READ,
+    P.SETTINGS_MANAGE,
+    P.SETTINGS_APPROVE,
+}
+"""None of these returns rule or policy content, the full view, the audit log, verification or a
+decision for a declaration the caller chose."""
+INSPECTS = {INSTRUCT, P.RULES_READ, P.POLICIES_READ, P.DECISIONS_INSPECT}
+AUDITS = INSPECTS | {P.DECISIONS_VERIFY, P.AUDIT_READ}
+MATRIX = {
+    ("auditor", "verifier"): AUDITS,
+    ("integrator", "verifier"): {INSTRUCT, P.DECISIONS_CREATE},
+    ("risk_admin", "verifier"): AUDITS | {P.RULES_PAUSE, P.POLICIES_WRITE, P.POLICIES_APPROVE},
+    ("rule_approver", "verifier"): INSPECTS | {P.RULES_APPROVE, P.RULES_PAUSE},
+    ("rule_author", "verifier"): INSPECTS | {P.RULES_WRITE},
+}
+"""Every pair of roles in conflict, with the permissions in conflict: the verifier with every other
+role. Any pair without the verifier may be held together."""
 PAIRS = list(combinations(sorted(ROLE_PERMISSIONS), 2))
 
 
-def test_the_permissions_that_reveal_the_draw_are_the_specified_ones() -> None:
-    assert REVEALS_THE_DRAW == REVEALING
+def test_the_permissions_that_reveal_or_shape_the_draw_are_the_specified_ones() -> None:
+    assert REVEALS_OR_SHAPES_THE_DRAW == REVEALING
+
+
+def test_every_permission_is_either_refused_to_officers_or_left_to_them() -> None:
+    """A permission added later has to be placed on one side, here and in the rule."""
+    assert set(Permission) == REVEALING | OFFICERS_MAY_HOLD
+    assert not REVEALING & OFFICERS_MAY_HOLD
 
 
 @pytest.mark.parametrize("pair", PAIRS, ids="+".join)
@@ -68,7 +103,7 @@ def test_no_role_is_in_conflict_on_its_own(role: str) -> None:
 
 
 @pytest.mark.parametrize("permission", list(Permission), ids=str)
-def test_the_officer_view_conflicts_with_exactly_the_reads_that_reveal_the_draw(
+def test_the_officer_view_conflicts_with_exactly_what_reveals_or_shapes_the_draw(
     permission: Permission,
 ) -> None:
     expected = {INSTRUCT, permission} if permission in REVEALING else set()
@@ -76,36 +111,30 @@ def test_the_officer_view_conflicts_with_exactly_the_reads_that_reveal_the_draw(
     assert conflicting_permissions(frozenset({INSTRUCT, permission})) == expected
 
 
-def test_a_role_added_later_is_judged_by_what_it_grants(monkeypatch: pytest.MonkeyPatch) -> None:
-    table = {**ROLE_PERMISSIONS, "supervisor": frozenset({P.DECISIONS_READ, P.AUDIT_READ})}
+@pytest.mark.parametrize(
+    "granted",
+    [P.AUDIT_READ, P.POLICIES_APPROVE, P.RULES_APPROVE, P.DECISIONS_INSPECT, P.DECISIONS_CREATE],
+    ids=str,
+)
+def test_a_role_added_later_is_judged_by_what_it_grants(
+    monkeypatch: pytest.MonkeyPatch, granted: Permission
+) -> None:
+    table = {**ROLE_PERMISSIONS, "newcomer": frozenset({P.DECISIONS_READ, granted})}
     monkeypatch.setattr(permissions, "ROLE_PERMISSIONS", MappingProxyType(table))
 
-    roles = frozenset({"verifier", "supervisor", "integrator"})
+    roles = frozenset({"verifier", "newcomer"})
 
-    assert conflicting_roles(roles) == {"verifier", "supervisor"}
-    assert conflicting_permissions(permissions_for(roles)) == {INSTRUCT, P.AUDIT_READ}
+    assert conflicting_roles(roles) == roles
+    assert conflicting_permissions(permissions_for(roles)) == {INSTRUCT, granted}
 
 
 def test_only_the_roles_in_conflict_are_named_and_unknown_roles_grant_nothing() -> None:
-    assert conflicting_roles(frozenset({"verifier", "auditor", "integrator", "superuser"})) == {
+    assert conflicting_roles(frozenset({"verifier", "auditor", "superuser"})) == {
         "verifier",
         "auditor",
     }
     assert conflicting_roles(frozenset({"verifier", "superuser"})) == frozenset()
-
-
-def test_every_role_that_changes_rules_or_policies_also_reads_them() -> None:
-    """Approving, pausing or retiring a rule version returns it, and approving a policy returns
-    the policy. Each role allowed to do so also reads them, so the rule covers it; a role that
-    could change them without reading them would have to be added to the rule."""
-    changes = {
-        P.RULES_READ: {P.RULES_WRITE, P.RULES_APPROVE, P.RULES_PAUSE},
-        P.POLICIES_READ: {P.POLICIES_WRITE, P.POLICIES_APPROVE},
-    }
-
-    for granted in ROLE_PERMISSIONS.values():
-        for read, writes in changes.items():
-            assert not granted & writes or read in granted
+    assert conflicting_roles(frozenset({"integrator", "auditor", "risk_admin"})) == frozenset()
 
 
 # --- refused when a token is verified ------------------------------------------------
@@ -131,11 +160,19 @@ def test_dev_token_with_conflicting_roles_is_refused_naming_the_permissions(
 
     assert (refusal.status_code, refusal.code) == (403, "role_conflict")
     assert "decisions:instruct" in refusal.message
-    assert "policies:read, rules:read" in refusal.message
+    revealing = "decisions:create, decisions:inspect, policies:read, rules:read, rules:write"
+    assert revealing in refusal.message
     assert token not in refusal.message
     assert refusal.details == {
-        "roles": ["rule_author", "verifier"],
-        "permissions": ["decisions:instruct", "policies:read", "rules:read"],
+        "roles": ["integrator", "rule_author", "verifier"],
+        "permissions": [
+            "decisions:create",
+            "decisions:inspect",
+            "decisions:instruct",
+            "policies:read",
+            "rules:read",
+            "rules:write",
+        ],
     }
 
 

@@ -110,7 +110,7 @@ def _refuse_conflicting_roles(principal: Principal) -> None:
     revealing = ", ".join(sorted(held - {Permission.DECISIONS_INSTRUCT}))
     raise RoleConflict(
         f"This account holds {Permission.DECISIONS_INSTRUCT.value} together with {revealing}, "
-        "which officers may not hold: they would tell the random checks apart. Ask an "
+        "which reveal or shape the random draw that officers must not see. Ask an "
         "administrator to give these roles to separate accounts.",
         details={"roles": roles, "permissions": permissions},
     )

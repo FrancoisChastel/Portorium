@@ -50,7 +50,6 @@ ROLES: list[tuple[tuple[str, ...], bool, bool, bool, bool]] = [
     (("rule_approver",), False, False, True, True),
     (("risk_admin",), False, False, True, True),
     (("auditor",), False, False, True, True),
-    (("integrator", "verifier"), False, True, True, False),
     (("verifier",), True, False, True, False),
     (("rule_author",), True, False, True, True),
 ]
