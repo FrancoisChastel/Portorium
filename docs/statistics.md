@@ -1,11 +1,13 @@
 # Rule and control-group statistics
 
 Portorium measures every rule version and every signal threshold against the random control
-group: how often it flags, how often what it flags is irregular, how much more often than a random
-declaration, and how many irregular declarations it catches. Every figure comes with its interval,
-the counts it rests on, the response rate of the group it was drawn from, the method that gave it
-and the `as_of` it was computed for. Nothing combines two rules or two signals into one score
-(design rule 1).
+group: how often it flags, how often what it flags is irregular, how much more often than the
+declarations that nothing sent to a stricter control (under the same check, the policy's random
+control type), and how many irregular declarations it catches. Where random checks are not a
+random sample, at any other control type, it says so instead of giving a figure. Every figure
+comes with its interval, the counts it rests on, the response rate of the group it was drawn from,
+the method that gave it and the `as_of` it was computed for. Nothing combines two rules or two
+signals into one score (design rule 1).
 
 The decision is [ADR 0007](adr/0007-performance-against-the-control-group.md). The code is in
 [`src/portorium/statistics/`](../src/portorium/statistics/): pure functions (`intervals.py`,
@@ -45,16 +47,37 @@ declaration once ([architecture.md](architecture.md#the-unit-of-the-control-grou
   rate and so its weight;
 - its outcome is its **latest report** signed by `as_of`;
 - it is **non-response**, never clean, when it was never inspected, when its latest report is
-  `not_performed`, or when that report inspected a version earlier than its first selected one.
+  `not_performed` or `inconclusive`, or when that report inspected a version earlier than its first
+  selected one.
 
 An amendment into a segment with a lower rate therefore leaves the declaration in the group, at
-the weight of the version that was drawn.
+the weight of the version that was drawn. The weight is an approximation for a declaration amended
+into a segment with a **higher** rate: one draw serves every version, so its probability of being
+drawn is the highest rate among its versions, not its first selected version's, and its weight is
+then slightly too high. Such amendments are listed by `GET /v1/performance/amendments`.
+
+**The random reference.** A random check is given the policy's random control type unless
+something (a rule, a threshold, an officer) raised it. So random checks are a random sample only
+at that control type: the members checked physically are those a rule sent to a physical check,
+not a random sample of anything. Base rates, lifts and recalls are therefore computed only within
+the random control type, from the members checked at it, and mean "among the declarations that
+nothing sent to a stricter control". At any other control type they are
+`"status": "no_random_reference"`, which no amount of waiting changes; the census precision there
+is still shown.
+
+**What a rule could have flagged.** A rule version is measured only on the random checks it could
+have flagged: those with a version, up to the one inspected, decided under a rule set that holds
+it (for a threshold: under a policy that holds it). A version published mid-period is therefore
+measured on its own period, its base rate spans the same period as its census, and its recall is
+not diluted by random checks decided before it existed.
 
 **What a rule flags.** A rule version flags a declaration when it hit **any** of its versions
 decided by `as_of`. A **threshold** is `(signal, at_least, channel, control_type)` of a policy; it
 flags a declaration when a version decided under a policy that holds it scored at least
 `at_least`. The same four values in two policy versions are one threshold. For each declaration,
-the first version flagged is kept, with its segment.
+the first version flagged is kept, with its segment. A random check counts as flagged only when a
+version up to the one inspected was flagged: a flag on a later version says nothing about what
+the inspection found.
 
 **The census.** A flagged declaration's latest report counts for the rule when it was performed and
 inspected the version first flagged or a later one. A report on an earlier version says nothing
@@ -63,11 +86,17 @@ about the flag, like a report on a version before the one drawn.
 **Segments.** A member belongs to the segment of its first selected version. In a rule's census, a
 declaration belongs to the segment of the first version the rule flagged. A `segment` filter keeps
 the members drawn there and the declarations flagged there.
+A segment drawn at a rate of 0 has no member: the overall figures describe the segments that are
+sampled, not those that are not.
 
-**The result.** A report is an **irregularity** when one of its findings is of an infraction type;
-it is **material** when such a finding has a medium or high severity. `inconclusive` counts as a
-response without irregularity: the report blocks an inconclusive result that holds an infraction
-([reports.md](reports.md#the-result)). `not_performed` is non-response.
+**The result.** A report is an **irregularity** when one of its findings is of an infraction type,
+and a **material irregularity** when such an infraction has a medium or high severity. This is not
+the signed report's "material findings" ([reports.md](reports.md#the-result)), which lists every
+finding of medium or high severity, infraction or not; the report is frozen and keeps its meaning,
+and statistics name theirs `material_irregularity` everywhere. `compliant` and `irregularity` are
+usable results. `not_performed` and `inconclusive` are non-response: an inconclusive report cannot
+hold an infraction, so counting it as clean would lower every rate. Every count gives the
+inconclusive share of its cell.
 
 **The control type performed** is the one the report records (`control_performed`), not the one
 instructed. Every figure is computed within it.
@@ -85,14 +114,15 @@ performed:
 |---|---|---|
 | `selectivity` | Share of the decided versions it was evaluated on that it flagged | Decisions; no minimum |
 | `precision` | Share of what it flagged that was irregular | The census (hybrid) or the flagged random checks (control group) |
-| `base_rate` | Share of random checks that were irregular, weighted | The control group |
-| `lift` | `precision / base_rate` | Both |
-| `recall` | Weighted share of irregular random checks that it flagged | The control group |
-| `census_response`, `control_group_response` | Share of flagged declarations, and of members, with a usable report | Always shown |
+| `base_rate` | Share of random checks that were irregular, weighted; at the random control type only | The random checks it could have flagged |
+| `lift` | `precision / base_rate`; at the random control type only | Both |
+| `recall` | Weighted share of irregular random checks that it flagged; at the random control type only | The random checks it could have flagged |
+| `census_response`, `control_group_response` | Share of flagged declarations, and of the members it could have flagged, with a usable report | Always shown |
 
 Each figure is given twice per control type: under `all`, counting every irregularity, and under
-`material`, counting only material ones, so a rounding error and a smuggling case do not count
-the same.
+`material_irregularity`, counting only infractions of medium or high severity, so a rounding error
+and a smuggling case do not count the same. A figure's `status` is `shown`,
+`not_enough_inspections` (with what is `missing`) or `no_random_reference`.
 
 **Two ways of measuring lift.** The method is chosen by the rule, never by the request:
 
@@ -102,7 +132,9 @@ the same.
   declaration it flags is inspected, so this measures it within weeks.
 - **`control_group`**, for a rule or threshold that recommends the default channel of a policy it
   flagged under. Its flagged declarations are not all inspected, so the census would be selected
-  by other rules. Only random checks count: the flagged ones against all of them.
+  by other rules. Only random checks count: the flagged ones against all of them. Its precision
+  comes from random checks too, so outside the random control type it is `no_random_reference`
+  as well.
 
 Recall is always measured on the control group: only random checks show what a rule misses.
 
@@ -143,9 +175,14 @@ through
 
     lift = RR / (s · RR + 1 − s)
 
-where `s` is the weighted share of random checks flagged. The map is increasing, so it carries the
-bounds; an unbounded `RR` gives `1 / s`, the lift of a rule that flags every irregular random
-check. `s` is treated as known.
+where `s` is the weighted share of random checks flagged. `s` is estimated too, so it gets
+Wilson's interval on Kish's effective sample size, and the lift, which increases with `RR` and moves
+one way with `s` for a given `RR`, takes its lowest and highest values over the four corners of
+the two intervals. An unbounded `RR` gives `1 / s`; with no unflagged random check, `RR` is
+anything from 0 to unbounded. Counting both uncertainties at full confidence makes the interval
+**conservative**: over seeded replications it held the true lift 97 to 99.6% of the time at 95%,
+where treating `s` as known held it only 56 to 95% of the time (see
+[How it is checked](#how-it-is-checked)).
 
 **Newcombe's hybrid score interval** (`method: "newcombe"`, method 10 of Newcombe, 1998) for a
 difference `p₁ − p₂` of independent proportions, from their Wilson intervals `[l₁, u₁]` and
@@ -183,20 +220,23 @@ an administration with one sampling rate whose segments respond alike, and biase
 
 A figure rests on one or two **cells**: the flagged declarations inspected (`flagged`), the random
 checks (`control_group`), the flagged random checks (`flagged_control_group`), each within a
-control type performed. A figure is shown only when each of its cells holds at least
-`PORTORIUM_STATISTICS_MIN_IRREGULARITIES` irregularities (10 by default) **and**
-`PORTORIUM_STATISTICS_MIN_INSPECTIONS` inspections (30). Below that the figure is
+control type performed. Every cell must hold `PORTORIUM_STATISTICS_MIN_INSPECTIONS` usable
+inspections (30 by default); a cell of random checks, which gives a base rate, must also hold
+`PORTORIUM_STATISTICS_MIN_IRREGULARITIES` irregularities (10). A census or a group of flagged random
+checks needs no irregularity: a rule whose 500 flagged declarations were all clean is shown, with
+a lift whose interval starts at 0, rather than hidden for ever. Below that the figure is
 `"status": "not_enough_inspections"`, with no value, and `missing` says what each short cell lacks:
 
 ```json
 {"status": "not_enough_inspections", "method": "miettinen_nurminen", "value": null,
  "lower": null, "upper": null, "counts": [],
- "missing": [{"cell": "flagged", "irregularities": 9, "inspections": 29},
+ "missing": [{"cell": "flagged", "irregularities": 0, "inspections": 29},
              {"cell": "control_group", "irregularities": 10, "inspections": 30}]}
 ```
 
-The minimum counts events, not inspections alone: at a base rate of 3%, 30 inspections often hold
-no irregularity at all. For material figures, the irregularities counted are the material ones.
+The minimum counts events in the random checks, not inspections alone: at a base rate of 3%, 30
+inspections often hold no irregularity at all. For material figures, the irregularities counted are
+the material irregularities.
 The minimum is a deployment setting with bounds and no request can lower it, so nobody can shop
 for a cut-off that makes a rule look good. Selectivity counts decisions, not inspections, and has
 no minimum; neither do response rates.
@@ -234,9 +274,10 @@ computes this example and pins every number above.
 
 `GET /v1/performance/control-group` gives, for each segment with a member, the sampling rates its
 members were drawn at, its members, its response rate and its base rate within each control type
-performed (every irregularity and material ones), and the same overall, weighted. Each segment, and
-the whole group, carries an **alert**: what it lacks for the minimum, over every control type. An
-empty alert means the minimum is met.
+performed (every irregularity and material irregularities; `no_random_reference` outside the random
+control type), and the same overall, weighted. Each segment, and the whole group, carries an
+**alert**: what its random references lack for the minimum. An empty alert means the minimum is
+met.
 
 `GET /v1/performance/control-group/power` answers how many random inspections with a usable result
 measure an expected base rate `p` to a half-width `h`, or the inverse: the half-width a number of
@@ -253,9 +294,11 @@ If officers inspect random checks more lightly than other inspections, fewer pro
 them, the base rate falls and every rule looks better than it is
 ([ADR 0013](adr/0013-officer-view-not-labelled.md)). `GET /v1/performance/random-quality` compares
 the two, from each declaration's **first report** (revision 1, the inspection as it was performed)
-signed from `since` to `as_of`. A report is a **random check** when its declaration is a member of
-the control group whose first selected version is the one inspected or an earlier one; every other
-report is **targeted**.
+signed in one calendar month (UTC), within each control type performed. What matters is what the
+officer saw: a report is a **random check** when its controlling decision was selected and nothing
+else called for a control (its basis is the default layer, so it carried no reason), and
+**targeted** when its controlling decision carried reasons (a rule or a signal), even if it was
+drawn as well. A declaration opened with no control outcome is in neither group.
 
 | Comparison | Measure | Method |
 |---|---|---|
@@ -268,9 +311,16 @@ report is **targeted**.
 
 Each comparison gives both groups' values with their intervals and the difference, random minus
 targeted, with its interval; a group with fewer inspections than the minimum shows what it lacks
-instead. The figures are for the network and for each office with **at least five distinct
-officers** (signers of its first reports in the period); smaller offices are counted in the network
-figure only and listed in `folded_offices`. Nothing is ever given per officer.
+instead.
+
+**Never per officer, and never by subtraction.** Figures are for the network and for offices, and
+each needs **at least five distinct officers** (signers of first reports in the month): below that
+the network figure is `null`, and an office is folded into the network figure and listed in
+`folded_offices`. Folding alone would not be enough: the network minus the offices shown would give
+the folded offices away, so while the folded offices together have fewer than five officers, the
+smallest shown office (fewest officers, then fewest reports) is folded too. And each answer covers
+**one calendar month that has ended** (`month=2026-11`): months do not overlap and do not change
+once over, so no two answers differ by a few inspections. A month in progress is refused.
 
 ## What the figures do not prove
 
@@ -279,29 +329,33 @@ figure only and listed in `folded_offices`. Nothing is ever given per officer.
 - **Detection is not truth.** An irregularity is what an inspection found. A lighter inspection
   finds less, which is why the figures stay within the control type performed and why the
   random-check monitor exists. A gap there means the base rate, and so every lift, is biased.
-- **Within a control type other than the random one, the control group is not random.** Random
-  checks get the policy's random control type unless something raised them: the members checked
-  physically are mostly those a rule or a threshold sent to a physical check, or that an officer
-  escalated. Their base rate is shown, but it is the base rate of a selected group.
+- **A lift is measured among the declarations nothing sent to a stricter control.** The base rate
+  comes from the random checks performed at the policy's random control type, which excludes those
+  a rule or a threshold raised. A rule whose flagged declarations are checked more strictly than
+  the random control type has no random reference at all; its precision is all there is.
 - **Non-response is assumed to be at random within a segment.** If declarations that are never
-  inspected, or whose goods are gone, are more often irregular, the base rate is too low. The
-  response rate says how much rests on this.
-- **`inconclusive` counts as no irregularity found.** It cannot hold an infraction, so it cannot
-  count as one; it lowers rates a little where analyses come back inconclusive.
+  inspected, whose goods are gone, or whose analysis comes back inconclusive are more often
+  irregular, the base rate is too low. The response rate and each cell's inconclusive share say
+  how much rests on this.
 - **The census and the control group share the flagged random checks.** This makes the hybrid
-  interval wider than it needs to be, never narrower. The control-group lift treats the share
-  flagged as known, which makes its interval slightly narrow.
+  interval wider than it needs to be, never narrower. The control-group lift's interval is
+  conservative by construction.
 - **Weighted intervals rest on Kish's effective sample size,** an approximation that ignores the
-  correlation between a weight and the outcome.
+  correlation between a weight and the outcome. The weight of a declaration amended into a segment
+  with a higher rate is slightly too high (see [What is counted](#what-is-counted)).
 - **A 95% interval misses one time in twenty.** Across many rules, control types, segments and
   material and every-irregularity figures, some intervals will miss by chance; a single surprising
   figure is a reason to look, not a conclusion.
+- **Looking again and again inflates false alarms.** Reading a rule's figures every week and acting
+  the first time an interval excludes 1 (or includes it) is many tests, not one: the chance that
+  one look misses is far more than one in twenty. Decide in advance when a rule will be judged (a
+  date, or a number of inspections), and judge it then.
 - **Figures for a past `as_of` are stable** once the decisions in flight at that moment are written
   (up to the longest plugin timeout), but a report revised later changes the outcome for every
   `as_of` after its signing.
-- **Office figures are not officer figures,** but an analyst who compares two periods that differ
-  by one inspection learns about that inspection. The office threshold limits this; it does not
-  rule it out.
+- **Office figures are not officer figures.** The monitor shows no group of fewer than five
+  officers, directly or by subtraction, and answers per month that has ended. It cannot stop an
+  analyst who knows who worked where and when from narrowing things down with what they know.
 
 ## Settings
 
@@ -319,8 +373,9 @@ They are read at startup. No request can change them, and every response states 
 Every route needs `rules:read` and is refused (`403 forbidden`) to any caller holding
 `decisions:instruct`: officers, whatever other roles they hold, and the tokens they delegate. A
 token delegated by an analyst reads them. Statistics are not limited by a token's office claim.
-Every route takes `as_of` (a time with its zone; now by default), and every response states its
-`as_of`, its `confidence` and the `settings` it used.
+Every route but the monitor takes `as_of` (a time with its zone; now by default); the monitor takes
+a `month` that has ended, and its `as_of` is that month's end. Every response states its `as_of`,
+its `confidence` and the `settings` it used.
 
 | Route | Gives |
 |---|---|
@@ -329,17 +384,20 @@ Every route takes `as_of` (a time with its zone; now by default), and every resp
 | `GET /v1/performance/thresholds?signal=&segment=&as_of=&limit=&offset=` | Every threshold of a policy that decided something by `as_of`, with its figures; paginated |
 | `GET /v1/performance/control-group?segment=&as_of=` | The control group per segment and overall, with alerts |
 | `GET /v1/performance/control-group/power?base_rate=&half_width=` or `&inspections=` | The inspections a base rate needs, or the half-width they give (exactly one of the two; `422` otherwise) |
-| `GET /v1/performance/random-quality?since=&as_of=` | Random checks against targeted inspections, for the network and each office with five officers (`422` when `since` is after `as_of`) |
+| `GET /v1/performance/random-quality?month=YYYY-MM` | Random checks against targeted inspections within each control type, for the network and the offices that can be shown (`422` for a month not yet over) |
 | `GET /v1/performance/amendments?as_of=&limit=&offset=` | The declarations amended after a control channel (P3's `amended_after_control`); paginated |
 
 A rule version or threshold gives `method` (`hybrid` or `control_group`), the `channel` and
 `control_type` it recommends, `flagged` (declarations), `selectivity`, `census_response`
 (`null` for the control-group method), `control_group_response`, `unrepresented` segments, and
-`by_control_type`: for each control type performed, `all` and `material`, each with `precision`,
-`base_rate`, `lift` and `recall`. Each figure has `status`, `method`, `value`, `lower`, `upper`,
-`counts` (each with `name`, `events`, `n`, `effective_n` and its `response`) and `missing`.
-A report whose findings, control or active time cannot be read stops the figures with
-`409 report_unreadable` and its `report_id`, as the intelligence list does.
+`by_control_type`: for each control type performed, `all` and `material_irregularity`, each with
+`precision`, `base_rate`, `lift` and `recall`. Each figure has `status`, `method`, `value`,
+`lower`, `upper`, `counts` (each with `name`, `events`, `n`, `effective_n`, its `response` and the
+`inconclusive` share of its cell) and `missing`. A report whose findings, control or active time
+cannot be read stops the figures with `409 report_unreadable` and its `report_id`, as the
+intelligence list does; so does a report built by a report builder whose frozen inputs statistics
+do not read (builders 1 and 2 are read; the paths are in `reports/paths.py`), with its
+`report_builder_version`.
 
 A response from the end-to-end scenario (`tests/api/test_performance_scenario.py`), abridged to
 the documentary lift; numbers rounded:
