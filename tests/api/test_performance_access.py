@@ -27,7 +27,8 @@ ROUTES = [
     "/v1/performance/random-quality",
     "/v1/performance/amendments",
 ]
-ASKED = {POWER: {"base_rate": "0.05", "half_width": "0.01"}}
+QUALITY = "/v1/performance/random-quality"
+ASKED = {POWER: {"base_rate": "0.05", "half_width": "0.01"}, QUALITY: {"month": "2026-01"}}
 """What a route needs asked."""
 OVERRIDES = {
     "min_irregularities": "1",
@@ -119,7 +120,7 @@ def test_no_route_declares_a_parameter_for_the_method_the_confidence_or_the_mini
 
     assert declared == {
         "as_of",
-        "since",
+        "month",
         "rule_id",
         "version",
         "signal",
@@ -150,7 +151,10 @@ def test_every_response_states_its_as_of_confidence_and_settings(
             "min_irregularities",
             "min_inspections",
         }
-    assert {body["as_of"] for body in bodies if "as_of" in body} == {"2030-01-01T00:00:00Z"}
+    assert {body["as_of"] for body in bodies if "as_of" in body and "month" not in body} == {
+        "2030-01-01T00:00:00Z"
+    }
+    assert bodies[4]["as_of"] == "2026-02-01T00:00:00Z"
     assert bodies[3]["method"] == "wilson"
 
 
@@ -199,12 +203,13 @@ def test_the_power_helper_refuses_a_question_without_an_answer(
     assert (response.status_code, error(response)["code"]) == (422, "invalid_request")
 
 
-def test_since_after_as_of_is_refused(client: TestClient) -> None:
-    response = client.get(
-        "/v1/performance/random-quality",
-        params={"as_of": "2026-01-01T00:00:00Z", "since": "2026-02-01T00:00:00Z"},
-        headers=ANALYST,
-    )
+@pytest.mark.parametrize("month", [None, "2026-13", "26-01", "2026-1", "3000-01"])
+def test_the_monitor_answers_only_for_a_calendar_month_that_has_ended(
+    client: TestClient, month: str | None
+) -> None:
+    params = {} if month is None else {"month": month}
+
+    response = client.get(QUALITY, params=params, headers=ANALYST)
 
     assert (response.status_code, error(response)["code"]) == (422, "invalid_request")
 

@@ -22,7 +22,6 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from portorium.statistics.figures import Weighting
-from portorium.statistics.units import Member
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,15 +34,15 @@ class SegmentResponse:
         return self.responded / self.members
 
 
-def segment_responses(members: Iterable[Member]) -> dict[str, SegmentResponse]:
-    """Members and respondents per segment, by segment."""
+def segment_responses(members: Iterable[tuple[str, bool]]) -> dict[str, SegmentResponse]:
+    """Members and respondents per segment, from ``(segment, responded)``, by segment."""
     counts: dict[str, tuple[int, int]] = {}
-    for member in members:
-        total, responded = counts.get(member.segment, (0, 0))
-        counts[member.segment] = (total + 1, responded + int(member.responded))
+    for segment, responded in members:
+        total, answered = counts.get(segment, (0, 0))
+        counts[segment] = (total + 1, answered + int(responded))
     return {
-        segment: SegmentResponse(members=total, responded=responded)
-        for segment, (total, responded) in sorted(counts.items())
+        segment: SegmentResponse(members=total, responded=answered)
+        for segment, (total, answered) in sorted(counts.items())
     }
 
 
@@ -52,10 +51,10 @@ def unrepresented(responses: Mapping[str, SegmentResponse]) -> tuple[str, ...]:
     return tuple(segment for segment, response in responses.items() if response.responded == 0)
 
 
-def weight(member: Member, responses: Mapping[str, SegmentResponse], weighting: Weighting) -> float:
-    """The weight of a member that responded."""
-    if not member.responded:
-        raise ValueError("Only a member that responded carries a weight.")
+def weight(rate: float, response: SegmentResponse, weighting: Weighting) -> float:
+    """The weight of a respondent drawn at ``rate`` in a segment that answered ``response``."""
+    if response.responded == 0:
+        raise ValueError("Only a segment with a respondent carries a weight.")
     if weighting == "unweighted":
         return 1.0
-    return 1.0 / member.rate / responses[member.segment].share
+    return 1.0 / rate / response.share

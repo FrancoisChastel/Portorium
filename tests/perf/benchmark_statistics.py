@@ -3,11 +3,11 @@
     PORTORIUM_TEST_DATABASE_URL=postgresql://... \
         uv run python -m tests.perf.benchmark_statistics 100000 500000
 
-It **empties** that database, then writes the policy, ten rules, the taxonomy and the settings
+It **empties** that database, then writes the policy, 100 rules, the taxonomy and the settings
 through the API, and the decisions, their index rows, inspections and signed reports in bulk SQL
 (triggers off, ``setseed`` fixed), so the volumes are reachable in minutes. Each declaration is
-at one of five offices, imports and exports; 2% are amended once. Each rule hits 1.5% of
-decisions, a signal is scored on every one, five office rates draw 2% to 10% into the control
+at one of five offices, imports and exports; 2% are amended once. 15% of decisions are hit by one
+of the rules, a signal is scored on every one, five office rates draw 2% to 10% into the control
 group, and 90% of the declarations sent to control have a signed report whose frozen inputs are
 padded to a realistic size. It then times every statistics query, three runs each, and empties the
 database again. It is not a test: pytest does not collect it.
@@ -29,6 +29,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
 from portorium.db import create_db_engine
+from portorium.inspections.lists import policies
 from portorium.main import create_app
 from portorium.migrate import upgrade_to_head
 from portorium.statistics import flags, inspected, queries, service
@@ -36,7 +37,9 @@ from tests.conftest import _truncate_everything
 from tests.inspections_support import active_settings, active_taxonomy
 from tests.support import active_policy, active_rule, make_settings, set_triggers
 
-RULES = 10
+RULES = 100
+MONTH = (datetime(2026, 2, 1, tzinfo=UTC), datetime(2026, 3, 1, tzinfo=UTC))
+"""The month the random-check monitor is timed on; the decisions start on 1 January 2026."""
 POLICY = {
     "signal_thresholds": [
         {
@@ -81,7 +84,9 @@ SELECT p.*, p.office || ':' || p.flow AS segment,
        ELSE 0.02 END AS rate
 FROM plan p;
 CREATE TEMP TABLE hits AS
-SELECT p.decision_id, r.rule_id FROM planned p CROSS JOIN rules r WHERE random() < 0.015;
+SELECT p.decision_id, (SELECT array_agg(rule_id) FROM rules)[1 + floor(random() * :rules)::int]
+  AS rule_id
+FROM planned p WHERE random() < 0.15;
 CREATE TEMP TABLE outcome AS
 SELECT p.*, p.draw < p.rate AS selected,
   EXISTS (SELECT 1 FROM hits h WHERE h.decision_id = p.decision_id) AS hit,
@@ -166,7 +171,7 @@ def _generate(engine: Engine, declarations: int, rule_ids: list[str]) -> None:
             if statement.strip():
                 connection.execute(
                     text(statement),
-                    {"rule_set": "b" * 64, "members": _json(members)},
+                    {"rule_set": "b" * 64, "members": _json(members), "rules": RULES},
                 )
         set_triggers(connection, enabled=True)
     with engine.connect() as connection:
@@ -187,24 +192,31 @@ def _timed(engine: Engine, run: Callable[[Session], object]) -> list[float]:
     return times
 
 
+def _rules(as_of: datetime, limit: int) -> Callable[[Session], object]:
+    config = service.config_of(make_settings())
+    return lambda s: service.rule_performance(s, as_of, config, limit=limit, offset=0)
+
+
 def _queries(as_of: datetime) -> dict[str, Callable[[Session], object]]:
     config = service.config_of(make_settings())
     return {
-        "rules (all, page of 50)": lambda s: service.rule_performance(
-            s, as_of, config, limit=50, offset=0
-        ),
+        "rules, page of 10": _rules(as_of, 10),
+        "rules, page of 50": _rules(as_of, 50),
+        "rules, page of 100": _rules(as_of, 100),
         "one rule version": lambda s: service.rule_performance(
             s, as_of, config, rule_id=_first_rule(s), limit=1, offset=0
         ),
         "thresholds": lambda s: service.threshold_performance(s, as_of, config, limit=50, offset=0),
         "control group": lambda s: service.control_group_figures(s, as_of, config, None),
-        "random quality": lambda s: service.random_quality(s, as_of, None, config),
+        "random quality (one month)": lambda s: service.random_quality(s, *MONTH, config),
         "amendments": lambda s: service.amendments(s, as_of, 50, 0),
-        "  read: control group members": lambda s: queries.members(s, as_of),
+        "  read: control group members": lambda s: queries.members(s, as_of, policies(s)),
         "  read: latest reports": lambda s: queries.latest_reports(s, as_of),
-        "  read: rule flags": lambda s: flags.rule_flags(s, as_of),
-        "  read: threshold flags": lambda s: flags.threshold_flags(s, as_of),
-        "  read: first reports": lambda s: inspected.first_reports(s, as_of, None),
+        "  read: rule keys": lambda s: flags.rule_keys(s, as_of),
+        "  read: hits of 100 rules": lambda s: flags.rule_hits(
+            s, as_of, flags.rule_keys(s, as_of), policies(s)
+        ),
+        "  read: first reports (one month)": lambda s: inspected.first_reports(s, *MONTH),
     }
 
 

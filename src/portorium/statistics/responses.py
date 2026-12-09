@@ -14,7 +14,7 @@ from portorium.statistics.views import (
     FigureOut,
     Frozen,
     MissingOut,
-    QualityFiguresOut,
+    QualityGroupOut,
     RateOut,
     RulePerformanceOut,
     SettingsOut,
@@ -44,7 +44,7 @@ class ThresholdsOut(Basis):
 class BaseRatesOut(Frozen):
     control_type: str
     all: FigureOut
-    material: FigureOut
+    material_irregularity: FigureOut
 
 
 class GroupOut(Frozen):
@@ -77,15 +77,17 @@ class PowerOut(Frozen):
     """Random inspections with a usable result."""
 
 
-class OfficeQualityOut(QualityFiguresOut):
+class OfficeQualityOut(QualityGroupOut):
     office: str
-    officers: int
 
 
 class RandomQualityOut(Basis):
-    since: datetime | None
+    month: str
+    """The calendar month (UTC) of the first reports compared; ``as_of`` is its end."""
     min_officers: int
-    network: QualityFiguresOut
+    officers: int
+    network: QualityGroupOut | None
+    """``null`` below ``min_officers`` officers."""
     offices: list[OfficeQualityOut]
     folded_offices: list[str]
 
@@ -142,7 +144,7 @@ def group_fields(group: GroupSummary) -> dict[str, object]:
             BaseRatesOut(
                 control_type=item.control_type,
                 all=figure_out(item.all),
-                material=figure_out(item.material),
+                material_irregularity=figure_out(item.material_irregularity),
             )
             for item in group.by_control_type
         ],

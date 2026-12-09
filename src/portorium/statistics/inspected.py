@@ -1,13 +1,18 @@
 """Read each declaration's first report for the random-check quality monitor.
 
 The first report (revision 1) is the inspection as it was performed: a revision corrects it
-later, and a newer controlled version is a new inspection. For each first report signed in the
-period (``since`` to ``as_of``) this reads its office and signer, its result, how it was opened,
-its active time, its checklist ticks and the finding fields left for the risk office, from the
-report row and four paths of its frozen inputs; the opening time from its inspection; whether the
-declaration was a random check at the version inspected (a member of the control group whose
-first selected version is that one or an earlier one); and when its first version with a control
-outcome was decided, for the time waited.
+later, and a newer controlled version is a new inspection. For each first report signed in a
+period (from ``start``, until ``end``) this reads its office and signer, its result, the control
+performed, how it was opened, its active time, its checklist ticks and the finding fields left for
+the risk office, from the report row and paths of its frozen inputs (``reports.paths``); the
+opening time from its inspection; and from the decision index, whether it was a random check or a
+targeted one, and when its first version with a control outcome was decided, for the time waited.
+
+**Random or targeted** follows what the officer saw: the controlling decision's draw and basis.
+It is a random check when that decision was selected and nothing else called for a control (its
+basis is the default layer, so it carried no reason); a targeted inspection when its basis is a
+rule or a signal, so it carried reasons, even if it was drawn as well. Any other first report (a
+declaration opened with no control outcome) is left out.
 
 Reads only; the comparison is ``quality.quality``.
 """
@@ -22,18 +27,18 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import ColumnElement, Select, select
 from sqlalchemy.orm import Session
 
-from portorium.errors import ReportUnreadable
 from portorium.index.orm import DecisionFact
 from portorium.inspections.controlling import NO_CONTROL
 from portorium.inspections.lists import policies
 from portorium.inspections.orm import Inspection
+from portorium.reports import paths
 from portorium.reports.orm import InspectionReport
-from portorium.statistics.quality import Inspected
-from portorium.statistics.queries import members
-from portorium.statistics.units import Member
+from portorium.statistics.quality import RANDOM, TARGETED, Inspected, Kind
+from portorium.statistics.queries import check_builder, unreadable
 
 CAPTURED = frozenset({"compliant", "irregularity"})
 DIRECT = "direct"
+DEFAULT_BASIS = "default"
 
 
 class _Read(BaseModel):
@@ -48,25 +53,22 @@ class _Finding(_Read):
     left_for_risk_office: list[str]
 
 
-def _first_reports(as_of: datetime, since: datetime | None) -> ColumnElement[bool]:
+def _first_reports(start: datetime, end: datetime) -> ColumnElement[bool]:
     report = InspectionReport
-    condition = (report.revision == 1) & (report.signed_at <= as_of)
-    return condition if since is None else condition & (report.signed_at >= since)
+    return (report.revision == 1) & (report.signed_at >= start) & (report.signed_at < end)
 
 
-def _first_controlled(
-    session: Session, as_of: datetime, since: datetime | None
-) -> dict[str, datetime]:
+def _first_controlled(session: Session, start: datetime, end: datetime) -> dict[str, datetime]:
     """When each reported declaration's first version with a control outcome was decided."""
     defaults = {version: policy.control_types[0] for version, policy in policies(session).items()}
-    reported = select(InspectionReport.declaration_id).where(_first_reports(as_of, since))
+    reported = select(InspectionReport.declaration_id).where(_first_reports(start, end))
     facts = session.execute(
         select(
             DecisionFact.declaration_id,
             DecisionFact.decided_at,
             DecisionFact.control_type,
             DecisionFact.policy_version,
-        ).where(DecisionFact.decided_at <= as_of, DecisionFact.declaration_id.in_(reported))
+        ).where(DecisionFact.decided_at < end, DecisionFact.declaration_id.in_(reported))
     )
     first: dict[str, datetime] = {}
     for declaration_id, decided_at, control_type, policy_version in facts:
@@ -85,10 +87,7 @@ def _read(report_id: str, checklist: Any, findings: Any) -> tuple[list[_Tick], l
             _Finding.model_validate(item) for item in findings
         ]
     except (TypeError, ValidationError):
-        raise ReportUnreadable(
-            "A report's checklist or findings cannot be read. An operator has to examine it.",
-            details={"report_id": report_id},
-        ) from None
+        raise unreadable(report_id, "checklist or findings") from None
 
 
 def _waited(opened_at: datetime, controlled_at: datetime | None) -> float | None:
@@ -97,41 +96,52 @@ def _waited(opened_at: datetime, controlled_at: datetime | None) -> float | None
     return (opened_at - controlled_at).total_seconds()
 
 
-def _statement(as_of: datetime, since: datetime | None) -> Select[Any]:
+def _kind(selected: bool, basis: str) -> Kind | None:
+    if basis != DEFAULT_BASIS:
+        return TARGETED
+    return RANDOM if selected else None
+
+
+def _statement(start: datetime, end: datetime) -> Select[Any]:
     report, frozen = InspectionReport, InspectionReport.frozen_inputs
     return (
         select(
             report.id,
+            report.report_builder_version,
             report.declaration_id,
-            report.declaration_version,
             report.office,
             report.signed_by,
             report.result,
             Inspection.opened_at,
-            frozen[("opening", "via")].as_string(),
-            frozen[("times", "active_seconds")].as_integer(),
-            frozen[("draft", "checklist")],
-            frozen[("draft", "findings")],
+            DecisionFact.selected,
+            DecisionFact.basis_layer,
+            frozen[paths.CONTROL_PERFORMED].as_string(),
+            frozen[paths.OPENING_VIA].as_string(),
+            frozen[paths.ACTIVE_SECONDS].as_integer(),
+            frozen[paths.CHECKLIST],
+            frozen[paths.FINDINGS],
         )
         .join(Inspection, Inspection.id == report.inspection_id)
-        .where(_first_reports(as_of, since))
+        .join(DecisionFact, DecisionFact.decision_id == report.controlling_decision_id)
+        .where(_first_reports(start, end))
     )
 
 
-def _inspected(row: Any, drawn: dict[str, Member], controlled: dict[str, datetime]) -> Inspected:
-    report_id, declaration_id, version, office, officer, result, opened_at = row[:7]
-    via, active, checklist, findings = row[7:]
+def _inspected(row: Any, controlled: dict[str, datetime]) -> Inspected | None:
+    report_id, builder, declaration_id, office, officer, result, opened_at = row[:7]
+    selected, basis, performed, via, active, checklist, findings = row[7:]
+    check_builder(report_id, builder)
+    kind = _kind(selected, basis)
+    if kind is None:
+        return None
     ticks, found = _read(report_id, checklist, findings)
-    if active is None:
-        raise ReportUnreadable(
-            "A report's active time cannot be read. An operator has to examine it.",
-            details={"report_id": report_id},
-        )
-    member = drawn.get(declaration_id)
+    if active is None or performed is None:
+        raise unreadable(report_id, "control or active time")
     return Inspected(
         office=office,
         officer=officer,
-        random=member is not None and member.version <= version,
+        kind=kind,
+        control_type=performed,
         waiting_seconds=_waited(opened_at, controlled.get(declaration_id)),
         active_seconds=float(active),
         complete=all(tick.ticked for tick in ticks)
@@ -142,8 +152,9 @@ def _inspected(row: Any, drawn: dict[str, Member], controlled: dict[str, datetim
     )
 
 
-def first_reports(session: Session, as_of: datetime, since: datetime | None) -> list[Inspected]:
-    """Every first report signed from ``since`` (the beginning when ``None``) to ``as_of``."""
-    rows: Sequence[Any] = session.execute(_statement(as_of, since)).all()
-    drawn, controlled = members(session, as_of), _first_controlled(session, as_of, since)
-    return [_inspected(row, drawn, controlled) for row in rows]
+def first_reports(session: Session, start: datetime, end: datetime) -> list[Inspected]:
+    """Every first report signed from ``start`` until ``end``, random or targeted."""
+    rows: Sequence[Any] = session.execute(_statement(start, end)).all()
+    controlled = _first_controlled(session, start, end)
+    found = (_inspected(row, controlled) for row in rows)
+    return [item for item in found if item is not None]

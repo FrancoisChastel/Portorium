@@ -2,28 +2,42 @@
 
 Every function takes the deployment's ``Config`` (from ``config_of``), never a request's: the
 weighting, the confidence level and the minimum are settings, so nobody can shop for the method
-that makes a rule look good.
+that makes a rule look good. A list is paged before its hits are read, and the control group is
+weighed once per request.
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from portorium.decisions.policy import PolicyDocument
 from portorium.index.amendments import AmendedAfterControl, amended_after_control
+from portorium.inspections.lists import policies
 from portorium.rules.service import get_version
 from portorium.settings import Settings
 from portorium.statistics.figures import Config, Minimum, Shown, selectivity
-from portorium.statistics.flags import FlagFacts, Flagged, rule_flags, threshold_flags
+from portorium.statistics.flags import (
+    Flagged,
+    Flags,
+    rule_hits,
+    rule_keys,
+    threshold_hits,
+    threshold_keys,
+)
 from portorium.statistics.inspected import first_reports
+from portorium.statistics.observed import draw
 from portorium.statistics.performance import FlagPerformance, flag_performance, method_for
 from portorium.statistics.quality import Quality, quality
 from portorium.statistics.queries import assemble, latest_reports, members
 from portorium.statistics.summary import ControlGroupSummary, control_group_summary
-from portorium.statistics.units import Flag, FlagKey, RuleKey, ThresholdKey
+from portorium.statistics.units import FlagKey
+
+Hits = Callable[[Session, datetime, Mapping[FlagKey, Flagged], Mapping[int, PolicyDocument]], Flags]
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +63,11 @@ def config_of(settings: Settings) -> Config:
     )
 
 
+def random_control_types(known: Mapping[int, PolicyDocument]) -> frozenset[str]:
+    """The control types random checks are given: the only ones with a random reference."""
+    return frozenset(policy.random.control_type for policy in known.values())
+
+
 def _count(counter: Counter[str], segment: str | None) -> int:
     return counter[segment] if segment is not None else sum(counter.values())
 
@@ -56,41 +75,34 @@ def _count(counter: Counter[str], segment: str | None) -> int:
 def _measure(
     session: Session,
     as_of: datetime,
-    facts: FlagFacts,
-    keys: list[FlagKey],
+    keys: Mapping[FlagKey, Flagged],
+    hits: Hits,
     segment: str | None,
     config: Config,
 ) -> list[Measured]:
-    wanted = set(keys)
-    flags: dict[str, dict[FlagKey, Flag]] = {
-        declaration_id: kept
-        for declaration_id, found in facts.by_declaration.items()
-        if (kept := {key: flag for key, flag in found.items() if key in wanted})
-    }
-    rows = assemble(members(session, as_of), flags, latest_reports(session, as_of))
+    """The figures of ``keys``: their hits, the control group weighed once, then each key."""
+    known = policies(session)
+    flags = hits(session, as_of, keys, known)
+    rows = assemble(members(session, as_of, known), flags, latest_reports(session, as_of))
+    drawn = draw(rows, segment, config, random_control_types(known))
     measured = []
-    for key in keys:
-        flagged: Flagged = facts.keys[key]
+    for key, flagged in keys.items():
         method = method_for(flagged.channel, flagged.default_channels)
+        performance = flag_performance(
+            rows, drawn, key, method, flagged.evaluated_in, segment, config
+        )
+        shown = selectivity(
+            _count(flagged.flagged, segment), _count(flagged.evaluated, segment), config.confidence
+        )
         measured.append(
-            Measured(
-                key=key,
-                title=flagged.title,
-                channel=flagged.channel,
-                control_type=flagged.control_type,
-                selectivity=selectivity(
-                    _count(flagged.flagged, segment),
-                    _count(flagged.evaluated, segment),
-                    config.confidence,
-                ),
-                performance=flag_performance(rows, key, method, segment, config),
-            )
+            Measured(key, flagged.title, flagged.channel, flagged.control_type, shown, performance)
         )
     return measured
 
 
-def _page(keys: list[FlagKey], limit: int, offset: int) -> list[FlagKey]:
-    return keys[offset : offset + limit]
+def _page(keys: Mapping[FlagKey, Flagged], limit: int, offset: int) -> dict[FlagKey, Flagged]:
+    chosen = sorted(keys)[offset : offset + limit]
+    return {key: keys[key] for key in chosen}
 
 
 def rule_performance(
@@ -105,9 +117,9 @@ def rule_performance(
 ) -> tuple[list[Measured], int]:
     """The rule versions evaluated by ``as_of`` (of ``rule_id`` when given), a page of them
     with their figures, and how many there are."""
-    facts = rule_flags(session, as_of, rule_id)
-    keys: list[FlagKey] = sorted(key for key in facts.keys if isinstance(key, RuleKey))
-    return _measure(session, as_of, facts, _page(keys, limit, offset), segment, config), len(keys)
+    keys = rule_keys(session, as_of, rule_id)
+    page = _page(keys, limit, offset)
+    return _measure(session, as_of, page, rule_hits, segment, config), len(keys)
 
 
 def rule_version_performance(
@@ -120,8 +132,8 @@ def rule_version_performance(
 ) -> Measured:
     """One rule version's figures; ``NotFound`` when it does not exist."""
     get_version(session, rule_id, version)
-    facts = rule_flags(session, as_of, rule_id, version)
-    (measured,) = _measure(session, as_of, facts, [RuleKey(rule_id, version)], segment, config)
+    keys = rule_keys(session, as_of, rule_id, version)
+    (measured,) = _measure(session, as_of, keys, rule_hits, segment, config)
     return measured
 
 
@@ -137,26 +149,26 @@ def threshold_performance(
 ) -> tuple[list[Measured], int]:
     """The thresholds of the policies that decided something by ``as_of``, a page of them with
     their figures, and how many there are."""
-    facts = threshold_flags(session, as_of, signal)
-    keys: list[FlagKey] = sorted(key for key in facts.keys if isinstance(key, ThresholdKey))
-    return _measure(session, as_of, facts, _page(keys, limit, offset), segment, config), len(keys)
+    keys = threshold_keys(session, as_of, policies(session), signal)
+    page = _page(keys, limit, offset)
+    return _measure(session, as_of, page, threshold_hits, segment, config), len(keys)
 
 
 def control_group_figures(
     session: Session, as_of: datetime, config: Config, segment: str | None
 ) -> ControlGroupSummary:
     """The control group's summary; with ``segment``, that segment's members only."""
-    drawn = members(session, as_of)
+    known = policies(session)
+    drawn = members(session, as_of, known)
     if segment is not None:
         drawn = {key: member for key, member in drawn.items() if member.segment == segment}
     rows = assemble(drawn, {}, latest_reports(session, as_of))
-    return control_group_summary(rows, config)
+    return control_group_summary(rows, config, random_control_types(known))
 
 
-def random_quality(
-    session: Session, as_of: datetime, since: datetime | None, config: Config
-) -> Quality:
-    return quality(first_reports(session, as_of, since), config)
+def random_quality(session: Session, start: datetime, end: datetime, config: Config) -> Quality:
+    """The random-check monitor over the first reports signed from ``start`` to ``end``."""
+    return quality(first_reports(session, start, end), config)
 
 
 def amendments(

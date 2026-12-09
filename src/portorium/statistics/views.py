@@ -13,12 +13,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from portorium.statistics.figures import Config, Count, Figure, Missing, Rate, Shown
+from portorium.statistics.figures import Config, Count, Figure, Missing, NotEnough, Rate, Shown
 from portorium.statistics.intervals import Difference
 from portorium.statistics.performance import ControlTypeFigures, Figures, FlagPerformance
-from portorium.statistics.quality import Comparison, GroupValue, QualityFigures
+from portorium.statistics.quality import Comparison, ControlQuality, GroupValue, QualityGroup
 
 NOT_ENOUGH = "not_enough_inspections"
+NO_RANDOM_REFERENCE = "no_random_reference"
+Status = Literal["shown", "not_enough_inspections", "no_random_reference"]
 
 
 class Frozen(BaseModel):
@@ -55,6 +57,8 @@ class CountOut(Frozen):
     n: int
     effective_n: float | None
     response: RateOut | None
+    inconclusive: RateOut | None
+    """Inconclusive reports in the cell, of all its performed ones: non-response."""
 
 
 class MissingOut(Frozen):
@@ -64,7 +68,7 @@ class MissingOut(Frozen):
 
 
 class FigureOut(Frozen):
-    status: Literal["shown", "not_enough_inspections"]
+    status: Status
     method: str
     value: float | None
     lower: float | None
@@ -83,7 +87,7 @@ class FiguresOut(Frozen):
 class ControlTypeOut(Frozen):
     control_type: str
     all: FiguresOut
-    material: FiguresOut
+    material_irregularity: FiguresOut
 
 
 class PerformanceOut(Frozen):
@@ -141,6 +145,7 @@ def _count(count: Count) -> CountOut:
         n=count.n,
         effective_n=count.effective_n,
         response=response,
+        inconclusive=None if count.inconclusive is None else rate_out(count.inconclusive),
     )
 
 
@@ -163,13 +168,13 @@ def figure_out(figure: Figure) -> FigureOut:
             missing=[],
         )
     return FigureOut(
-        status=NOT_ENOUGH,
+        status=NOT_ENOUGH if isinstance(figure, NotEnough) else NO_RANDOM_REFERENCE,
         method=figure.method,
         value=None,
         lower=None,
         upper=None,
         counts=[],
-        missing=missing_out(figure.missing),
+        missing=missing_out(figure.missing) if isinstance(figure, NotEnough) else [],
     )
 
 
@@ -184,7 +189,9 @@ def _figures(figures: Figures) -> FiguresOut:
 
 def _by_type(item: ControlTypeFigures) -> ControlTypeOut:
     return ControlTypeOut(
-        control_type=item.control_type, all=_figures(item.all), material=_figures(item.material)
+        control_type=item.control_type,
+        all=_figures(item.all),
+        material_irregularity=_figures(item.material_irregularity),
     )
 
 
@@ -229,7 +236,8 @@ class ComparisonOut(Frozen):
     missing: list[MissingOut]
 
 
-class QualityFiguresOut(Frozen):
+class ControlQualityOut(Frozen):
+    control_type: str
     random_inspections: int
     targeted_inspections: int
     waiting_seconds: ComparisonOut
@@ -238,6 +246,11 @@ class QualityFiguresOut(Frozen):
     checklist_coverage: ComparisonOut
     outcome_captured: ComparisonOut
     direct_openings: ComparisonOut
+
+
+class QualityGroupOut(Frozen):
+    officers: int
+    by_control_type: list[ControlQualityOut]
 
 
 def _group(value: GroupValue | None) -> GroupValueOut | None:
@@ -263,8 +276,9 @@ def _comparison(comparison: Comparison) -> ComparisonOut:
     )
 
 
-def quality_out(figures: QualityFigures) -> QualityFiguresOut:
-    return QualityFiguresOut(
+def _control_quality(figures: ControlQuality) -> ControlQualityOut:
+    return ControlQualityOut(
+        control_type=figures.control_type,
         random_inspections=figures.random,
         targeted_inspections=figures.targeted,
         waiting_seconds=_comparison(figures.waiting_seconds),
@@ -273,4 +287,11 @@ def quality_out(figures: QualityFigures) -> QualityFiguresOut:
         checklist_coverage=_comparison(figures.checklist_coverage),
         outcome_captured=_comparison(figures.outcome_captured),
         direct_openings=_comparison(figures.direct_openings),
+    )
+
+
+def quality_out(group: QualityGroup) -> QualityGroupOut:
+    return QualityGroupOut(
+        officers=group.officers,
+        by_control_type=[_control_quality(item) for item in group.by_control_type],
     )

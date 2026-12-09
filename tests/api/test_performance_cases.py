@@ -15,15 +15,19 @@ from portorium.db import utcnow
 from portorium.decisions.sampler import uniform_draw
 from tests.conftest import FakePluginHosts
 from tests.factories import SEED, declaration_payload, line
-from tests.inspections_support import decide, in_force
+from tests.inspections_support import active_settings, active_taxonomy, decide, in_force
 from tests.statistics_support import ANALYST, cell, inspect, performance
 from tests.support import (
+    AUTHOR,
     INTEGRATOR,
     active_policy,
     active_rule,
+    approve_rule,
     bearer_at,
     data,
     enabled_plugin,
+    rule_payload,
+    submit_rule,
 )
 
 EXPORTS_DRAWN = {
@@ -34,6 +38,8 @@ EXPORTS_DRAWN = {
     "control_type": "documentary",
 }
 """Every export is a random check, no import is."""
+DRAWN = {"default_rate": 1.0, "channel": "orange", "control_type": "documentary"}
+"""Every declaration is a random check."""
 ELECTRONICS = [line(1, hs_code="85171300")]
 
 
@@ -121,7 +127,7 @@ def test_below_the_minimum_every_figure_says_what_is_missing(client: TestClient)
         "lower": None,
         "upper": None,
         "counts": [],
-        "missing": [{"cell": "flagged", "irregularities": 9, "inspections": 29}],
+        "missing": [{"cell": "flagged", "irregularities": 0, "inspections": 29}],
     }
     assert figures["base_rate"]["missing"] == [
         {"cell": "control_group", "irregularities": 10, "inspections": 30}
@@ -200,8 +206,33 @@ def _report_at(client: TestClient, office: str, officer: str, number: int) -> No
     inspect(client, decision["id"], headers=bearer_at(office, officer, "verifier"))
 
 
-def test_an_office_with_fewer_than_five_officers_is_folded_into_the_network(
-    client: TestClient,
+@pytest.fixture
+def this_month(monkeypatch: pytest.MonkeyPatch) -> str:
+    """This month, as if it had ended: the monitor answers only for months that have."""
+    now = utcnow()
+    monkeypatch.setattr("portorium.statistics.api.utcnow", lambda: now + timedelta(days=45))
+    return f"{now.year:04d}-{now.month:02d}"
+
+
+def test_an_office_with_five_officers_is_shown_with_the_network(
+    client: TestClient, this_month: str
+) -> None:
+    in_force(client)
+    for number in range(5):
+        _report_at(client, "NBO", f"officer-{number}", number)
+
+    body = _get(client, "/v1/performance/random-quality", month=this_month)
+
+    assert [(item["office"], item["officers"]) for item in body["offices"]] == [("NBO", 5)]
+    assert (body["folded_offices"], body["officers"], body["min_officers"]) == ([], 5, 5)
+    (documentary,) = body["network"]["by_control_type"]
+    assert (documentary["control_type"], documentary["targeted_inspections"]) == ("documentary", 5)
+    assert documentary["direct_openings"]["status"] == "not_enough_inspections"
+    assert "officer-" not in str(body)
+
+
+def test_an_office_that_would_give_away_a_smaller_one_is_folded_too(
+    client: TestClient, this_month: str
 ) -> None:
     in_force(client)
     for number in range(5):
@@ -209,29 +240,73 @@ def test_an_office_with_fewer_than_five_officers_is_folded_into_the_network(
     for number in range(3):
         _report_at(client, "MSA", f"officer-msa-{number % 2}", number)
 
-    body = _get(client, "/v1/performance/random-quality")
+    body = _get(client, "/v1/performance/random-quality", month=this_month)
 
-    assert [(item["office"], item["officers"]) for item in body["offices"]] == [("NBO", 5)]
-    assert body["folded_offices"] == ["MSA"]
-    assert body["network"]["targeted_inspections"] == 8
-    assert body["min_officers"] == 5
-    assert body["network"]["direct_openings"]["status"] == "not_enough_inspections"
-    assert "officer" not in str(body["network"]).replace("officers", "")
+    assert body["offices"] == []
+    assert body["folded_offices"] == ["MSA", "NBO"]
+    assert body["network"]["officers"] == 7
 
 
-@pytest.mark.parametrize(("since_hours", "counted"), [(-1, 1), (1, 0)])
-def test_random_quality_counts_first_reports_signed_since(
-    client: TestClient, since_hours: int, counted: int
+def test_the_monitor_counts_only_the_first_reports_of_its_month(
+    client: TestClient, this_month: str
 ) -> None:
     in_force(client)
-    _report_at(client, "NBO", "officer-1", 1)
-    now = utcnow()
+    for number in range(5):
+        _report_at(client, "NBO", f"officer-{number}", number)
+    year, month = (int(part) for part in this_month.split("-"))
+    before = f"{year - (month == 1):04d}-{(month - 2) % 12 + 1:02d}"
 
-    body = _get(
-        client,
-        "/v1/performance/random-quality",
-        since=(now + timedelta(hours=since_hours)).isoformat(),
-        as_of=(now + timedelta(hours=2)).isoformat(),
+    body = _get(client, "/v1/performance/random-quality", month=before)
+
+    assert (body["officers"], body["network"], body["offices"]) == (0, None, [])
+
+
+def test_a_rule_stricter_than_the_random_control_type_has_no_random_reference(
+    client: TestClient,
+) -> None:
+    active_policy(client, random=DRAWN)
+    physical = active_rule(client, channel="red", control_type="physical", title="Physical check")
+    active_taxonomy(client)
+    active_settings(client)
+    for number in range(3):
+        inspect(client, _decide(client, f"D-RED-{number}")["id"], irregular=number == 0)
+
+    measured = performance(client, physical)
+
+    (by_type,) = measured["by_control_type"]
+    assert by_type["control_type"] == "physical"
+    for figures in (by_type["all"], by_type["material_irregularity"]):
+        assert figures["precision"]["status"] == "not_enough_inspections"
+        assert [figures[name]["status"] for name in ("base_rate", "lift", "recall")] == [
+            "no_random_reference"
+        ] * 3
+        assert figures["lift"]["missing"] == []
+
+
+def _new_version(client: TestClient, rule: dict[str, Any]) -> dict[str, Any]:
+    created = client.post(
+        f"/v1/rules/{rule['rule_id']}/versions", json=rule_payload(), headers=AUTHOR
     )
+    assert created.status_code == 201, created.text
+    version = data(created)
+    assert submit_rule(client, version).status_code == 200
+    approved = approve_rule(client, version)
+    assert approved.status_code == 200, approved.text
+    result: dict[str, Any] = data(approved)
+    return result
 
-    assert body["network"]["targeted_inspections"] == counted
+
+def test_a_version_published_mid_period_counts_only_the_random_checks_decided_since(
+    client: TestClient,
+) -> None:
+    first = in_force(client, random=DRAWN)
+    for number in range(3):
+        inspect(client, _decide(client, f"D-EARLY-{number}", line_items=ELECTRONICS)["id"])
+    second = _new_version(client, first)
+    for number in range(2):
+        inspect(client, _decide(client, f"D-LATE-{number}", line_items=ELECTRONICS)["id"])
+
+    early, late = performance(client, first), performance(client, second)
+
+    assert (early["control_group_response"]["n"], late["control_group_response"]["n"]) == (3, 2)
+    assert (early["selectivity"]["counts"][0]["n"], late["selectivity"]["counts"][0]["n"]) == (3, 2)

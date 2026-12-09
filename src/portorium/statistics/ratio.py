@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-from portorium.statistics.intervals import Interval, z_value
+from portorium.statistics.intervals import Interval, wilson, z_value
 
 _LOG_LIMIT = 700.0
 """``exp(700)`` is about ``1e304``: beyond it, floats run out."""
@@ -105,3 +105,40 @@ def ratio_interval(x1: float, n1: float, x2: float, n2: float, confidence: float
     lower = 0.0 if x1 == 0 else _crossing(statistic, z, start)
     upper = math.inf if x2 == 0 else _crossing(statistic, -z, start)
     return Interval(lower, upper)
+
+
+def _mapped(relative_risk: float, flagged_share: float) -> float:
+    """``RR / (s RR + 1 - s)``: the lift ``p_flagged / p_all`` of a ratio ``p_flagged /
+    p_unflagged`` when a share ``s`` is flagged."""
+    if relative_risk == 0.0:
+        return 0.0
+    if relative_risk == math.inf:
+        return math.inf if flagged_share == 0.0 else 1.0 / flagged_share
+    return relative_risk / (flagged_share * relative_risk + 1.0 - flagged_share)
+
+
+def mapped_lift_interval(
+    flagged: tuple[float, float],
+    unflagged: tuple[float, float] | None,
+    share: tuple[float, float],
+    confidence: float,
+) -> Interval:
+    """An interval for the lift ``p_flagged / p_all`` within one group.
+
+    ``flagged`` and ``unflagged`` are ``(events, n)`` of the two parts of the group, independent
+    of each other; ``share`` is ``(flagged, n)`` of the group, effective counts when weighted.
+    The ratio ``RR = p_flagged / p_unflagged`` gets Miettinen and Nurminen's interval (unbounded
+    with no unflagged part), the share ``s`` Wilson's, and the lift, which is monotone in each,
+    takes its extremes over the four corners. It is conservative: both uncertainties are counted
+    at full confidence."""
+    if unflagged is None:
+        relative = Interval(0.0, math.inf)
+    else:
+        relative = ratio_interval(*flagged, *unflagged, confidence)
+    shares = wilson(*share, confidence)
+    corners = [
+        _mapped(ratio, part)
+        for ratio in (relative.lower, relative.upper)
+        for part in (shares.lower, shares.upper)
+    ]
+    return Interval(min(corners), max(corners))

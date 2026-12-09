@@ -9,10 +9,12 @@
   one of its policy's thresholds). It was evaluated on every version decided under such a policy,
   whether or not the signal arrived.
 
-For each declaration and each rule version or threshold, the first version flagged is kept, with
-its segment and the channel and control type it was given. Selectivity counts decided versions:
-those flagged and those evaluated, per segment. The policies a flag was decided under say whether
-it recommends their default channel.
+Reading is in two steps, so that a page of a long list costs a page: ``rule_keys`` and
+``threshold_keys`` list what was evaluated, with where (``Evaluated``) and how many decided
+versions per segment; ``hits`` then reads what the keys of one page flagged: for each declaration
+the first version flagged, with its segment and the channel and control type it was given, the
+decided versions flagged per segment, and the default channels of the policies they were decided
+under, which say whether a key recommends the default channel.
 
 Reads only.
 """
@@ -20,7 +22,7 @@ Reads only.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -30,9 +32,8 @@ from sqlalchemy.orm import Session
 
 from portorium.decisions.policy import PolicyDocument
 from portorium.index.orm import DecisionFact, DecisionRuleHit, DecisionSignalScore, RuleSet
-from portorium.inspections.lists import policies
 from portorium.rules.orm import RuleVersion
-from portorium.statistics.units import Flag, FlagKey, RuleKey, ThresholdKey
+from portorium.statistics.units import Evaluated, Flag, FlagKey, RuleKey, ThresholdKey
 
 _SHOWN = (
     DecisionFact.declaration_id,
@@ -52,90 +53,72 @@ class Flagged:
     """The channel it recommends."""
     control_type: str
     title: str | None = None
-    default_channels: set[str] = field(default_factory=set)
-    """The default channels of the policies it flagged under."""
-    flagged: Counter[str] = field(default_factory=Counter)
-    """Decided versions it flagged, by segment."""
+    evaluated_in: Evaluated = field(default_factory=Evaluated)
+    """The rule sets or policy versions that hold it."""
     evaluated: Counter[str] = field(default_factory=Counter)
     """Decided versions it was evaluated on, by segment."""
+    flagged: Counter[str] = field(default_factory=Counter)
+    """Decided versions it flagged, by segment (read with the hits)."""
+    default_channels: set[str] = field(default_factory=set)
+    """The default channels of the policies it flagged under (read with the hits)."""
 
 
-@dataclass(slots=True)
-class FlagFacts:
-    by_declaration: dict[str, dict[FlagKey, Flag]] = field(default_factory=dict)
-    keys: dict[FlagKey, Flagged] = field(default_factory=dict)
-
-    def record(self, key: FlagKey, row: Any, default_channel: str) -> None:
-        """A decided version ``key`` flagged; the first per declaration is kept."""
-        declaration_id, version, segment, channel, control_type, _ = row
-        found = self.by_declaration.setdefault(declaration_id, {})
-        if key not in found or version < found[key].version:
-            found[key] = Flag(version, segment, channel, control_type)
-        if key in self.keys:
-            self.keys[key].flagged[segment] += 1
-            self.keys[key].default_channels.add(default_channel)
+Flags = dict[str, dict[FlagKey, Flag]]
+"""For each declaration, the first version each key flagged."""
 
 
-def _rule_versions(session: Session, rule_id: str | None, version: int | None) -> list[RuleVersion]:
+def _record(
+    flags: Flags, keys: Mapping[FlagKey, Flagged], key: FlagKey, row: Any, default: str
+) -> None:
+    declaration_id, version, segment, channel, control_type, _ = row
+    found = flags.setdefault(declaration_id, {})
+    if key not in found or version < found[key].version:
+        found[key] = Flag(version, segment, channel, control_type)
+    keys[key].flagged[segment] += 1
+    keys[key].default_channels.add(default)
+
+
+def _default_channel(known: Mapping[int, PolicyDocument], version: int) -> str:
+    policy = known.get(version)
+    return "" if policy is None else policy.channels[0]
+
+
+def rule_keys(
+    session: Session, as_of: datetime, rule_id: str | None = None, version: int | None = None
+) -> dict[FlagKey, Flagged]:
+    """Every rule version (or those of ``rule_id``) evaluated by ``as_of``, by key. One
+    ``version`` asked for is kept even if it was never evaluated."""
     statement = select(RuleVersion).order_by(RuleVersion.rule_id, RuleVersion.version)
     if rule_id is not None:
         statement = statement.where(RuleVersion.rule_id == rule_id)
     if version is not None:
         statement = statement.where(RuleVersion.version == version)
-    return list(session.execute(statement).scalars())
-
-
-def _evaluated_rules(session: Session, as_of: datetime, facts: FlagFacts) -> None:
+    keys: dict[FlagKey, Flagged] = {
+        RuleKey(rule.rule_id, rule.version): Flagged(rule.channel, rule.control_type, rule.title)
+        for rule in session.execute(statement).scalars()
+    }
     counted = session.execute(
         select(DecisionFact.rule_set_id, DecisionFact.segment, func.count())
         .where(DecisionFact.decided_at <= as_of)
         .group_by(DecisionFact.rule_set_id, DecisionFact.segment)
     ).all()
-    sets: dict[str, list[dict[str, Any]]] = dict(
-        session.execute(
-            select(RuleSet.id, RuleSet.rules).where(RuleSet.id.in_({row[0] for row in counted}))
-        ).all()
-    )
+    wanted = {row[0] for row in counted}
+    sets = session.execute(select(RuleSet.id, RuleSet.rules).where(RuleSet.id.in_(wanted)))
+    holding: dict[FlagKey, set[str]] = {}
+    for rule_set_id, members in sets:
+        for member in members:
+            holding.setdefault(RuleKey(member["rule_id"], member["version"]), set()).add(
+                rule_set_id
+            )
     for rule_set_id, segment, count in counted:
-        for member in sets.get(rule_set_id, []):
-            flagged = facts.keys.get(RuleKey(member["rule_id"], member["version"]))
-            if flagged is not None:
+        for key, flagged in keys.items():
+            if rule_set_id in holding.get(key, ()):
                 flagged.evaluated[segment] += count
-
-
-def rule_flags(
-    session: Session, as_of: datetime, rule_id: str | None = None, version: int | None = None
-) -> FlagFacts:
-    """Every rule version (or those of ``rule_id``) evaluated by ``as_of``, and what each
-    flagged. One ``version`` asked for is kept even if it was never evaluated."""
-    known = policies(session)
-    facts = FlagFacts()
-    for rule in _rule_versions(session, rule_id, version):
-        key = RuleKey(rule.rule_id, rule.version)
-        facts.keys[key] = Flagged(rule.channel, rule.control_type, rule.title)
-    _evaluated_rules(session, as_of, facts)
+    for key, flagged in keys.items():
+        flagged.evaluated_in = Evaluated(rule_sets=frozenset(holding.get(key, ())))
     if version is None:
-        facts.keys = {key: item for key, item in facts.keys.items() if item.evaluated}
-    hits = DecisionRuleHit
-    statement = (
-        select(hits.rule_id, hits.version, *_SHOWN)
-        .join(DecisionFact, DecisionFact.decision_id == hits.decision_id)
-        .where(DecisionFact.decided_at <= as_of)
-    )
-    if rule_id is not None:
-        statement = statement.where(hits.rule_id == rule_id)
-    if version is not None:
-        statement = statement.where(hits.version == version)
-    for row in session.execute(statement):
-        key = RuleKey(row[0], row[1])
-        if key in facts.keys:
-            facts.record(key, row[2:], _default_channel(known, row[-1]))
-    return facts
-
-
-def _default_channel(known: dict[int, PolicyDocument], version: int) -> str:
-    policy = known.get(version)
-    return "" if policy is None else policy.channels[0]
+        keys = {key: item for key, item in keys.items() if item.evaluated}
+    return keys
 
 
 def _thresholds(policy: PolicyDocument, signal: str | None) -> Iterable[ThresholdKey]:
@@ -144,10 +127,16 @@ def _thresholds(policy: PolicyDocument, signal: str | None) -> Iterable[Threshol
             yield ThresholdKey(item.signal, item.at_least, item.channel, item.control_type)
 
 
-def _evaluated_thresholds(
-    session: Session, as_of: datetime, signal: str | None, known: dict[int, PolicyDocument]
-) -> FlagFacts:
-    facts = FlagFacts()
+def threshold_keys(
+    session: Session,
+    as_of: datetime,
+    known: Mapping[int, PolicyDocument],
+    signal: str | None = None,
+) -> dict[FlagKey, Flagged]:
+    """Every threshold of a policy that decided something by ``as_of`` (or those on
+    ``signal``), by key."""
+    keys: dict[FlagKey, Flagged] = {}
+    holding: dict[FlagKey, set[int]] = {}
     counted = session.execute(
         select(DecisionFact.policy_version, DecisionFact.segment, func.count())
         .where(DecisionFact.decided_at <= as_of)
@@ -155,30 +144,65 @@ def _evaluated_thresholds(
     )
     for policy_version, segment, count in counted:
         policy = known.get(policy_version)
-        for key in [] if policy is None else _thresholds(policy, signal):
-            flagged = facts.keys.setdefault(key, Flagged(key.channel, key.control_type))
+        for threshold in [] if policy is None else _thresholds(policy, signal):
+            flagged = keys.setdefault(threshold, Flagged(threshold.channel, threshold.control_type))
             flagged.evaluated[segment] += count
-    return facts
+            holding.setdefault(threshold, set()).add(policy_version)
+    for key, item in keys.items():
+        item.evaluated_in = Evaluated(policies=frozenset(holding[key]))
+    return keys
 
 
-def threshold_flags(session: Session, as_of: datetime, signal: str | None = None) -> FlagFacts:
-    """Every threshold of a policy that decided something by ``as_of`` (or those on ``signal``),
-    and what each flagged."""
-    known = policies(session)
-    facts = _evaluated_thresholds(session, as_of, signal, known)
+def rule_hits(
+    session: Session,
+    as_of: datetime,
+    keys: Mapping[FlagKey, Flagged],
+    known: Mapping[int, PolicyDocument],
+) -> Flags:
+    """What the rule versions in ``keys`` flagged by ``as_of``; fills their flagged counts."""
+    wanted = {key for key in keys if isinstance(key, RuleKey)}
+    flags: Flags = {}
+    if not wanted:
+        return flags
+    hits = DecisionRuleHit
+    statement = (
+        select(hits.rule_id, hits.version, *_SHOWN)
+        .join(DecisionFact, DecisionFact.decision_id == hits.decision_id)
+        .where(DecisionFact.decided_at <= as_of, hits.rule_id.in_({key.rule_id for key in wanted}))
+    )
+    for row in session.execute(statement):
+        key = RuleKey(row[0], row[1])
+        if key in wanted:
+            _record(flags, keys, key, row[2:], _default_channel(known, row[-1]))
+    return flags
+
+
+def threshold_hits(
+    session: Session,
+    as_of: datetime,
+    keys: Mapping[FlagKey, Flagged],
+    known: Mapping[int, PolicyDocument],
+) -> Flags:
+    """What the thresholds in ``keys`` flagged by ``as_of``; fills their flagged counts."""
+    wanted = {key for key in keys if isinstance(key, ThresholdKey)}
+    flags: Flags = {}
+    if not wanted:
+        return flags
     scores = DecisionSignalScore
     statement = (
         select(scores.signal, scores.score, *_SHOWN)
         .join(DecisionFact, DecisionFact.decision_id == scores.decision_id)
-        .where(DecisionFact.decided_at <= as_of, scores.threshold_met.is_(True))
+        .where(
+            DecisionFact.decided_at <= as_of,
+            scores.threshold_met.is_(True),
+            scores.signal.in_({key.signal for key in wanted}),
+        )
     )
-    if signal is not None:
-        statement = statement.where(scores.signal == signal)
-    by_policy = {version: list(_thresholds(policy, signal)) for version, policy in known.items()}
     for row in session.execute(statement):
         name, score, shown = row[0], row[1], row[2:]
         policy_version: int = row[-1]
-        for key in by_policy.get(policy_version, []):
-            if key.signal == name and score is not None and score >= key.at_least:
-                facts.record(key, shown, _default_channel(known, policy_version))
-    return facts
+        for key in wanted:
+            held = policy_version in keys[key].evaluated_in.policies
+            if held and key.signal == name and score is not None and score >= key.at_least:
+                _record(flags, keys, key, shown, _default_channel(known, policy_version))
+    return flags

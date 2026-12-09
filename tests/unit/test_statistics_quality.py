@@ -1,22 +1,33 @@
 """How random checks are inspected compared with targeted inspections: office and network
-aggregates, never per officer, and an office only with at least five officers."""
+aggregates within each control type, never per officer, and never a figure from which a group of
+fewer than five officers can be worked out by subtraction."""
 
 from __future__ import annotations
 
+import random
 from dataclasses import replace
+from typing import Any
 
 import pytest
 from statsmodels.stats.proportion import confint_proportions_2indep
 
 from portorium.statistics.figures import Config, Minimum, Missing
 from portorium.statistics.means import summarise, t_quantile, welch_difference
-from portorium.statistics.quality import MIN_OFFICERS, Comparison, Inspected, quality
+from portorium.statistics.quality import (
+    MIN_OFFICERS,
+    Comparison,
+    ControlQuality,
+    Inspected,
+    QualityGroup,
+    quality,
+)
 
 CONFIG = Config(weighting="inverse_rate", confidence=0.95, minimum=Minimum(10, 30))
 BASE = Inspected(
     office="NBO",
     officer="officer-1",
-    random=False,
+    kind="targeted",
+    control_type="documentary",
     waiting_seconds=3600.0,
     active_seconds=1200.0,
     complete=True,
@@ -27,12 +38,27 @@ BASE = Inspected(
 
 
 def _inspections(
-    count: int, office: str = "NBO", officers: int = 5, **changes: object
+    count: int, office: str = "NBO", officers: int = 5, **changes: Any
 ) -> list[Inspected]:
     return [
-        replace(BASE, office=office, officer=f"officer-{number % officers}", **changes)  # type: ignore[arg-type]
+        replace(BASE, office=office, officer=f"{office}-{number % officers}", **changes)
         for number in range(count)
     ]
+
+
+def _random(count: int, **changes: Any) -> list[Inspected]:
+    return _inspections(count, kind="random", **changes)
+
+
+def _network(inspected: list[Inspected]) -> QualityGroup:
+    network = quality(inspected, CONFIG).network
+    assert network is not None
+    return network
+
+
+def _within(group: QualityGroup, control_type: str = "documentary") -> ControlQuality:
+    (found,) = [item for item in group.by_control_type if item.control_type == control_type]
+    return found
 
 
 def _shown(comparison: Comparison) -> Comparison:
@@ -41,39 +67,36 @@ def _shown(comparison: Comparison) -> Comparison:
 
 
 def test_shares_are_compared_with_newcombes_interval() -> None:
-    random = _inspections(40, random=True)
-    random = [replace(item, direct=number < 4) for number, item in enumerate(random)]
-    targeted = [replace(item, direct=number < 20) for number, item in enumerate(_inspections(50))]
+    random_checks = [replace(item, direct=n < 4) for n, item in enumerate(_random(40))]
+    targeted = [replace(item, direct=n < 20) for n, item in enumerate(_inspections(50))]
 
-    network = quality(random + targeted, CONFIG).network
+    within = _within(_network(random_checks + targeted))
 
     expected = confint_proportions_2indep(4, 40, 20, 50, compare="diff", method="newcomb")
-    direct = _shown(network.direct_openings)
+    direct = _shown(within.direct_openings)
     assert direct.difference is not None
     assert direct.difference.value == pytest.approx(0.1 - 0.4)
     assert (direct.difference.lower, direct.difference.upper) == pytest.approx(expected)
     assert direct.method == "newcombe"
     assert direct.random is not None
     assert (direct.random.value, direct.random.n) == (0.1, 40)
-    assert (network.random, network.targeted) == (40, 50)
+    assert (within.random, within.targeted) == (40, 50)
 
 
 def test_times_are_compared_with_welchs_interval() -> None:
-    random = [
-        replace(item, waiting_seconds=float(7200 + 60 * number))
-        for number, item in enumerate(_inspections(30, random=True))
+    random_checks = [
+        replace(item, waiting_seconds=float(7200 + 60 * n)) for n, item in enumerate(_random(30))
     ]
     targeted = [
-        replace(item, waiting_seconds=float(3600 + 30 * number))
-        for number, item in enumerate(_inspections(40))
+        replace(item, waiting_seconds=float(3600 + 30 * n))
+        for n, item in enumerate(_inspections(40))
     ]
 
-    waiting = _shown(quality(random + targeted, CONFIG).network.waiting_seconds)
+    waiting = _shown(_within(_network(random_checks + targeted)).waiting_seconds)
 
-    first = summarise([item.waiting_seconds or 0.0 for item in random])
+    first = summarise([item.waiting_seconds or 0.0 for item in random_checks])
     second = summarise([item.waiting_seconds or 0.0 for item in targeted])
-    expected = welch_difference(first, second, 0.95)
-    assert waiting.difference == expected
+    assert waiting.difference == welch_difference(first, second, 0.95)
     assert waiting.method == "welch"
     assert waiting.random is not None
     half = t_quantile(0.975, 29) * (first.variance / 30) ** 0.5
@@ -82,51 +105,47 @@ def test_times_are_compared_with_welchs_interval() -> None:
     )
 
 
-def test_a_time_not_measured_is_left_out_of_its_comparison() -> None:
-    random = _inspections(30, random=True) + _inspections(5, random=True, waiting_seconds=None)
+def test_each_control_type_is_compared_apart() -> None:
+    inspected = (
+        _random(30)
+        + _inspections(30)
+        + _random(30, control_type="physical", active_seconds=3000.0)
+        + _inspections(30, control_type="physical", active_seconds=3000.0)
+    )
 
-    waiting = quality(random + _inspections(40), CONFIG).network.waiting_seconds
+    network = _network(inspected)
+
+    assert [item.control_type for item in network.by_control_type] == ["documentary", "physical"]
+    physical = _shown(_within(network, "physical").active_seconds)
+    assert physical.random is not None
+    assert physical.random.value == 3000.0
+
+
+def test_a_time_not_measured_is_left_out_of_its_comparison() -> None:
+    inspected = _random(30) + _random(5, waiting_seconds=None) + _inspections(40)
+
+    waiting = _within(_network(inspected)).waiting_seconds
 
     assert waiting.random is not None
     assert waiting.random.n == 30
 
 
 def test_too_few_inspections_in_a_group_give_what_is_missing() -> None:
-    comparison = quality(_inspections(12, random=True) + _inspections(40), CONFIG).network.complete
+    comparison = _within(_network(_random(12) + _inspections(40))).complete
 
     assert comparison.difference is None
     assert (comparison.random, comparison.targeted) == (None, None)
     assert comparison.missing == (Missing("random", 0, 18),)
 
 
-def test_an_office_with_fewer_than_five_officers_is_folded_into_the_network() -> None:
-    small = _inspections(40, office="MSA", officers=MIN_OFFICERS - 1, random=True) + _inspections(
-        40, office="MSA", officers=MIN_OFFICERS - 1
-    )
-    large = _inspections(40, random=True) + _inspections(40)
-
-    result = quality(small + large, CONFIG)
-
-    assert [(office.office, office.officers) for office in result.offices] == [("NBO", 5)]
-    assert result.folded == ("MSA",)
-    assert (result.network.random, result.network.targeted) == (80, 80)
-
-
-def test_officers_are_counted_once_whatever_their_number_of_inspections() -> None:
-    rows = _inspections(200, officers=5, random=True) + _inspections(200, officers=5)
-
-    (office,) = quality(rows, CONFIG).offices
-
-    assert office.officers == 5
-
-
 def test_checklist_coverage_leaves_out_inspections_without_a_checklist() -> None:
-    random = _inspections(30, random=True, checklist_share=0.5) + _inspections(
-        10, random=True, checklist_share=None
+    inspected = (
+        _random(30, checklist_share=0.5)
+        + _random(10, checklist_share=None)
+        + _inspections(30, checklist_share=1.0)
     )
-    targeted = _inspections(30, checklist_share=1.0)
 
-    coverage = _shown(quality(random + targeted, CONFIG).network.checklist_coverage)
+    coverage = _shown(_within(_network(inspected)).checklist_coverage)
 
     assert coverage.random is not None
     assert (coverage.random.value, coverage.random.n) == (0.5, 30)
@@ -135,22 +154,94 @@ def test_checklist_coverage_leaves_out_inspections_without_a_checklist() -> None
 
 
 def test_outcome_capture_and_completeness_are_shares_of_inspections() -> None:
-    random = _inspections(30, random=True, captured=False) + _inspections(10, random=True)
-    targeted = _inspections(30, complete=False) + _inspections(30)
+    inspected = (
+        _random(30, captured=False)
+        + _random(10)
+        + _inspections(30, complete=False)
+        + _inspections(30)
+    )
 
-    network = quality(random + targeted, CONFIG).network
+    within = _within(_network(inspected))
 
-    assert network.outcome_captured.random is not None
-    assert network.outcome_captured.random.value == pytest.approx(10 / 40)
-    assert network.complete.targeted is not None
-    assert network.complete.targeted.value == pytest.approx(0.5)
+    assert within.outcome_captured.random is not None
+    assert within.outcome_captured.random.value == pytest.approx(10 / 40)
+    assert within.complete.targeted is not None
+    assert within.complete.targeted.value == pytest.approx(0.5)
+
+
+def _subtraction_probe() -> list[Inspected]:
+    """The review's probe E: offices of 6, 7 and 1 officers, 80 inspections each, half random;
+    the lone officer of SMALL works random checks in 300 seconds, everyone else in 900."""
+    draws = random.Random(10)  # noqa: S311 - a reproducible simulation
+    inspected = []
+    for office, officers in (("BIG1", 6), ("BIG2", 7), ("SMALL", 1)):
+        for officer in range(officers):
+            for number in range(80):
+                checked = number % 2 == 0
+                seconds = (300.0 if office == "SMALL" and checked else 900.0) + draws.random()
+                inspected.append(
+                    replace(
+                        BASE,
+                        office=office,
+                        officer=f"{office}-{officer}",
+                        kind="random" if checked else "targeted",
+                        active_seconds=seconds,
+                    )
+                )
+    return inspected
+
+
+def test_no_group_of_fewer_than_five_officers_can_be_worked_out_by_subtraction() -> None:
+    inspected = _subtraction_probe()
+
+    result = quality(inspected, CONFIG)
+
+    assert [office.office for office in result.offices] == ["BIG2"]
+    assert result.folded == ("BIG1", "SMALL")
+    assert result.network is not None
+    network = _within(result.network).active_seconds.random
+    (shown,) = [_within(office.figures).active_seconds.random for office in result.offices]
+    assert network is not None
+    assert shown is not None
+    rest = (network.value * network.n - shown.value * shown.n) / (network.n - shown.n)
+    lone = [
+        item.active_seconds
+        for item in inspected
+        if item.office == "SMALL" and item.kind == "random"
+    ]
+    assert abs(rest - sum(lone) / len(lone)) > 100
+    folded_officers = {item.officer for item in inspected if item.office in result.folded}
+    assert len(folded_officers) >= MIN_OFFICERS
+
+
+def test_the_network_needs_five_officers_too() -> None:
+    result = quality(_random(40, officers=4) + _inspections(40, officers=4), CONFIG)
+
+    assert result.network is None
+    assert result.offices == ()
+    assert result.officers == 4
+
+
+def test_an_office_with_fewer_than_five_officers_is_folded_into_the_network() -> None:
+    small = _inspections(40, office="MSA", officers=2)
+    large = _random(40) + _inspections(40)
+    other = _inspections(40, office="KSM", officers=5)
+
+    result = quality(small + large + other, CONFIG)
+
+    assert [(office.office, office.figures.officers) for office in result.offices] == [("NBO", 5)]
+    assert result.folded == ("KSM", "MSA")
+    assert result.network is not None
+    assert result.network.officers == 12
+
+
+def test_officers_are_counted_once_whatever_their_number_of_inspections() -> None:
+    (office,) = quality(_random(200) + _inspections(200), CONFIG).offices
+
+    assert office.figures.officers == 5
 
 
 def test_nothing_inspected_gives_nothing_to_compare() -> None:
     result = quality([], CONFIG)
 
-    assert result.offices == ()
-    assert result.network.active_seconds.missing == (
-        Missing("random", 0, 30),
-        Missing("targeted", 0, 30),
-    )
+    assert (result.network, result.offices, result.folded, result.officers) == (None, (), (), 0)

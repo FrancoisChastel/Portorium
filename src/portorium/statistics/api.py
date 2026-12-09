@@ -8,6 +8,7 @@ level or a minimum: those are deployment settings. See ``docs/statistics.md``.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
@@ -191,33 +192,40 @@ def power(
     return Envelope(data=body)
 
 
+def _month(month: str) -> tuple[datetime, datetime]:
+    """The start and end (UTC) of a calendar month that has ended."""
+    year, number = (int(part) for part in month.split("-"))
+    start = datetime(year, number, 1, tzinfo=UTC)
+    end = datetime(year + number // 12, number % 12 + 1, 1, tzinfo=UTC)
+    if end > utcnow():
+        message = "month must be a calendar month that has ended."
+        raise InvalidRequest(message, details=[{"path": "month", "message": message}])
+    return start, end
+
+
 @router.get("/v1/performance/random-quality")
 def random_quality(
     principal: Analyst,
     session: SessionDep,
     context: ContextDep,
-    as_of: AsOf = None,
-    since: AsOf = None,
+    month: Annotated[str, Query(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")],
 ) -> Envelope[RandomQualityOut]:
-    """Random checks against targeted inspections, for the network and for each office with at
-    least five officers, from the first reports signed from ``since`` to ``as_of``."""
-    moment, config = as_of or utcnow(), service.config_of(context.settings)
-    if since is not None and since > moment:
-        message = "since must not be after as_of."
-        raise InvalidRequest(message, details=[{"path": "since", "message": message}])
-    result = service.random_quality(session, moment, since, config)
+    """Random checks against targeted inspections, within each control type, for the network
+    and for each office that can be shown, from the first reports signed in ``month`` (UTC),
+    a month that has ended. Each month is answered on its own, so that no two answers differ by
+    a few inspections."""
+    config = service.config_of(context.settings)
+    start, end = _month(month)
+    result = service.random_quality(session, start, end, config)
     body = RandomQualityOut(
-        **basis(moment, config).model_dump(),
-        since=since,
+        **basis(end, config).model_dump(),
+        month=month,
         min_officers=MIN_OFFICERS,
-        network=quality_out(result.network),
+        officers=result.officers,
+        network=None if result.network is None else quality_out(result.network),
         offices=[
             OfficeQualityOut.model_validate(
-                {
-                    "office": item.office,
-                    "officers": item.officers,
-                    **quality_out(item.figures).model_dump(),
-                }
+                {"office": item.office, **quality_out(item.figures).model_dump()}
             )
             for item in result.offices
         ],

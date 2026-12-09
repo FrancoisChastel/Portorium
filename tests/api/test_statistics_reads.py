@@ -2,24 +2,39 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from portorium.db import utcnow
+from portorium.errors import ReportUnreadable
+from portorium.inspections.lists import policies
 from portorium.reports.orm import InspectionReport
-from portorium.statistics.flags import rule_flags
+from portorium.statistics.flags import rule_hits, rule_keys
 from portorium.statistics.inspected import first_reports
-from portorium.statistics.queries import latest_reports
+from portorium.statistics.queries import latest_reports, members
 from portorium.statistics.units import Flag, Report, RuleKey
+from tests.factories import line
 from tests.inspections_support import OFFICER, decide, in_force
 from tests.reports_support import ready, revise, signed, write
 from tests.statistics_support import ANALYST, inspect
 from tests.support import data, error, tampering
 
+DRAWN = {"default_rate": 1.0, "channel": "orange", "control_type": "documentary"}
+"""Every declaration is a random check."""
+ELECTRONICS = [line(1, hs_code="85171300")]
+"""A line the rule of ``in_force`` does not flag."""
 
-def test_a_report_is_material_only_for_an_infraction_of_medium_or_high_severity(
+
+def _today() -> tuple[datetime, datetime]:
+    now = utcnow()
+    return now - timedelta(days=1), now + timedelta(seconds=1)
+
+
+def test_a_material_irregularity_is_an_infraction_of_medium_or_high_severity(
     client: TestClient, db: Session
 ) -> None:
     in_force(client)
@@ -30,9 +45,9 @@ def test_a_report_is_material_only_for_an_infraction_of_medium_or_high_severity(
     reports = latest_reports(db, utcnow())
 
     assert reports == {
-        "D-HIGH": Report(1, "irregularity", "documentary", material=True),
-        "D-LOW": Report(1, "irregularity", "documentary", material=False),
-        "D-CLEAN": Report(1, "compliant", "documentary", material=False),
+        "D-HIGH": Report(1, "irregularity", "documentary", material_irregularity=True),
+        "D-LOW": Report(1, "irregularity", "documentary", material_irregularity=False),
+        "D-CLEAN": Report(1, "compliant", "documentary", material_irregularity=False),
     }
 
 
@@ -61,30 +76,55 @@ def test_a_rule_keeps_the_first_version_it_flagged_and_counts_every_version(
     decide(client, declaration_id="D-1")
     decide(client, declaration_id="D-1", version=2, flow="export")
 
-    facts = rule_flags(db, utcnow())
+    keys = rule_keys(db, utcnow())
+    flags = rule_hits(db, utcnow(), keys, policies(db))
 
     key = RuleKey(rule["rule_id"], rule["version"])
-    assert facts.by_declaration["D-1"] == {key: Flag(1, "NBO:import", "orange", "documentary")}
-    assert dict(facts.keys[key].flagged) == {"NBO:import": 1, "NBO:export": 1}
-    assert dict(facts.keys[key].evaluated) == {"NBO:import": 1, "NBO:export": 1}
-    assert facts.keys[key].default_channels == {"green"}
+    assert flags["D-1"] == {key: Flag(1, "NBO:import", "orange", "documentary")}
+    assert dict(keys[key].flagged) == {"NBO:import": 1, "NBO:export": 1}
+    assert dict(keys[key].evaluated) == {"NBO:import": 1, "NBO:export": 1}
+    assert keys[key].default_channels == {"green"}
+    assert len(keys[key].evaluated_in.rule_sets) == 1
+
+
+def test_a_member_carries_its_random_control_type_and_every_version_decided(
+    client: TestClient, db: Session
+) -> None:
+    in_force(client, random=DRAWN)
+    decide(client, declaration_id="D-1", line_items=ELECTRONICS)
+    decide(client, declaration_id="D-1", version=2, line_items=ELECTRONICS)
+
+    (member,) = members(db, utcnow(), policies(db)).values()
+
+    assert (member.version, member.random_control_type) == (1, "documentary")
+    assert [decided.version for decided in member.decided] == [1, 2]
 
 
 def test_the_monitor_reads_how_each_first_report_was_opened_timed_and_completed(
     client: TestClient, db: Session
 ) -> None:
     in_force(client)
-    decision = decide(client)
-    inspect(client, decision["id"])
+    inspect(client, decide(client)["id"])
 
-    (inspected,) = first_reports(db, utcnow(), None)
+    (inspected,) = first_reports(db, *_today())
 
     assert inspected.office == "NBO"
     assert inspected.officer == "officer-flo"
-    assert (inspected.random, inspected.direct, inspected.captured) == (False, True, True)
+    assert (inspected.kind, inspected.control_type) == ("targeted", "documentary")
+    assert (inspected.direct, inspected.captured) == (True, True)
     assert inspected.waiting_seconds is not None
     assert inspected.waiting_seconds >= 0
     assert (inspected.checklist_share, inspected.complete) == (0.0, False)
+
+
+def test_a_random_check_is_one_whose_officer_saw_no_reason(client: TestClient, db: Session) -> None:
+    in_force(client, random=DRAWN)
+    inspect(client, decide(client, declaration_id="D-NO-REASON", line_items=ELECTRONICS)["id"])
+    inspect(client, decide(client, declaration_id="D-REASON")["id"])
+
+    kinds = sorted(item.kind for item in first_reports(db, *_today()))
+
+    assert kinds == ["random", "targeted"]
 
 
 def test_a_report_whose_findings_do_not_read_is_named(client: TestClient, db: Session) -> None:
@@ -97,11 +137,27 @@ def test_a_report_whose_findings_do_not_read_is_named(client: TestClient, db: Se
         row.frozen_inputs = row.frozen_inputs | {"draft": draft}
 
     refused = client.get("/v1/performance/rules", headers=ANALYST)
-    monitor = client.get("/v1/performance/random-quality", headers=ANALYST)
 
     assert (refused.status_code, error(refused)["code"]) == (409, "report_unreadable")
     assert error(refused)["details"] == {"report_id": report["id"]}
-    assert error(monitor)["code"] == "report_unreadable"
+    with pytest.raises(ReportUnreadable):
+        first_reports(db, *_today())
+
+
+def test_a_report_of_a_builder_whose_paths_are_unknown_is_refused(
+    client: TestClient, db: Session
+) -> None:
+    in_force(client)
+    report = inspect(client, decide(client)["id"])
+    row = db.get(InspectionReport, report["id"])
+    assert row is not None
+    with tampering(db):
+        row.report_builder_version = 3
+
+    refused = client.get("/v1/performance/rules", headers=ANALYST)
+
+    assert (refused.status_code, error(refused)["code"]) == (409, "report_unreadable")
+    assert error(refused)["details"] == {"report_id": report["id"], "report_builder_version": 3}
 
 
 def test_an_inspection_opened_with_start_next_is_not_direct(
@@ -112,6 +168,6 @@ def test_an_inspection_opened_with_start_next_is_not_direct(
     started = data(client.post("/v1/inspections/next", headers=OFFICER))
     signed(client, ready(client, started))
 
-    (inspected,) = first_reports(db, utcnow(), None)
+    (inspected,) = first_reports(db, *_today())
 
     assert inspected.direct is False

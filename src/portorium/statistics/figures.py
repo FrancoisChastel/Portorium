@@ -1,10 +1,16 @@
 """Figures, and the minimum below which none is shown.
 
 A figure rests on one or two **cells**: groups of inspections with a usable result, such as the
-flagged declarations inspected, or the random checks of one control type. Each cell must hold at
-least the minimum number of irregularities **and** of inspections (by default 10 and 30). Below
-that, the answer is ``NotEnough``, with what each cell is missing, and no value: a share of 1 in 3
-is not a finding. The minimum is a deployment setting; no request can lower it.
+flagged declarations inspected, or the random checks of one control type. Every cell must hold
+the minimum number of inspections (30 by default); a cell of random checks, which gives a base
+rate, must also hold the minimum number of irregularities (10). A census needs no irregularity: a
+rule whose 500 flagged declarations were all clean must be shown, not hidden. Below that, the
+answer is ``NotEnough``, with what each cell is missing, and no value: a share of 1 in 3 is not a
+finding. The minimum is a deployment setting; no request can lower it.
+
+Outside the policy's random control type, the answer about a base rate, a lift or a recall is
+``NoRandomReference``: the random checks performed there are those something sent to a stricter
+control, not a random sample, and waiting for more of them would not help.
 
 A shown figure always carries its interval, the method that gave it, and the counts it rests
 on: events, n, Kish's effective n when weighted, and the response rate of the group it was
@@ -52,6 +58,8 @@ class Cell:
     name: str
     inspections: int
     irregularities: int
+    needs_irregularities: bool = True
+    """A census needs inspections only; random checks need irregularities as well."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +93,8 @@ class Count:
     effective_n: float | None
     """Kish's effective sample size when the figure is weighted, ``None`` otherwise."""
     response: Rate | None
+    inconclusive: Rate | None = None
+    """Inconclusive reports in the cell, of all its performed ones: non-response, counted apart."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,7 +114,14 @@ class NotEnough:
     missing: tuple[Missing, ...]
 
 
-Figure = Shown | NotEnough
+@dataclass(frozen=True, slots=True)
+class NoRandomReference:
+    """No random check was drawn at this control type: no base rate, lift or recall here."""
+
+    method: str
+
+
+Figure = Shown | NotEnough | NoRandomReference
 
 
 def rate(events: int, n: int, confidence: float) -> Rate:
@@ -118,9 +135,10 @@ def missing(cells: Sequence[Cell], minimum: Minimum) -> tuple[Missing, ...]:
     """The cells below the minimum, with what each lacks."""
     short = []
     for cell in cells:
+        needed = minimum.irregularities if cell.needs_irregularities else 0
         lacking = Missing(
             cell=cell.name,
-            irregularities=max(0, minimum.irregularities - cell.irregularities),
+            irregularities=max(0, needed - cell.irregularities),
             inspections=max(0, minimum.inspections - cell.inspections),
         )
         if lacking.irregularities or lacking.inspections:
@@ -128,13 +146,20 @@ def missing(cells: Sequence[Cell], minimum: Minimum) -> tuple[Missing, ...]:
     return tuple(short)
 
 
-def share_count(name: str, share: Share, weighted: bool, response: Rate | None) -> Count:
+def share_count(
+    name: str,
+    share: Share,
+    weighted: bool,
+    response: Rate | None,
+    inconclusive: Rate | None = None,
+) -> Count:
     return Count(
         name=name,
         events=share.events,
         n=share.n,
         effective_n=share.effective_n if weighted else None,
         response=response,
+        inconclusive=inconclusive,
     )
 
 
