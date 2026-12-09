@@ -12,7 +12,7 @@ from portorium.auth.permissions import Permission
 from portorium.auth.principal import Principal
 from portorium.auth.tokens import TokenVerifier
 from portorium.db import SessionDep
-from portorium.errors import Forbidden, Unauthenticated
+from portorium.errors import Forbidden, RoleConflict, Unauthenticated
 from portorium.plugins.orm import Plugin
 from portorium.plugins.service import is_enabled_assistant
 
@@ -33,10 +33,15 @@ def _accepts_delegated_tokens(session: Session, plugin_id: str) -> bool:
 def current_principal(request: Request, session: SessionDep) -> Principal:
     verifier: TokenVerifier = request.app.state.token_verifier
     token = _bearer_token(request)
-    principal = verifier.authenticate(
-        token, lambda plugin_id: _accepts_delegated_tokens(session, plugin_id)
-    )
-    # Kept for the access log: a refusal names who was refused.
+    # Kept for the access log: a refusal names who was refused, including a token that verified
+    # but whose roles may not be held together.
+    try:
+        principal = verifier.authenticate(
+            token, lambda plugin_id: _accepts_delegated_tokens(session, plugin_id)
+        )
+    except RoleConflict as refusal:
+        request.state.subject = refusal.subject
+        raise
     request.state.subject = principal.subject
     return principal
 

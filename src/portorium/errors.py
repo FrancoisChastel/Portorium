@@ -26,6 +26,11 @@ class ApiError(Exception):
         self.details = details
         self.headers = dict(headers or {})
 
+    def log_fields(self) -> dict[str, Any]:
+        """What the access log records about this refusal beyond its code: never a token, a
+        secret or request content."""
+        return {}
+
 
 class InternalError(ApiError):
     """Something the service relies on is broken. The log says what; the client learns nothing."""
@@ -53,6 +58,35 @@ class Forbidden(ApiError):
 class SeparationOfDuties(ApiError):
     status_code = 403
     code = "separation_of_duties"
+
+
+class RoleConflict(ApiError):
+    """The token's roles may not be held together, so it is refused on every route until an
+    operator splits them between accounts. ``details`` names the roles and permissions, and the
+    access log records them with the subject the token verified as."""
+
+    status_code = 403
+    code = "role_conflict"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        subject: str,
+        roles: list[str],
+        permissions: list[str],
+        delegated_plugin: str | None,
+    ) -> None:
+        super().__init__(message, details={"roles": roles, "permissions": permissions})
+        self.subject = subject
+        self._logged: dict[str, Any] = {
+            "roles": roles,
+            "permissions": permissions,
+            "delegated_plugin": delegated_plugin,
+        }
+
+    def log_fields(self) -> dict[str, Any]:
+        return dict(self._logged)
 
 
 class NotFound(ApiError):

@@ -42,6 +42,7 @@ def _log_denial(request: Request, error: ApiError) -> None:
             "path": request.url.path,
             "request_id": getattr(request.state, "request_id", None),
             "subject": getattr(request.state, "subject", None),
+            **error.log_fields(),
         },
     )
 

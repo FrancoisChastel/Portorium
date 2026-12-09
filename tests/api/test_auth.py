@@ -226,7 +226,8 @@ def test_delegated_token_reads_what_the_user_may_read(client: TestClient) -> Non
 
 def test_delegated_token_is_read_only_whatever_the_users_roles(client: TestClient) -> None:
     enabled_plugin(client, **ASSISTANT)
-    everything = bearer("power-user", *GRANTED)
+    # Every role but the officer's, which no account may hold with the others.
+    everything = bearer("power-user", *(set(GRANTED) - {"verifier"}))
     delegated = _delegated(client, everything)
 
     allowed = {

@@ -158,7 +158,10 @@ under [`examples/manifests/`](examples/manifests/). The contract is in
 | Plugins | `POST /v1/plugins`, `.../enable`, `.../disable`, `.../health`, `.../token` |
 | Audit | `GET /v1/audit`, `GET /v1/audit/verify` |
 
-Roles: `integrator`, `verifier`, `rule_author`, `rule_approver`, `risk_admin`, `auditor`.
+Roles: `integrator`, `verifier`, `rule_author`, `rule_approver`, `risk_admin`, `auditor`. An
+officer's account (`verifier`) may not hold any other role: each of them reveals or shapes the
+random draw that officers must not see, and such a token is refused with `403 role_conflict`
+(see `SECURITY.md` and ADR 0014).
 
 ## Development
 

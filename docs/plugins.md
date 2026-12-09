@@ -397,9 +397,10 @@ snapshot, or a reason's recommended channel, control type, mandatory flag or thr
 officer is not told which declarations are random checks (ADR 0013).
 
 Officers (`verifier`) have `decisions:instruct`. Rule authors, rule approvers, administrators and
-auditors have `decisions:inspect`. `decisions:instruct` takes precedence whatever other roles the
-user holds, so an assistant acting for an officer receives the officer view, and one acting for
-anyone else who may inspect receives the full view. Delegation never adds a permission: the token's
+auditors have `decisions:inspect`. An officer's account may not hold any other role: such a token,
+and any token it delegated, is refused with `403 role_conflict` (ADR 0014). `decisions:instruct` takes
+precedence in any case, so an assistant acting for an officer receives the officer view, and one
+acting for anyone else who may inspect receives the full view. Delegation never adds a permission: the token's
 rights are the user's own, restricted to reading.
 
 ## Assistants

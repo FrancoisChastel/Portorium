@@ -1,6 +1,6 @@
 # 0013. Officers' screens do not label random checks; they are not blind
 
-- Status: accepted
+- Status: accepted, partly superseded by 0014 (officers' accounts cannot also reveal the draw)
 - Date: 2026-12-08
 
 ## Context

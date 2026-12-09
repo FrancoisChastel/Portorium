@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 
 from portorium import cli
 from portorium.auth.keys import PlatformKeys
-from portorium.auth.tokens import TokenVerifier
+from portorium.auth.tokens import TokenVerifier, issue_dev_token
 from portorium.db import create_db_engine
+from portorium.errors import RoleConflict
 from portorium.index.orm import DecisionFact
 from portorium.migrate import UpgradeStopped
 from portorium.settings import get_settings
@@ -53,6 +54,21 @@ def test_dev_token_prints_a_token_the_api_accepts(
     )
     assert exit_code == 0
     assert (principal.subject, principal.roles) == ("alice", frozenset({"risk_admin", "auditor"}))
+
+
+def test_dev_token_refuses_roles_the_api_would_refuse_with_the_same_message(
+    environment: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings = make_settings()
+    token = issue_dev_token(settings, "flo", ["verifier", "auditor"], 120)
+    with pytest.raises(RoleConflict) as refused:
+        TokenVerifier(settings, PlatformKeys.load(settings)).authenticate(token, lambda _: False)
+
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["dev-token", "--sub", "flo", "--roles", "verifier, auditor"])
+
+    assert str(stopped.value) == refused.value.message
+    assert capsys.readouterr().out == ""
 
 
 def test_dev_token_is_refused_outside_development_sign_in(

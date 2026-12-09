@@ -6,9 +6,12 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from portorium.auth.dependencies import current_principal
+from portorium.auth.principal import Principal
 from portorium.db import utcnow
 from portorium.reports.orm import InspectionReport
 from tests.inspections_support import OFFICER, decide, in_force, opened
@@ -95,17 +98,26 @@ def test_a_revision_that_removes_a_signal_removes_it_from_the_list_from_then_on(
     assert revised["revision"] == 2
 
 
-def test_officers_never_see_the_list_whatever_else_they_hold(
-    client: TestClient, reports: list[dict[str, Any]]
-) -> None:
-    refused = [
-        _listed(client, OFFICER),
-        _listed(client, bearer("officer-flo", "verifier", "auditor")),
-        _listed(client, delegated_by(client, bearer("officer-flo", "verifier", "rule_author"))),
-    ]
+def test_officers_never_see_the_list(client: TestClient, reports: list[dict[str, Any]]) -> None:
+    refused = [_listed(client, OFFICER), _listed(client, delegated_by(client, OFFICER))]
+    combined = _listed(client, bearer("officer-flo", "verifier", "auditor"))
 
-    assert [(r.status_code, error(r)["code"]) for r in refused] == [(403, "forbidden")] * 3
+    assert [(r.status_code, error(r)["code"]) for r in refused] == [(403, "forbidden")] * 2
+    assert (combined.status_code, error(combined)["code"]) == (403, "role_conflict")
     assert data(_listed(client, AUDITOR)) != []
+
+
+def test_the_list_still_refuses_an_officer_past_authentication(
+    app: FastAPI, client: TestClient, reports: list[dict[str, Any]]
+) -> None:
+    """Defence in depth: should an officer who also reads rules get past authentication, the
+    list would still be refused to them."""
+    officer = Principal("officer-flo", frozenset({"verifier", "auditor"}))
+    app.dependency_overrides[current_principal] = lambda: officer
+
+    refused = client.get("/v1/intelligence")
+
+    assert (refused.status_code, error(refused)["code"]) == (403, "forbidden")
 
 
 def test_an_analyst_scoped_to_an_office_sees_only_that_office(
