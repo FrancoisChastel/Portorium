@@ -30,7 +30,8 @@ findings-list screens and the declaration at the centre:
   each version was decided, the random draw included; officers never do, since the API gives them
   no such view.
 - **Search** (⌘K or Ctrl+K from any screen, or the button in the bar): declarations by the start
-  of their number, from the keyboard, with a quick look at the one chosen.
+  of their number, from the keyboard, with a quick look at the one chosen. For an officer, the
+  quick look names no trader; the declaration's page does.
 - `/inspections/<id>` says that recording findings comes with phase C2, which replaces it.
 
 ## Run it

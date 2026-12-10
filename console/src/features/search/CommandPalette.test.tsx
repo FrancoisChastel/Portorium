@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { activeSettings, declarationOut, RANKS, summary } from '../../test/declarations';
-import { fakeApi, ok, OFFICER, renderAt, version, type Handler } from '../../test/render-fixtures';
+import { fakeApi, ok, OFFICER, renderAt, session, version, type Handler } from '../../test/render-fixtures';
 
 const FOUND = [
   summary({ declaration_id: 'DEV-2026-000301', channel: 'red', control_type: 'physical', channel_rank: RANKS.red }),
@@ -74,8 +74,9 @@ describe('the search for declarations', () => {
     expect(within(dialog).getByRole('option', { name: /DEV-2026-000302/ })).toHaveAttribute('aria-selected', 'true');
 
     const peek = await within(dialog).findByRole('complementary', { name: 'DEV-2026-000302' });
-    expect(await within(peek).findByText('Harbour Trading Ltd')).toBeInTheDocument();
+    expect(await within(peek).findByText(/Leather footwear/)).toBeInTheDocument();
     expect(peek).toHaveTextContent('Check the declaration against its supporting documents');
+    expect(peek).not.toHaveTextContent('Harbour Trading Ltd');
 
     await userEvent.keyboard('{Enter}');
 
@@ -99,6 +100,18 @@ describe('the search for declarations', () => {
     await within(dialog).findByText('1 declaration found.');
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByRole('heading', { level: 1, name: /DEV-2026-000302/ })).toBeInTheDocument();
+  });
+
+  it('names the importer in the quick look for an auditor, never for an officer', async () => {
+    const auditor = session('auditor-e', 'auditor', 'E. Dubois');
+    const full = declarationOut({ view: 'full' });
+    renderAt('/findings', { api: api({ 'GET /v1/declarations/DEV-2026-000302': ok(full) }), session: auditor });
+    const dialog = await openWithShortcut();
+
+    await userEvent.type(within(dialog).getByRole('combobox'), 'DEV-2026-000302');
+
+    const peek = await within(dialog).findByRole('complementary', { name: 'DEV-2026-000302' });
+    expect(await within(peek).findByText('Harbour Trading Ltd')).toBeInTheDocument();
   });
 
   it('says what a number may hold, and asks nothing for what cannot be one', async () => {

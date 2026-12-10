@@ -100,7 +100,8 @@ test('search finds a declaration by its number, peeks at it and opens it, from t
   await page.keyboard.press('ArrowDown');
   await expect(dialog.getByRole('option', { selected: true })).toContainText('DEV-2026-000302');
   const peek = dialog.getByRole('complementary', { name: 'DEV-2026-000302' });
-  await expect(peek).toContainText('Harbour Trading Ltd');
+  await expect(peek).toContainText('Leather footwear');
+  await expect(peek).not.toContainText('Harbour Trading Ltd');
 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/declarations\/DEV-2026-000302$/);

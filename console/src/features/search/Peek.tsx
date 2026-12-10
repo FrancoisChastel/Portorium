@@ -9,7 +9,10 @@ import { useAmount } from '../declarations/format';
 import { useDeclaration } from '../declarations/queries';
 import { useWords } from '../labels/queries';
 
-/** A declaration's summary, beside the search results: enough to recognise it, without leaving. */
+/**
+ * A declaration's summary, beside the search results: enough to recognise it, without leaving.
+ * For an officer it names no trader; analysts and auditors see the importer too.
+ */
 export function Peek({ declarationId, onOpen }: { declarationId: string; onOpen: (id: string) => void }) {
   const { t, tp, lang } = useI18n();
   const words = useWords();
@@ -44,10 +47,14 @@ export function Peek({ declarationId, onOpen }: { declarationId: string; onOpen:
           </p>
         ) : null}
         <dl className="peek__facts">
-          <div>
-            <dt>{t('party.importer')}</dt>
-            <dd>{snapshot.importer.name}</dd>
-          </div>
+          {/* A list an officer can scan names no trader: what to inspect is chosen by "start
+              next", not by who declared (ADR 0013). The declaration's page names them. */}
+          {read.view === 'officer' ? null : (
+            <div>
+              <dt>{t('party.importer')}</dt>
+              <dd>{snapshot.importer.name}</dd>
+            </div>
+          )}
           <div>
             <dt>{t('peek.goods')}</dt>
             <dd>
