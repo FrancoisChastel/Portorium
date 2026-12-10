@@ -16,15 +16,9 @@ This module is pure: the same inputs always produce the same result.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal
+from typing import Literal
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    SerializerFunctionWrapHandler,
-    model_serializer,
-)
+from pydantic import BaseModel, ConfigDict, Field
 
 from portorium.decisions.policy import Outcome, PolicyDocument
 from portorium.decisions.sampler import RandomDraw, sample
@@ -34,8 +28,12 @@ from portorium.rules.evaluator import evaluate_rules
 from portorium.rules.models import EffectiveRule, RuleHit
 
 Layer = Literal["rules", "signals", "default"]
-_HELD_ONLY = frozenset({"unheld", "standing"})
-"""The result's fields that exist only when a standing held the outcome."""
+
+
+def _absent(value: object) -> bool:
+    """A result no standing held is stored without ``unheld`` and ``standing``, exactly as before
+    ADR 0015, so that decisions stored by 0.1 replay byte for byte."""
+    return value is None
 
 
 class _Frozen(BaseModel):
@@ -61,21 +59,10 @@ class DecisionResult(_Frozen):
     unavailable_signals: list[str]
     """Signals the policy relies on that no plugin supplied for this decision."""
     warnings: list[str]
-    unheld: Outcome | None = None
+    unheld: Outcome | None = Field(default=None, exclude_if=_absent)
     """The outcome before the standing held it; ``None`` when there is no standing."""
-    standing: Standing | None = None
+    standing: Standing | None = Field(default=None, exclude_if=_absent)
     """What the lower versions gave, which the outcome may not go below (ADR 0015)."""
-
-    @model_serializer(mode="wrap")
-    def _without_absent_standing(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """A result no standing held is stored without ``unheld`` and ``standing``, exactly as
-        before ADR 0015, so that decisions stored by 0.1 replay byte for byte."""
-        stored: dict[str, Any] = handler(self)
-        return {
-            key: value
-            for key, value in stored.items()
-            if key not in _HELD_ONLY or value is not None
-        }
 
 
 def _strictest_control(policy: PolicyDocument, control_types: Sequence[str]) -> str:
