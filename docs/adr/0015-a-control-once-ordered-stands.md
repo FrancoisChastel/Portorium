@@ -55,13 +55,15 @@ control type are each raised, separately, to at least the standing's.
   (`since_version`, `channel`, `control_type`, `warnings`), next to `unheld`; the result's hash in
   the decision's audit entry binds both. The audit entry's other facts are unchanged. A result
   without a standing has neither key, so a decision stored before this record reads and replays
-  exactly as before. Replay is `hold(decide(...), stored standing, policy)`. When the stored result
-  has a `standing` key, verification also derives the standing again from the lower versions, and
-  reports differences named `standing.since_version`, `standing.channel`,
-  `standing.control_type`, `standing.warnings`, or `standing.inputs` when the lower versions
-  cannot be read. The key's absence is bound by the result's hash like the rest. The package
+  exactly as before. Replay is `hold(decide(...), stored standing, policy)`. The package
   version, which every decision records as its engine version, moves to `0.2.0.dev0` with this
-  change.
+  change. For every decision an engine of that version or later stored (by PEP 440), and for any
+  result that has a standing, verification also derives the standing again from the lower
+  versions, a missing standing counting as none, and reports differences named
+  `standing.since_version`, `standing.channel`, `standing.control_type`, `standing.warnings`, or
+  `standing.inputs` when the lower versions cannot be read. So a decision stored without its
+  standing by any engine that holds is a mismatch; one recorded by 0.1 is not checked, and its
+  engine version is bound by its audit entry.
 - **Officers** see a reason of kind `standing`, with the version the control stands since,
   whenever a standing exists, whether or not it raised the outcome, and never its channel or
   control type (ADR 0013). Shown only when it decided, or with what it holds, it would tell an

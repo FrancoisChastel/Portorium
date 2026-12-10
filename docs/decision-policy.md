@@ -444,10 +444,12 @@ inputs.
 
 `POST /v1/decisions/{id}/verify` re-runs the engine on the stored declaration, the stored rule
 versions, the stored signals and the stored policy version, holds the result at the stored
-standing, and compares it with what was stored. When the stored result has a standing, it also
-derives the standing again from the declaration's lower versions and reports any difference as
-`standing.since_version`, `standing.channel`, `standing.control_type` or `standing.warnings`
-(`standing.inputs` when they cannot be read). It answers with one of three statuses:
+standing, and compares it with what was stored. For every decision an engine that holds stored
+(engine version `0.2.0.dev0` or later, by PEP 440) and for any result that has a standing, it also
+derives the standing again from the declaration's lower versions, a missing standing counting as
+none, and reports any difference as `standing.since_version`, `standing.channel`,
+`standing.control_type` or `standing.warnings` (`standing.inputs` when they cannot be read). A
+decision stored by 0.1 was not held and is not checked. It answers with one of three statuses:
 
 | Status | Meaning |
 |---|---|

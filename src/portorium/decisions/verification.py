@@ -6,10 +6,12 @@ Four independent checks:
   hashes written to the audit log when they were created;
 * **index** — the decision's rows in the decision index are exactly those
   its stored result gives, by the derivation version its fact records;
-* **standing** — for a result that holds a standing (ADR 0015), the
-  standing derived again from the declaration's lower versions is the one
-  stored. A result stored without one (every decision of 0.1) is not
-  checked: the key's absence is bound by the result's hash like the rest;
+* **standing** — for every decision an engine that holds stored
+  (0.2.0.dev0 and later, ADR 0015), and for any result that has a
+  standing, the standing derived again from the declaration's lower
+  versions is the one stored, none meaning none. Decisions of 0.1 were not
+  held and are not checked; the engine version they record is bound by
+  their audit entry;
 * **replay** — the pure engine, run again on the stored snapshot, rule
   versions, signals and policy version, and held at the stored standing,
   gives the stored result. Today's rules, plugins and policy play no part.
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
+from packaging.version import InvalidVersion, Version
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
@@ -37,6 +40,8 @@ from portorium.rules.orm import RuleVersion
 from portorium.rules.service import to_effective
 
 STANDING = "standing"
+HOLDING_SINCE = Version("0.2.0.dev0")
+"""The first engine version that holds a decision at its standing (ADR 0015)."""
 
 
 class VerificationOut(BaseModel):
@@ -121,19 +126,33 @@ def _standing_derived(session: Session, decision: Decision) -> dict[str, Any] | 
     return None if found is None else found.model_dump(mode="json")
 
 
+def holds_a_standing(engine_version: object) -> bool:
+    """Whether an engine of this version held every decision at its standing, by PEP 440: from
+    ``0.2.0.dev0``, the first development release of 0.2. A version that does not parse says
+    nothing; the decision's audit entry binds the version it was stored with."""
+    try:
+        return Version(str(engine_version)) >= HOLDING_SINCE
+    except InvalidVersion:
+        return False
+
+
 def standing_differences(session: Session, decision: Decision) -> list[Difference]:
     """Where the stored standing differs from the one the lower versions give, field by field
     (``standing.since_version``, ``standing.channel``, ``standing.control_type``,
-    ``standing.warnings``), or ``standing.inputs`` when they cannot be read. Only a result that
-    has a ``standing`` key is checked."""
+    ``standing.warnings``), a missing standing counting as none, or ``standing.inputs`` when they
+    cannot be read. A decision is checked when its result has a ``standing`` key or an engine
+    that holds stored it."""
     result = decision.result
-    if not isinstance(result, dict) or STANDING not in result:
+    if not isinstance(result, dict):
+        return []
+    if STANDING not in result and not holds_a_standing(decision.engine_version):
         return []
     try:
         derived = _standing_derived(session, decision) or {}
     except LowerVersionsUnreadable:
         return [Difference(field=f"{STANDING}.inputs", stored="unreadable", recomputed=None)]
-    stored = result[STANDING] if isinstance(result[STANDING], dict) else {}
+    found = result.get(STANDING)
+    stored = found if isinstance(found, dict) else {}
     return [
         Difference(field=f"{STANDING}.{key}", stored=stored.get(key), recomputed=derived.get(key))
         for key in sorted(stored.keys() | derived.keys())

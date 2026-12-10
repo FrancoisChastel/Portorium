@@ -368,10 +368,13 @@ These are properties of version 0.1, stated so that nobody relies on more than t
   decided afresh. Refuse invalidation once a control has been notified, in the declaration system,
   as the Union Customs Code does (Article 174(1)). A connector-supplied link to the declaration
   replaced could carry the standing across; it would need an ADR.
-- **The standing is checked only where it is stored.** Verification derives a decision's standing
-  again only when its stored result has one. A decision stored by 0.1 has none and is not held,
-  and a result that should have had one but was stored without it is not reported: the result's
-  hash in the audit log binds what was stored, so this would take the service itself to omit it.
+- **Decisions an old instance takes are not held.** Verification derives the standing again for
+  every decision an engine that holds stored (engine version `0.2.0.dev0` or later), so one
+  stored without its standing is a mismatch; the engine version is bound by the decision's audit
+  entry. A decision recorded by a 0.1 engine is not checked, since 0.1 never held. So an instance
+  of 0.1 still deciding after the upgrade would store amendments that lower an outcome, and
+  verification would not report them: stop every instance before upgrading, as the upgrade notes
+  say.
 - **Writes are serialised.** Every audited state change appends to the audit log, which takes a
   lock on one row. Throughput of audited writes, including decisions, is bounded by it. Drafting an
   inspection is recorded in the inspection's own chain and takes only that inspection's lock.

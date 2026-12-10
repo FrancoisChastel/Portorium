@@ -397,11 +397,13 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   own rate), and so are the baseline and the basis. The result gains `standing` (`since_version`,
   `channel`, `control_type`, `warnings`) and `unheld`, the outcome before the standing, only when
   there is a standing; a result without one is stored exactly as in 0.1.
-  `POST /v1/decisions/{id}/verify` derives a stored standing again from the lower versions and
-  reports differences as
-  `standing.since_version`, `standing.channel`, `standing.control_type`, `standing.warnings` or
-  `standing.inputs`; replay holds the engine's result at the stored standing. Every decision
-  stored by 0.1 verifies as before. See `docs/decision-policy.md`.
+  `POST /v1/decisions/{id}/verify` derives the standing again from the lower versions for every
+  decision recorded by engine `0.2.0.dev0` or later (by PEP 440, with the new runtime dependency
+  `packaging`) and for any result that has one, a missing standing counting as none, and reports
+  differences as `standing.since_version`, `standing.channel`, `standing.control_type`,
+  `standing.warnings` or `standing.inputs`; replay holds the engine's result at the stored
+  standing, and a stored standing in codes its policy does not define is unreadable input. Every
+  decision stored by 0.1 verifies as before. See `docs/decision-policy.md`.
 - **The officer view's reason of kind `standing`**, `{"kind": "standing", "since_version": N}`,
   last, whenever a version is held at a standing, whether or not it raised the outcome, and never
   with what it holds (ADR 0013).
@@ -426,7 +428,10 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   records as `engine_version`, moves from 0.1.0 before any decision with a standing is stored, so
   that no decision held at a standing claims an engine that never held one. `0.2.0.dev0` is a
   PEP 440 development release: it sorts before 0.2.0, and the golden snapshot of the release is
-  captured at 0.2.0. Decisions stored by 0.1.0 verify unchanged.
+  captured at 0.2.0. Decisions stored by 0.1.0 verify unchanged. Verification derives the
+  standing of every decision recorded by `0.2.0.dev0` or later, but not of those recorded by 0.1,
+  which never held: **stop every 0.1 instance before upgrading,** since an amendment one of them
+  decides afterwards could lower an outcome unreported.
 - **An inspection follows the latest version when a standing holds it,** since that version
   carries every lower version's control, and shows the reasons of every version up to the one it
   is opened on, each once; the standing is shown but is not a reason to check. Inspections of

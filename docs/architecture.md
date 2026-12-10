@@ -196,11 +196,13 @@ in [rule-language.md](rule-language.md).
   `index.decision_signal_scores`, and a decision whose index cannot be derived as `index.inputs`.
   These names are stable. An index-only mismatch does not add `engine_version`: the index has its
   own version.
-- **Standing.** When the stored result has a standing, it is derived again from the declaration's
-  lower versions and must be the one stored; differences are named `standing.since_version`,
-  `standing.channel`, `standing.control_type`, `standing.warnings`, or `standing.inputs` when the
-  lower versions cannot be read. A result stored without one (all of 0.1) is not checked: the
-  result's hash binds the key's absence.
+- **Standing.** For every decision an engine that holds stored (engine version `0.2.0.dev0` or
+  later, by PEP 440) and for any result that has a standing, the standing is derived again from
+  the declaration's lower versions and must be the one stored, a missing one counting as none;
+  differences are named `standing.since_version`, `standing.channel`, `standing.control_type`,
+  `standing.warnings`, or `standing.inputs` when the lower versions cannot be read. Decisions of
+  0.1 were not held and are not checked; the engine version is bound by the audit entry, so
+  rewriting it is a binding difference, and one that does not parse is not believed.
 - **Replay.** The engine is run again on the stored inputs, held at the stored standing, and must
   give the stored result. This
   needs the seed the decision was drawn with; when another seed is configured the answer is

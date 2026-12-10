@@ -1,8 +1,9 @@
 """Verifying a decision held at its standing (ADR 0015).
 
-Replay holds the engine's result at the stored standing. When the stored result has a standing, it
-is also derived again from the declaration's lower versions; differences are named
-``standing.*``.
+Replay holds the engine's result at the stored standing. The standing itself is derived again from
+the declaration's lower versions, for every decision an engine that holds stored (0.2.0.dev0 and
+later) and for any result that has one; differences are named ``standing.*``. A decision stored by
+0.1 was not held and is not checked.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from portorium.decisions.orm import Decision
+from portorium.decisions.service import ENGINE_VERSION
 from tests.standing_support import AMENDED_OUT, decided, fields, verify
 from tests.support import active_policy, active_rule, tampering
 
@@ -100,3 +102,69 @@ def test_a_stored_standing_whose_code_the_policy_lacks_is_a_mismatch_not_an_erro
     assert {"field": "standing.channel", "stored": "bogus", "recomputed": "red"} in verification[
         "differences"
     ]
+
+
+def _not_held(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A service that stores a version without holding it at its standing."""
+    monkeypatch.setattr(
+        "portorium.decisions.service.held",
+        lambda session, declaration_id, version, result, policy: result,
+    )
+
+
+def test_a_version_an_engine_that_holds_stored_without_its_standing_is_a_mismatch(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    active_policy(client)
+    active_rule(client, channel="red", control_type="physical")
+    decided(client)
+    _not_held(monkeypatch)
+    second = decided(client, version=2, line_items=AMENDED_OUT)
+
+    verification = verify(client, second["id"])
+
+    assert (second["channel"], second["engine_version"]) == ("green", ENGINE_VERSION)
+    assert "standing" not in second["result"]
+    assert verification["status"] == "mismatch"
+    assert fields(verification) == {
+        "standing.since_version",
+        "standing.channel",
+        "standing.control_type",
+        "standing.warnings",
+    }
+    assert {"field": "standing.channel", "stored": None, "recomputed": "red"} in verification[
+        "differences"
+    ]
+
+
+def test_a_first_version_an_engine_that_holds_stored_has_nothing_to_derive(
+    client: TestClient,
+) -> None:
+    active_policy(client)
+    active_rule(client, channel="red", control_type="physical")
+    first = decided(client)
+
+    assert verify(client, first["id"]) == {"status": "reproduced", "differences": []}
+
+
+@pytest.mark.parametrize("claimed", ["0.1.0", "not a version"], ids=["0.1", "unparseable"])
+def test_an_engine_version_that_does_not_hold_skips_the_derivation_and_binding_reports_it(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch, claimed: str
+) -> None:
+    """Decisions of 0.1 were not held. An engine version rewritten to look like one, or not to
+    parse, is not believed: the audit entry binds the version the decision was stored with."""
+    active_policy(client)
+    active_rule(client, channel="red", control_type="physical")
+    decided(client)
+    _not_held(monkeypatch)
+    second = decided(client, version=2, line_items=AMENDED_OUT)
+    with tampering(db):
+        db.execute(
+            update(Decision).where(Decision.id == second["id"]).values(engine_version=claimed)
+        )
+
+    verification = verify(client, second["id"])
+
+    assert verification["status"] == "mismatch"
+    assert "audit.engine_version" in fields(verification)
+    assert not any(field.startswith("standing.") for field in fields(verification))
