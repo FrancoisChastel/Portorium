@@ -35,6 +35,7 @@
   "problem.network": "The server cannot be reached. Check the connection, then try again.",
   "problem.unauthenticated": "Your session has ended. Sign in again.",
   "problem.forbidden": "Your role does not allow this.",
+  "problem.roleConflict": "This account holds the officer's role with another role, and the two may not be held together. Ask an administrator to give them to separate accounts.",
   "problem.separationOfDuties": "You wrote this version, so you cannot approve it. Another administrator must.",
   "problem.notFound": "This does not exist, or no longer does.",
   "problem.conflict": "Someone changed this in the meantime. Reload the page, then try again.",

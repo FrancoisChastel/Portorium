@@ -6,6 +6,7 @@ const KNOWN: Readonly<Record<string, MessageKey>> = {
   [UNREADABLE]: 'problem.unreadable',
   unauthenticated: 'problem.unauthenticated',
   forbidden: 'problem.forbidden',
+  role_conflict: 'problem.roleConflict',
   separation_of_duties: 'problem.separationOfDuties',
   not_found: 'problem.notFound',
   conflict: 'problem.conflict',

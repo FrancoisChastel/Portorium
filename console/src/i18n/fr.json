@@ -35,6 +35,7 @@
   "problem.network": "Le serveur est injoignable. Vérifiez la connexion, puis réessayez.",
   "problem.unauthenticated": "Votre session a expiré. Reconnectez-vous.",
   "problem.forbidden": "Votre rôle ne le permet pas.",
+  "problem.roleConflict": "Ce compte cumule le rôle d'agent vérificateur avec un autre rôle, ce qui n'est pas permis. Demandez à un administrateur de les attribuer à des comptes distincts.",
   "problem.separationOfDuties": "Vous avez rédigé cette version : vous ne pouvez pas l'approuver. Un autre administrateur doit le faire.",
   "problem.notFound": "Cet élément n'existe pas ou n'existe plus.",
   "problem.conflict": "Les données ont été modifiées entre-temps. Rechargez la page, puis réessayez.",
