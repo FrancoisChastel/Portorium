@@ -102,11 +102,12 @@ run it locally, without Docker (you need uv, Node 22 or later, `openssl` and `cu
 
 ```bash
 make dev        # API on 127.0.0.1:18080, console on http://127.0.0.1:5174/console/
-make dev-reset  # start again from scratch
+make dev-reset  # start again from the seeded state
 ```
 
 `make dev` keeps generated secrets, a signing key and an SQLite database in `.dev/`, seeds the
-example findings list with a draft to review, and offers a development sign-in as one of five
+example findings list with a draft to review, then, through the API, settings, a policy, rules and
+declarations decided, inspected and signed, and offers a development sign-in as one of seven
 fictional people. That sign-in hands out any role without a password, so it needs an explicit
 `PORTORIUM_DEV_SIGN_IN=true`, which only `make dev` sets and production refuses. The Docker image
 serves the built console too. See [console/README.md](console/README.md).

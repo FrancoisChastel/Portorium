@@ -16,12 +16,12 @@ function api() {
 }
 
 describe('development sign-in', () => {
-  it('warns that it is not for production and offers the five people', async () => {
+  it('warns that it is not for production and offers the seven people', async () => {
     renderAt('/sign-in', { api: api(), session: null });
 
     const people = await screen.findByRole('group', { name: 'Who are you?' });
     expect(screen.getByRole('note')).toHaveTextContent('Development sign-in, not for production.');
-    expect(within(people).getAllByRole('radio')).toHaveLength(5);
+    expect(within(people).getAllByRole('radio')).toHaveLength(7);
     expect(screen.getByRole('radio', { name: /A\. Novak.*Risk administrator/ })).toBeChecked();
   });
 

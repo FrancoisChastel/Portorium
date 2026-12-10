@@ -1,15 +1,23 @@
-"""Seed the development database: a findings list in force and a draft to review.
+"""Seed the development database with what the console's screens show.
+
+The findings list, through the taxonomy service:
 
 - Version 1 is the example taxonomy, written by ``admin-a`` and approved by ``admin-b``.
 - Version 2 is a draft by ``admin-a`` with three small, visible changes for ``admin-b`` to
   review: a French label reworded, a search word added and an optional field added.
 
-``make dev`` runs it; it does nothing when the database already holds a taxonomy. With
-``--another-draft`` it adds a draft by ``admin-a`` that differs from the version in force, by
-switching between the two documents above, so the review can be replayed without a reset.
+Then, through the API in this process (``seed_api.py``), as the development people: the example
+settings, a policy, a stand-in signal provider and rules (``seed_operations.py``), and
+declarations decided by the connector, inspected by two officers and signed into reports
+(``seed_declarations.py``).
 
-It uses the taxonomy service, so separation of duties and the audit log apply as through the API.
-It refuses to run outside development sign-in.
+``make dev`` runs it. Each part does nothing when the database already holds it: a findings list,
+or a policy. With ``--another-draft`` it adds a draft by ``admin-a`` that differs from the version
+in force, by switching between the two documents above, so the review can be replayed without a
+reset.
+
+Separation of duties and the audit log apply as for anyone, so what it writes is valid and can be
+verified. It refuses to run outside development sign-in.
 """
 
 from __future__ import annotations
@@ -19,15 +27,22 @@ import copy
 import json
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
+import seed_declarations as declarations
+from seed_api import Api, SeedFailed, in_process
+from seed_operations import is_seeded, put_in_force, retire_stand_in
+from seed_signals import answer
 from sqlalchemy.orm import Session
 
 from portorium.db import create_db_engine, create_session_factory
+from portorium.main import create_app
 from portorium.outcomes import taxonomy_service as service
 from portorium.outcomes.taxonomy import TaxonomyDocument
-from portorium.settings import get_settings
+from portorium.settings import Settings, get_settings
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "taxonomy" / "findings-v1.json"
 WRITER = "admin-a"
@@ -89,6 +104,46 @@ def add_another_draft(session: Session) -> str:
     return f"Version {draft} by {WRITER} waits for {APPROVER}."
 
 
+def _decide_and_inspect(api: Api) -> str:
+    today = datetime.now(UTC).date()
+    reports = declarations.census(api)
+    declarations.open_with_everything(api)
+    declarations.paused_by_another_officer(api, today)
+    declarations.waiting_for_the_importer(api, today)
+    waiting = {decision["declaration_id"] for decision in declarations.waiting(api, today)}
+    green = declarations.green(api)
+    undrawn = sum(decision["control_type"] == "none" for decision in green)
+    return (
+        f"{len(reports)} footwear declarations inspected and signed; inspections open, paused "
+        f"and pending; {len(waiting)} declarations waiting; {undrawn} of {len(green)} green "
+        "declarations not drawn for a random check."
+    )
+
+
+def seed_operations(api: Api) -> str:
+    """Settings, a policy, rules and decided declarations, unless a policy exists."""
+    if is_seeded(api):
+        return "The development database already holds a policy; no declarations were seeded."
+    put_in_force(api)
+    try:
+        decided = _decide_and_inspect(api)
+    finally:
+        retire_stand_in(api)
+    return f"Settings, a policy and rules are in force. {decided}"
+
+
+def seed_through_the_api(settings: Settings) -> str:
+    """Run ``seed_operations`` on the API in this process, its plugin calls answered here."""
+    plugins = httpx.Client(transport=httpx.MockTransport(answer))
+    app = create_app(settings, http_client=plugins)
+    try:
+        with in_process(app) as api:
+            return seed_operations(api)
+    finally:
+        plugins.close()
+        app.state.engine.dispose()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -109,6 +164,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     finally:
         engine.dispose()
     sys.stdout.write(message + "\n")
+    if args.another_draft:
+        return 0
+    try:
+        sys.stdout.write(seed_through_the_api(settings) + "\n")
+    except SeedFailed as failure:
+        sys.stderr.write(f"seed_dev.py: {failure}\nStart again from scratch with make dev-reset.\n")
+        return 1
     return 0
 
 

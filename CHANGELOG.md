@@ -439,7 +439,16 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   the write routes return `document_sha256`.
 - **`make dev` and `make dev-reset`.** A local runner without Docker: generated secrets, signing key
   and SQLite database in `.dev/`, migrations, a seeded findings list with a draft to review, the
-  API on port 18080 and the console's development server on port 5174.
+  API on port 18080 and the console's development server on port 5174
+  (`PORTORIUM_DEV_API_PORT` and `PORTORIUM_DEV_CONSOLE_PORT` move them).
+- **Development data for the screens to come.** `scripts/seed_dev.py` also works through the API,
+  in its own process, as seven fictional people with one role each and a connector: the example
+  settings, a policy, two rules in force and one in review, a stand-in signal provider that
+  proposes findings (disabled once the seed is done), and 42 decisions: a census of 31 footwear
+  declarations inspected and signed, enough to show the footwear rule's precision; inspections
+  open (with a correction, findings, an undecided proposal and reason checks), paused and pending;
+  declarations waiting, one of them held by a standing and one with its documents; and green ones.
+  Every write is an API request, so it is audited and verifies. See `console/README.md`.
 - **CI** lints, type-checks, tests and builds the console, checks its bundle budget, fails when its
   generated client is stale, and runs the Playwright journeys, axe and the CSP check against the
   build served by the API.

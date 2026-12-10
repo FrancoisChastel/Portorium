@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run Portorium locally for development, without Docker: the API on 127.0.0.1:18080 and the
-# console's development server on 127.0.0.1:5174, with a seeded findings list to review. Set
+# console's development server on 127.0.0.1:5174, seeded with a findings list to review and
+# declarations decided, inspected and signed through the API (scripts/seed_dev.py). Set
 # PORTORIUM_DEV_API_PORT or PORTORIUM_DEV_CONSOLE_PORT to use other ports.
 #
 # Everything it creates lives in .dev/ (ignored by git): random secrets, an RSA signing key and
@@ -110,7 +111,12 @@ cat <<MSG
   Built console, served by the API: $API_URL/console/
 
   Sign in as B. Silva to review the draft written by A. Novak.
-  Stop with Ctrl-C. Start again from scratch with: make dev-reset && make dev
+  Also seeded, for the screens to come: officers M. Okafor and N. Petrov have declarations
+  waiting and inspections open, paused and pending; analysts C. Mensah (rule author) and
+  D. Haddad (rule approver) find rules, decisions, signed reports and the footwear rule's
+  statistics. See console/README.md.
+
+  Stop with Ctrl-C. Start again from the seeded state with: make dev-reset && make dev
 
 MSG
 

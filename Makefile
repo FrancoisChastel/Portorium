@@ -37,8 +37,8 @@ up: ## Start the evaluation stack (PostgreSQL, migrations, API); needs a .env fi
 down: ## Stop the evaluation stack; the database volume is kept
 	docker compose down
 
-dev: ## Run the API and the console locally with a seeded findings list (no Docker)
+dev: ## Run the API and the console locally, seeded with development data (no Docker)
 	scripts/dev.sh
 
-dev-reset: ## Delete the local development data in .dev/ (secrets, key, database)
+dev-reset: ## Delete .dev/ (secrets, key, database); the next make dev starts from the seed again
 	rm -rf .dev
