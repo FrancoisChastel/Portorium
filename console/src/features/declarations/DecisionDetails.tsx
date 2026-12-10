@@ -56,14 +56,37 @@ function VersionDetails({ item }: { item: DeclarationVersion }) {
   const layerKey = `details.layer.${result.basis.layer}`;
   const percent = (value: number) =>
     new Intl.NumberFormat(localeOf(lang), { style: 'percent', maximumFractionDigits: 2 }).format(value);
+  const held = result.standing ?? null;
+  // The standing raises the channel and the control type separately: the outcome is the version's
+  // own when neither part was below the standing.
+  const raised =
+    result.unheld !== undefined &&
+    (result.unheld.channel !== result.outcome.channel || result.unheld.control_type !== result.outcome.control_type);
+  const basis = (
+    <>
+      {t('details.basis', { basis: isMessageKey(layerKey) ? t(layerKey) : result.basis.layer })}
+      {result.basis.rule_ids.length > 0 ? <code className="details__codes"> {result.basis.rule_ids.join(', ')}</code> : null}
+      {result.basis.signals.length > 0 ? <code className="details__codes"> {result.basis.signals.join(', ')}</code> : null}
+    </>
+  );
+  // A held version's outcome is the control a lower version was given (ADR 0015); its own
+  // content gave the outcome before the standing (unheld), and before random selection (baseline).
   return (
     <dl className="details__facts">
-      <Fact label={t('details.outcome')}>{outcome(result.outcome)}</Fact>
-      <Fact label={t('details.baseline')}>{outcome(result.baseline)}</Fact>
-      <Fact label={t('details.basis')}>
-        {isMessageKey(layerKey) ? t(layerKey) : result.basis.layer}
-        {result.basis.rule_ids.length > 0 ? <code className="details__codes"> {result.basis.rule_ids.join(', ')}</code> : null}
-        {result.basis.signals.length > 0 ? <code className="details__codes"> {result.basis.signals.join(', ')}</code> : null}
+      <Fact label={t('details.outcome')}>
+        {outcome(result.outcome)}
+        {held ? (
+          <span className="details__more">
+            {' '}
+            {raised
+              ? t('details.outcome.held', { version: held.since_version })
+              : t('details.outcome.notRaised', { version: held.since_version })}
+          </span>
+        ) : null}
+      </Fact>
+      {raised && result.unheld ? <Fact label={t('details.own')}>{outcome(result.unheld)}</Fact> : null}
+      <Fact label={held ? t('details.baseline.own') : t('details.baseline')}>
+        {outcome(result.baseline)} <span className="details__more">{basis}</span>
       </Fact>
       <Fact label={t('details.random')}>
         <strong>{result.random.selected ? t('details.random.yes') : t('details.random.no')}</strong>{' '}
@@ -75,15 +98,9 @@ function VersionDetails({ item }: { item: DeclarationVersion }) {
           })}
         </span>
       </Fact>
-      {result.standing ? (
-        <Fact label={t('details.standing')}>
-          {t('details.standing.how', { version: result.standing.since_version })}{' '}
-          {result.unheld ? <span className="details__more">{t('details.unheld', { outcome: outcome(result.unheld) })}</span> : null}
-        </Fact>
-      ) : null}
       <Fact label={t('details.rules')}>
         {result.rule_hits.length === 0 ? (
-          t('details.none')
+          t('details.rules.none')
         ) : (
           <ul role="list" className="details__list">
             {result.rule_hits.map((hit) => (
@@ -100,7 +117,7 @@ function VersionDetails({ item }: { item: DeclarationVersion }) {
       </Fact>
       <Fact label={t('details.services')}>
         {callsOf(decision.plugin_calls).length === 0 ? (
-          t('details.none')
+          t('details.services.none')
         ) : (
           <ul role="list" className="details__list">
             {callsOf(decision.plugin_calls).map((call) => (

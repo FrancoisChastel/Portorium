@@ -311,11 +311,62 @@ describe('the declaration page, for an auditor', () => {
 
     const details = await screen.findByRole('region', { name: 'How the decision was made' });
     expect(details).toHaveTextContent('Picked for a random checkYes');
-    expect(details).toHaveTextContent('What it would have got without random selectionGreen channel · No control');
+    expect(details).toHaveTextContent(
+      'Without random selectionGreen channel · No control set by the default outcome: nothing called for more',
+    );
+    expect(details).not.toHaveTextContent('Decided by');
     expect(details).toHaveTextContent('against a rate of 2% in segment OFF-01:import');
     expect(details).toHaveTextContent('Valuation check');
     expect(details).toHaveTextContent('no answer (timeout)');
     expect(screen.queryByRole('button', { name: 'Inspect this declaration' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the declaration page, for an auditor, on a held version', () => {
+  it("gives the control it stands at apart from its own outcome and what set that", async () => {
+    const result = {
+      outcome: { channel: 'red', control_type: 'physical' },
+      baseline: { channel: 'green', control_type: 'none' },
+      basis: { layer: 'default', rule_ids: [], signals: [] },
+      random: { selected: false, seed_id: 'dev-seed', segment: 'OFF-01:import', rate: 0.02, draw: 0.41 },
+      rule_hits: [],
+      signals: {},
+      unavailable_signals: [],
+      warnings: [],
+      unheld: { channel: 'green', control_type: 'none' },
+      standing: { since_version: 1, channel: 'red', control_type: 'physical', warnings: [] },
+    };
+    const decision = {
+      id: 'decision-2',
+      declaration_id: 'DEV-2026-000302',
+      declaration_version: 2,
+      declaration: snapshot(),
+      policy_version: 1,
+      channel: 'red',
+      control_type: 'physical',
+      baseline_channel: 'green',
+      baseline_control_type: 'none',
+      result,
+      evaluated_rules: [],
+      plugin_calls: [],
+      seed_id: 'dev-seed',
+      engine_version: '0.2.0.dev0',
+      decided_at: '2026-12-10T09:12:00Z',
+      requested_by: 'connector-1',
+    };
+    const read = declarationOut({
+      view: 'full',
+      latest_version: 2,
+      instruction: instruction({ channel: 'red', control_type: 'physical', channel_rank: RANKS.red, reasons: [] }),
+      versions: [{ version: 2, decided_at: '2026-12-10T09:12:00Z', channel_rank: RANKS.red, decision }],
+    });
+    render(read, AUDITOR);
+
+    const details = await screen.findByRole('region', { name: 'How the decision was made' });
+    expect(details).toHaveTextContent('OutcomeRed channel · Physical examination Raised to the control given to version 1, which stands.');
+    expect(details).toHaveTextContent('Its own outcome, before the standingGreen channel · No control');
+    expect(details).toHaveTextContent('Its own outcome without random selectionGreen channel · No control set by the default outcome');
+    expect(details).toHaveTextContent('Rules that firedNone');
   });
 });
 
