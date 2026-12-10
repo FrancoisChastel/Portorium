@@ -77,7 +77,8 @@ for (const lang of ['en', 'fr'] as const satisfies readonly Lang[]) {
 }
 
 test('after sign-in the page heading has the focus, and the keyboard reaches the content first', async ({ page }) => {
-  await signIn(page, 'B. Silva');
+  // A rule author starts at the findings list, with no draft waiting for them to review.
+  await signIn(page, 'C. Mensah');
   await expect(page.getByRole('heading', { level: 1, name: 'Findings list' })).toBeFocused();
 
   await page.reload();
