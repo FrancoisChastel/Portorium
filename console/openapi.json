@@ -2473,7 +2473,7 @@
           "inspections"
         ],
         "summary": "List Inspections",
-        "description": "``waiting``: declarations to inspect, oldest first, without reasons. Otherwise the\ninspections in that status, oldest opened first.",
+        "description": "``waiting``: declarations to inspect, oldest first, without reasons. Otherwise the\ninspections in that status, oldest opened first; with ``mine``, only those the caller owns.\nNothing waiting has an owner, so ``mine`` with ``waiting`` is refused.",
         "operationId": "list_inspections_v1_inspections_get",
         "parameters": [
           {
@@ -2508,6 +2508,18 @@
               ],
               "title": "Office"
             }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only the caller's own inspections.",
+              "default": false,
+              "title": "Mine"
+            },
+            "description": "Only the caller's own inspections."
           },
           {
             "name": "limit",

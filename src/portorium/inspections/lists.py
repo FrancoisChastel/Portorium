@@ -197,9 +197,14 @@ def waiting(
 
 
 def inspections(
-    session: Session, status: str, office: str | None, limit: int, offset: int
+    session: Session,
+    status: str,
+    office: str | None,
+    limit: int,
+    offset: int,
+    owner: str | None = None,
 ) -> tuple[list[Inspection], int]:
-    """Inspections in ``status``, oldest opened first."""
+    """Inspections in ``status``, oldest opened first; only ``owner``'s when given."""
     statement = (
         query(Inspection)
         .where(Inspection.status == status)
@@ -207,6 +212,8 @@ def inspections(
     )
     if office is not None:
         statement = statement.where(Inspection.office == office)
+    if owner is not None:
+        statement = statement.where(Inspection.owner == owner)
     page = session.execute(statement.limit(limit).offset(offset)).scalars()
     return list(page), _count(session, statement)
 

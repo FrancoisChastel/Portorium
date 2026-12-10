@@ -23,6 +23,7 @@ from portorium.db import SessionDep, utcnow
 from portorium.decisions.orm import Decision
 from portorium.declarations.models import Identifier
 from portorium.envelope import Envelope, page_meta
+from portorium.errors import InvalidRequest
 from portorium.inspections import lists, service, starting, suggesting
 from portorium.inspections.chain import chain_status
 from portorium.inspections.checks import problems
@@ -228,17 +229,22 @@ def list_inspections(
     session: SessionDep,
     status: Annotated[lists.ListStatus, Query()] = "waiting",
     office: Office = None,
+    mine: Annotated[bool, Query(description="Only the caller's own inspections.")] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0, le=MAX_INT32)] = 0,
 ) -> Envelope[list[WorkItem]]:
     """``waiting``: declarations to inspect, oldest first, without reasons. Otherwise the
-    inspections in that status, oldest opened first."""
+    inspections in that status, oldest opened first; with ``mine``, only those the caller owns.
+    Nothing waiting has an owner, so ``mine`` with ``waiting`` is refused."""
     office = scoped_office(principal, office)
     if status == "waiting":
+        if mine:
+            raise InvalidRequest("Nothing waiting has an owner: list it without 'mine'.")
         firsts, total = lists.waiting(session, office, limit, offset)
         items = _waiting_items(session, firsts)
     else:
-        found, total = lists.inspections(session, status, office, limit, offset)
+        owner = principal.subject if mine else None
+        found, total = lists.inspections(session, status, office, limit, offset, owner)
         items = _inspection_items(session, found, principal)
     return Envelope(data=items, meta=page_meta(total, limit, offset))
 

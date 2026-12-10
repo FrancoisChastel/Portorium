@@ -35,7 +35,9 @@ function api(handlers: Record<string, Handler> = {}) {
         paused: [inspection('paused', 'officer-n', 'DEV-2026-000202')],
         pending_external: [inspection('pending_external', 'officer-m', 'DEV-2026-000203')],
       }[status ?? ''];
-      return page(drafts ?? [])(request);
+      // The API lists only the caller's own when asked (`mine`).
+      const mine = new URL(request.url).searchParams.get('mine') === 'true';
+      return page((drafts ?? []).filter((item) => !mine || item.inspection?.owner === 'officer-m'))(request);
     },
     ...handlers,
   });
@@ -92,14 +94,19 @@ describe("the officer's home", () => {
     expect(within(alerts[0] as HTMLElement).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it("shows the officer's own inspections in progress, and nobody else's", async () => {
-    renderAt('/', { api: api(), session: OFFICER });
+  it("shows the officer's own inspections in progress, as the API lists them for their owner", async () => {
+    const fake = api();
+    renderAt('/', { api: fake, session: OFFICER });
 
     const mine = await screen.findByRole('region', { name: 'Your inspections in progress' });
     const links = await within(mine).findAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/declarations/DEV-2026-000201', '/declarations/DEV-2026-000203']);
     expect(mine).toHaveTextContent('Being inspected');
     expect(mine).toHaveTextContent('Waiting for an outside result');
+    const asked = fake.requests
+      .map((request) => new URL(request.url))
+      .filter((url) => url.pathname === '/v1/inspections' && url.searchParams.get('status') !== 'waiting');
+    expect(asked.map((url) => url.searchParams.get('mine'))).toEqual(['true', 'true', 'true']);
   });
 
   it('opens the search with the number typed', async () => {

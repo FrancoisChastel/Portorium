@@ -518,5 +518,6 @@
   "inspection.paused.other": "{who} a mis le contrôle en pause, sur la version {version}.",
   "inspection.pending.mine": "Votre contrôle, sur la version {version}, attend un résultat extérieur : un laboratoire, une vérification de l'origine ou une enquête sur la valeur.",
   "inspection.pending.other": "Le contrôle de {who}, sur la version {version}, attend un résultat extérieur : un laboratoire, une vérification de l'origine ou une enquête sur la valeur.",
-  "inspection.earlierReport": "Un rapport a été signé sur la version {version} ; une version ultérieure demande un nouveau contrôle."
+  "inspection.earlierReport": "Un rapport a été signé sur la version {version} ; une version ultérieure demande un nouveau contrôle.",
+  "home.mine.more": "Les {shown} plus récents sur {total}."
 }

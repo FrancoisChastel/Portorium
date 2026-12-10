@@ -202,6 +202,7 @@ function MyInspections() {
     body = <p className="muted">{t('home.mine.none')}</p>;
   } else {
     body = (
+      <>
       <ul role="list" className="mine__rows">
         {mine.items.map((item) =>
           item.inspection ? (
@@ -217,6 +218,10 @@ function MyInspections() {
           ) : null,
         )}
       </ul>
+      {mine.total > mine.items.length ? (
+        <p className="worklist__more">{t('home.mine.more', { shown: mine.items.length, total: mine.total })}</p>
+      ) : null}
+      </>
     );
   }
   return (

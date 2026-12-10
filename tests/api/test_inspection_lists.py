@@ -174,3 +174,29 @@ def test_an_unknown_list_status_is_refused(client: TestClient) -> None:
     response = client.get("/v1/inspections", params={"status": "signed"}, headers=OFFICER)
 
     assert response.status_code == 422
+
+
+def test_an_officer_lists_their_own_inspections_being_drafted(
+    client: TestClient, decisions: dict[str, dict[str, Any]]
+) -> None:
+    mine = opened(client, decisions["first"]["id"])
+    opened(client, decisions["last"]["id"], OTHER_OFFICER)
+
+    response = client.get(
+        "/v1/inspections", params={"status": "open", "mine": True}, headers=OFFICER
+    )
+    everyone = data(client.get("/v1/inspections", params={"status": "open"}, headers=OFFICER))
+
+    assert [item["inspection"]["id"] for item in data(response)] == [mine["id"]]
+    assert response.json()["meta"]["total"] == 1
+    assert len(everyone) == 2
+
+
+def test_nothing_waiting_has_an_owner_to_list_by(
+    client: TestClient, decisions: dict[str, dict[str, Any]]
+) -> None:
+    response = client.get(
+        "/v1/inspections", params={"status": "waiting", "mine": True}, headers=OFFICER
+    )
+
+    assert (response.status_code, error(response)["code"]) == (422, "invalid_request")

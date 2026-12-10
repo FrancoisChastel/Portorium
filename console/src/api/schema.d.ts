@@ -837,7 +837,8 @@ export interface paths {
         /**
          * List Inspections
          * @description ``waiting``: declarations to inspect, oldest first, without reasons. Otherwise the
-         *     inspections in that status, oldest opened first.
+         *     inspections in that status, oldest opened first; with ``mine``, only those the caller owns.
+         *     Nothing waiting has an owner, so ``mine`` with ``waiting`` is refused.
          */
         get: operations["list_inspections_v1_inspections_get"];
         put?: never;
@@ -6399,6 +6400,8 @@ export interface operations {
             query?: {
                 status?: "waiting" | "open" | "paused" | "pending_external";
                 office?: string | null;
+                /** @description Only the caller's own inspections. */
+                mine?: boolean;
                 limit?: number;
                 offset?: number;
             };

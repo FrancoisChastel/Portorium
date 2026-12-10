@@ -518,5 +518,6 @@
   "inspection.paused.other": "{who} paused the inspection, on version {version}.",
   "inspection.pending.mine": "Your inspection, on version {version}, waits for an outside result: a laboratory, an origin check or a value enquiry.",
   "inspection.pending.other": "The inspection by {who}, on version {version}, waits for an outside result: a laboratory, an origin check or a value enquiry.",
-  "inspection.earlierReport": "A report was signed on version {version}; a later version asks for a new inspection."
+  "inspection.earlierReport": "A report was signed on version {version}; a later version asks for a new inspection.",
+  "home.mine.more": "The {shown} most recent of {total}."
 }

@@ -467,7 +467,8 @@ opened, or signed, between the search and the lock is passed over, until none is
 a single writer. When nothing waits, the answer is `404 nothing_waiting`.
 
 `status=open`, `paused` or `pending_external` lists the inspections in that status, oldest opened
-first. Every item has the same shape: the declaration (`declaration_id`, `declaration_version`,
+first; with `mine=true`, only those the caller owns (an officer's own work, which needs no other
+filter). Nothing waiting has an owner, so `mine` with `status=waiting` is `422 invalid_request`. Every item has the same shape: the declaration (`declaration_id`, `declaration_version`,
 `decision_id`, `office`, `decided_at`, `waiting_since`, and the `channel` and `control_type` of
 its strictest outcome, or of the decision the inspection follows, with the `channel_rank` that
 channel has in its policy, from which the console colours it) and its `inspection` (`id`,

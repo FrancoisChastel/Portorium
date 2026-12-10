@@ -472,6 +472,8 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   declaration's `inspection` the `declaration_version` its draft or latest report is about. Only
   read responses carry them: stored events, reports' frozen inputs and plugin requests are
   unchanged.
+- **An officer's own inspections.** `GET /v1/inspections?status=open&mine=true` (and `paused`,
+  `pending_external`) lists only the caller's own inspections being drafted.
 - **Channel ranks.** Declarations and the waiting list's items carry `channel_rank`
   (`{"rank", "highest"}`): the channel's place in the policy it was decided under, from which the
   console colours it. It depends on the channel and the policy only.
