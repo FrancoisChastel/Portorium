@@ -10,7 +10,8 @@ from typing import Any
 
 from portorium.decisions.engine import DecisionResult, decide
 from portorium.decisions.policy import PolicyDocument
-from portorium.decisions.reasons import RuleReason, SignalReason, reasons_for
+from portorium.decisions.reasons import RuleReason, SignalReason, StandingReason, reasons_for
+from portorium.decisions.standing import Standing
 from portorium.rules.models import RuleHit, Trigger
 from tests.factories import SEED, SEED_ID, comparison, declaration, policy, rule
 
@@ -143,3 +144,18 @@ def test_reasons_are_the_same_whether_or_not_the_random_draw_selected_the_declar
 
     assert given == other
     assert [reason.kind for reason in given] == ["rule", "signal"]
+
+
+def test_a_standing_is_the_last_reason_and_names_only_the_version_it_stands_since() -> None:
+    """ADR 0015: neither what the standing holds nor whether it raised the outcome."""
+    standing = Standing(since_version=3, channel="red", control_type="physical")
+
+    reasons = reasons_for([hit()], {"ml-scorer.p_fraud": 0.5}, policy(), standing)
+
+    assert [reason.kind for reason in reasons] == ["rule", "signal", "standing"]
+    assert reasons[-1] == StandingReason(since_version=3)
+    assert reasons[-1].model_dump(mode="json") == {"kind": "standing", "since_version": 3}
+
+
+def test_without_a_standing_there_is_no_standing_reason() -> None:
+    assert reasons_for([], {}, policy(), None) == []

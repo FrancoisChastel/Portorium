@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from portorium.canonical import digest
-from portorium.decisions.reasons import Reason, RuleReason, SignalReason
+from portorium.decisions.reasons import Reason, RuleReason, SignalReason, StandingReason
 from portorium.errors import InspectionNotOpen, InvalidRequest
 from portorium.inspections.events import Paused, SuggestionRecorded
 from portorium.inspections.state import SuggestedCandidate
@@ -72,6 +72,18 @@ def test_the_request_names_lines_as_the_canonical_line_item_does() -> None:
             "unit": "pair",
         },
     ]
+
+
+def test_the_request_leaves_out_a_standing_which_names_nothing_to_find() -> None:
+    """The plugin contract knows rule and signal reasons only (ADR 0015)."""
+    reasons: list[Reason] = [
+        StandingReason(since_version=1),
+        SignalReason(signal="ml-scorer.p_fraud", plugin_id="ml-scorer", score=0.91),
+    ]
+
+    body = suggestion_request("req-1", "x", "en", (1, {}), SNAPSHOT, reasons)
+
+    assert body["context"]["reasons"] == [{"kind": "signal", "signal": "ml-scorer.p_fraud"}]
 
 
 def test_the_request_gives_each_reason_its_kind_and_title_or_signal_only() -> None:

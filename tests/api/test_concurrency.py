@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -18,14 +19,16 @@ from sqlalchemy.orm import Session
 from portorium.audit import service as audit
 from portorium.audit.orm import AuditEntry
 from portorium.decisions.orm import Decision
-from tests.factories import declaration_payload
+from tests.factories import declaration_payload, line
 from tests.support import (
     ADMIN,
+    AUDITOR,
     INTEGRATOR,
     ON_POSTGRES,
     OTHER_ADMIN,
     POSTGRES_ONLY_REASON,
     active_policy,
+    active_rule,
     data,
 )
 
@@ -77,6 +80,61 @@ def test_concurrent_requests_for_one_declaration_produce_one_decision(
     assert len({decision_id for _, decision_id in outcomes}) == 1
     assert len(db.execute(select(Decision)).all()) == 1
     assert len(db.execute(created).all()) == 1
+    assert audit.verify(db).valid is True
+
+
+def test_concurrent_amendments_of_one_declaration_are_decided_one_after_the_other(
+    app: FastAPI, client: TestClient, db: Session
+) -> None:
+    """Even versions hit a rule, odd ones do not, and each is sent twice, as a connector that
+    retries would. Each version is held at what the versions decided before it were given, so the
+    decisions must be taken in order and one at a time: a version that read its lower versions
+    before another committed would be held at the wrong standing, which verification derives
+    again. A version is either decided once and answered from what was stored the second time,
+    or refused both times as lower than one already decided; never one and then the other."""
+    active_policy(client)
+    active_rule(client, channel="red", control_type="physical")
+    unflagged = [line(hs_code="61091000")]
+    client.post("/v1/decisions", json=declaration_payload(line_items=unflagged), headers=INTEGRATOR)
+    versions = [version for version in range(2, WRITERS + 2) for _ in (1, 2)]
+    start = threading.Barrier(len(versions))
+
+    def amend(version: int) -> tuple[int, int, Any]:
+        lines = [line()] if version % 2 == 0 else unflagged
+        payload = declaration_payload(version=version, line_items=lines)
+        start.wait(timeout=10)
+        response = TestClient(app).post("/v1/decisions", json=payload, headers=INTEGRATOR)
+        return version, response.status_code, response.json()
+
+    with ThreadPoolExecutor(max_workers=len(versions)) as pool:
+        answers = list(pool.map(amend, versions))
+
+    created = db.execute(
+        select(Decision.id, Decision.declaration_version, Decision.channel)
+        .join(AuditEntry, AuditEntry.entity_id == Decision.id)
+        .where(AuditEntry.action == "decision.created")
+        .order_by(AuditEntry.seq)
+    ).all()
+    decided = {version: decision_id for decision_id, version, _ in created}
+    for version in range(2, WRITERS + 2):
+        twins = [(status, body) for v, status, body in answers if v == version]
+        if version in decided:
+            assert sorted(status for status, _ in twins) == [200, 201]
+            assert {body["data"]["id"] for _, body in twins} == {decided[version]}
+        else:
+            assert [status for status, _ in twins] == [409, 409]
+            assert all(body["error"]["code"] == "version_out_of_order" for _, body in twins)
+            assert all(body["error"]["details"]["highest_version"] > version for _, body in twins)
+    assert [version for _, version, _ in created] == sorted(decided)
+    assert len(decided) >= 2
+    red_since = next((v for _, v, channel in created if channel == "red"), None)
+    assert all(
+        (channel == "red") is (red_since is not None and v >= red_since)
+        for _, v, channel in created
+    )
+    for decision_id, _, _ in created:
+        verified = client.post(f"/v1/decisions/{decision_id}/verify", headers=AUDITOR)
+        assert data(verified) == {"status": "reproduced", "differences": []}
     assert audit.verify(db).valid is True
 
 

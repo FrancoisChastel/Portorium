@@ -76,6 +76,8 @@ class DecisionFact(Base):
     basis_layer: Mapped[str] = mapped_column(String(16))
     index_version: Mapped[int] = mapped_column(Integer)
     """The derivation these rows follow; see ``portorium.index.rows``."""
+    standing_since_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    """Since index version 2: the version a standing holds the control since (ADR 0015)."""
 
 
 class DecisionRuleHit(Base):

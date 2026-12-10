@@ -1,7 +1,8 @@
 """Migration 0004 backfills the decision index with a frozen copy of ``index_rows``.
 
-The copy must give exactly the rows the live writer gives, for every decision a release stored
-(the golden snapshots) and for every variant of ``tests/decision_variants.py``.
+The copy must give exactly the rows the live derivation gives at index version 1, the version it
+records, for every decision a release stored (the golden snapshots) and for every variant of
+``tests/decision_variants.py``. Rows derived later follow later versions (``index.rows``).
 """
 
 from __future__ import annotations
@@ -34,6 +35,10 @@ postgres_only = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 snapshots = pytest.mark.parametrize("path", snapshot_paths(), ids=lambda path: path.stem)
 
 INDEX_TABLES = ("rule_sets", "decision_facts", "decision_rule_hits", "decision_signal_scores")
+FROZEN_VERSION = 1
+"""The index version migration 0004's frozen copy derives."""
+ADDED_BY_0008 = frozenset({"unheld_control_type"})
+"""Decision columns the tables these tests store into, at revision 0003, do not have yet."""
 _TIMESTAMPS = frozenset({"created_at", "reviewed_at", "decided_at"})
 
 
@@ -64,10 +69,7 @@ def _stored(path: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         }
         for version, document in VARIANT_POLICIES.items()
     ]
-    decisions += [
-        {column.name: getattr(decision, column.name) for column in Decision.__table__.columns}
-        for decision in variants()
-    ]
+    decisions += [_as_stored(decision) for decision in variants()]
     return policies, decisions
 
 
@@ -94,13 +96,13 @@ def _indexed(session: Session) -> dict[str, Any]:
 
 
 def _live(session: Session) -> dict[str, Any]:
-    """The rows the live writer gives for every stored decision."""
+    """The rows the live derivation gives at index version 1 for every stored decision."""
     thresholds = {
         policy.version: PolicyDocument.model_validate(policy.document).signal_thresholds
         for policy in session.scalars(select(PolicyVersion))
     }
     derived = [
-        index_rows(decision, thresholds[decision.policy_version])
+        index_rows(decision, thresholds[decision.policy_version], FROZEN_VERSION)
         for decision in session.scalars(select(Decision))
     ]
     return {
@@ -156,8 +158,13 @@ def test_backfill_in_small_batches_inserts_each_shared_rule_set_once(
 
 
 def _as_stored(decision: Decision) -> dict[str, Any]:
-    """A decision as the migration reads it: the columns, as plain values."""
-    return {column.name: getattr(decision, column.name) for column in Decision.__table__.columns}
+    """A decision as the migration reads it: the columns a release before 0008 had, as plain
+    values."""
+    return {
+        column.name: getattr(decision, column.name)
+        for column in Decision.__table__.columns
+        if column.name not in ADDED_BY_0008
+    }
 
 
 def test_frozen_copy_and_live_writer_ignore_the_same_unused_keys() -> None:
@@ -168,9 +175,12 @@ def test_frozen_copy_and_live_writer_ignore_the_same_unused_keys() -> None:
     thresholds = PolicyDocument.model_validate(document).signal_thresholds
 
     frozen = index_migration().index_rows(_as_stored(decision), document["signal_thresholds"])
-    live = index_rows(decision, thresholds)
+    live = index_rows(decision, thresholds, FROZEN_VERSION)
 
-    assert frozen["decision_facts"] == [dataclasses.asdict(live.fact)]
+    # Migration 0008 adds standing_since_version after 0004; version 1 leaves it empty.
+    fact = dataclasses.asdict(live.fact)
+    assert fact.pop("standing_since_version") is None
+    assert frozen["decision_facts"] == [fact]
     assert frozen["decision_signal_scores"] == [dataclasses.asdict(s) for s in live.signal_scores]
     assert frozen["decision_rule_hits"] == [dataclasses.asdict(h) for h in live.rule_hits]
     assert frozen["rule_sets"] == [dataclasses.asdict(live.rule_set)]

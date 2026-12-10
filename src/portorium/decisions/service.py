@@ -25,6 +25,7 @@ from portorium.audit import service as audit
 from portorium.db import utcnow
 from portorium.decisions.binding import DECISION_CREATED, ENTITY, bound_facts
 from portorium.decisions.engine import DecisionResult, decide
+from portorium.decisions.holding import ensure_in_order, held
 from portorium.decisions.orm import Decision
 from portorium.decisions.policy import PolicyDocument
 from portorium.decisions.policy_orm import PolicyVersion
@@ -92,8 +93,9 @@ class DecisionOut(BaseModel):
 class DecisionInstruction(BaseModel):
     """The officer view: the outcome as an instruction, why, and which services failed.
 
-    It holds nothing that depends on the random draw: no baseline, no basis, no draw, and no
-    reason's recommendation (ADR 0013).
+    It holds nothing that depends on the random draw: no baseline, no basis, no draw, no reason's
+    recommendation (ADR 0013), and neither what a standing holds nor the outcome it raised
+    (ADR 0015).
     """
 
     id: str
@@ -175,7 +177,7 @@ def instruction(session: Session, decision: Decision) -> DecisionInstruction:
         decided_at=decision.decided_at,
         channel=decision.channel,
         control_type=decision.control_type,
-        reasons=reasons_for(result.rule_hits, result.signals, document),
+        reasons=reasons_for(result.rule_hits, result.signals, document, result.standing),
         services_unavailable=sorted({call.plugin_id for call in calls if call.status != "ok"}),
     )
 
@@ -289,6 +291,7 @@ def _new_decision(
         control_type=result.outcome.control_type,
         baseline_channel=result.baseline.channel,
         baseline_control_type=result.baseline.control_type,
+        unheld_control_type=None if result.unheld is None else result.unheld.control_type,
         result=result.model_dump(mode="json"),
         evaluated_rules=[{"rule_id": rule.rule_id, "version": rule.version} for rule in rules],
         plugin_calls=[call.model_dump(mode="json") for call in calls],
@@ -302,12 +305,13 @@ def _new_decision(
 def _store(
     session: Session, decision: Decision, declaration: Declaration, policy: PolicyDocument
 ) -> tuple[Decision, bool]:
-    """Insert the decision, its audit entry and its index rows together.
+    """Insert the decision, its audit entry and its index rows together, under the chain's lock
+    that ``create_decision`` took.
 
     If another request decided the same declaration version first, the
     unique constraint rejects this insert; that request's decision is the
-    one that stands. The index rows are written after the audit entry, whose
-    lock serialises decisions, so writers meet the shared rule set in order.
+    one that stands. The chain's lock serialises decisions, so writers meet
+    the shared rule set in order.
 
     The JSON columns are read back before anything is derived from them: the
     database may not keep every number as it came (PostgreSQL's JSONB turns
@@ -339,13 +343,17 @@ def _store(
 def create_decision(
     session: Session, declaration: Declaration, actor: str, runtime: DecisionRuntime
 ) -> tuple[Decision, bool]:
-    """Decide a declaration version once. Returns the decision and whether it is new."""
+    """Decide a declaration version once. Returns the decision and whether it is new.
+
+    Versions are decided in order (``409 version_out_of_order`` otherwise), and each is held at
+    what its lower versions were given (ADR 0015)."""
     policy = active_policy(session)
     if policy is None:
         raise NoActivePolicy("No decision policy is active.")
     existing = find_decision(session, declaration.declaration_id, declaration.version)
     if existing is not None:
         return _replayed(existing, declaration), False
+    ensure_in_order(session, declaration.declaration_id, declaration.version)
     _ensure_accepted_references(declaration, runtime.settings.document_reference_schemes)
     snapshot = stored_snapshot(declaration)
     decided_at = utcnow()
@@ -368,6 +376,13 @@ def create_decision(
         settings.sampling_seed_bytes,
         settings.sampling_seed_id,
     )
+    # The chain's lock is held from here to the commit. Another request may have decided this
+    # version, or a higher one, while plugins answered: a version decided is a replay first.
+    audit.lock(session)
+    existing = find_decision(session, declaration.declaration_id, declaration.version)
+    if existing is not None:
+        return _replayed(existing, declaration), False
+    result = held(session, declaration.declaration_id, declaration.version, result, document)
     decision = _new_decision(
         declaration, snapshot, policy_version, rules, calls, result, actor, decided_at
     )

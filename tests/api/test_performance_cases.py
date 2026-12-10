@@ -100,7 +100,9 @@ def test_an_amendment_into_a_lower_rate_segment_stays_in_the_group_at_its_first_
     summary = _get(client, "/v1/performance/control-group")
     listed = _get(client, "/v1/performance/amendments")["amendments"]
 
-    assert (first["channel"], amended["channel"]) == ("orange", "green")
+    # The amended version is held at orange by its standing (ADR 0015), but not selected:
+    # selection is not sticky, and the group keeps the declaration at its first selected version.
+    assert (first["channel"], amended["channel"]) == ("orange", "orange")
     assert [(item["segment"], item["rates"], item["members"]) for item in summary["segments"]] == [
         ("NBO:import", [0.5], 1)
     ]

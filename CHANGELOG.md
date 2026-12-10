@@ -388,8 +388,71 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **Development dependency** `statsmodels` (with SciPy), used only by the tests that cross-check
   the intervals; the statistics themselves are pure Python. `tests/perf/benchmark_statistics.py`
   times the statistics on synthetic decisions, on demand.
+- **A control, once ordered, stands (ADR 0015).** An amendment never lowers an outcome. After the
+  engine decides a version on its own content, its channel and its control type are each raised,
+  separately, to at least the **standing**: the strictest channel and the strictest control type
+  given to any lower version of the declaration, in the current policy's order. A part at its own
+  policy's default gives nothing; a code the current policy does not define gives its strictest,
+  with a warning. The draw is unchanged (`selected` still means the draw is below the version's
+  own rate), and so are the baseline and the basis. The result gains `standing` (`since_version`,
+  `channel`, `control_type`, `warnings`) and `unheld`, the outcome before the standing, only when
+  there is a standing; a result without one is stored exactly as in 0.1.
+  `POST /v1/decisions/{id}/verify` derives the standing again from the lower versions for every
+  decision recorded by engine `0.2.0.dev0` or later (by PEP 440, with the new runtime dependency
+  `packaging`) and for any result that has one, a missing standing counting as none, and reports
+  differences as `standing.since_version`, `standing.channel`, `standing.control_type`,
+  `standing.warnings` or `standing.inputs`; replay holds the engine's result at the stored
+  standing, and a stored standing in codes its policy does not define is unreadable input. Every
+  decision stored by 0.1 verifies as before. See `docs/decision-policy.md`.
+- **The officer view's reason of kind `standing`**, `{"kind": "standing", "since_version": N}`,
+  last, whenever a version is held at a standing, whether or not it raised the outcome, and never
+  with what it holds (ADR 0013).
+- **Index version 2 and database migration 0008.** `decision_facts` gains a nullable
+  `standing_since_version`; facts derived at index version 2 record it, those written before
+  (version 1, including 0004's backfill) keep verifying as they are. `decisions` gains a nullable
+  `unheld_control_type`, the control type before the standing, which the waiting list reads
+  instead of the result (with the same plans and times as before at 100,000 declarations,
+  `tests/perf/benchmark_waiting_list.py`); verification reports one that does not repeat the
+  result as an `unheld_control_type` difference, without needing the seed. Nothing is
+  backfilled. On PostgreSQL the migration waits at most 10 seconds for both tables and otherwise
+  stops, changing nothing (`DecisionTablesBusy`). **Upgrade note: run 0008 with the service
+  stopped, as for 0004 and 0007.** Rolling it back after decisions were indexed at version 2
+  leaves facts the earlier release reports as index mismatches.
 
 ### Changed
+
+- **Upgrade note: versions of a declaration are decided in order.** `POST /v1/decisions` refuses
+  a version lower than the highest one already decided with `409 version_out_of_order`, whose
+  `details.highest_version` names it, before any plugin is called. The refusal is terminal: that
+  version can never be decided, so a connector drops it rather than retrying, and sends each
+  amendment with a version higher than the last one decided. A version already decided is still
+  answered from what was stored, whatever came after it, including a retry that arrives while
+  later versions are being decided; the same version with other content is still
+  `409 declaration_conflict`, as before. Decisions are taken one at a time under the audit
+  chain's lock, which they now take before reading the declaration's lower versions.
+- **Upgrade note: the engine version is `0.2.0.dev0`.** The package version, which every decision
+  records as `engine_version`, moves from 0.1.0 before any decision with a standing is stored, so
+  that no decision held at a standing claims an engine that never held one. `0.2.0.dev0` is a
+  PEP 440 development release: it sorts before 0.2.0, and the golden snapshot of the release is
+  captured at 0.2.0. Decisions stored by 0.1.0 verify unchanged. Verification derives the
+  standing of every decision recorded by `0.2.0.dev0` or later, but not of those recorded by 0.1,
+  which never held: **stop every 0.1 instance before upgrading,** since an amendment one of them
+  decides afterwards could lower an outcome unreported.
+- **An inspection follows the latest version when a standing holds it,** since that version
+  carries every lower version's control, and shows the reasons of every version up to the one it
+  is opened on, each once; the standing is shown but is not a reason to check. Inspections of
+  versions decided before 0.2 follow the strictest version, as before. After a report, a version
+  held at the control already reported does not bring the declaration back to the waiting list,
+  and opening it is `409 report_exists`: only a version whose own outcome, before the standing,
+  is a control waits again. The text-to-finding request's `context.reasons` carries those rule
+  and signal reasons, never a standing.
+- **The random-check monitor classifies a first report by every version up to the one inspected**
+  (targeted when one's baseline was a control, random when one was selected and none's was), not
+  by the decision the inspection follows, which a standing may hold. A declaration with one
+  version is classified as before. Nothing is stored about the kind, so the rule applies to every
+  report the monitor reads, including those signed before the upgrade: a report on a
+  declaration with several versions, decided by 0.1 or since, can change kind, and so can the
+  monthly figures it counts in.
 
 - Tokens delegated to an assistant can also read the finding taxonomy (`outcomes:read`) and the
   deployment settings (`settings:read`), within what the user's own roles allow.
@@ -455,8 +518,9 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   search words change; loading it makes a new findings-list version.
 - `docs/decision-policy.md` now states that an amendment keeps its draw but is selected against
   the rate of its own segment, so an amendment into a segment with a lower rate can leave that
-  version unselected, and that a declaration lodged under a new identifier gets a new draw.
-  Deployments should refuse amendments after a channel is assigned. The behaviour is that of 0.1.
+  version unselected (it is still held at its standing, above), and that a declaration lodged
+  under a new identifier gets a new draw and no standing. Deployments should not invalidate a
+  declaration once a control has been notified until the control has been performed.
 
 ### Fixed
 

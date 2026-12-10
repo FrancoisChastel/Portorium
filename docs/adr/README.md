@@ -21,3 +21,4 @@ To propose a decision, copy `0000-template.md`, give it the next number, and ope
 | [0012](0012-officer-performance-self-view.md) | An officer's own performance view, in balanced pairs, without ranking (deferred to 0.3) |
 | [0013](0013-officer-view-not-labelled.md) | Officers' screens do not label random checks; they are not blind |
 | [0014](0014-officer-accounts-cannot-reveal-the-draw.md) | An officer's account cannot also reveal or shape the draw |
+| [0015](0015-a-control-once-ordered-stands.md) | A control, once ordered, stands: an amendment never lowers an outcome |

@@ -65,9 +65,12 @@ def flagged(client: TestClient) -> dict[str, Any]:
 def test_consistent_forgery_of_snapshot_result_and_outcome_is_detected(
     client: TestClient, db: Session, flagged: dict[str, Any]
 ) -> None:
-    # The engine's genuine answer for a harmless variant of the same declaration...
+    # The engine's genuine answer for a harmless variant of the same declaration, before the
+    # control version 1 was given holds it (ADR 0015)...
     harmless = _decision(client, version=2, line_items=[line(hs_code="01012100")])
-    assert harmless["channel"] == "green"
+    genuine = {k: v for k, v in harmless["result"].items() if k not in ("unheld", "standing")}
+    genuine["outcome"] = harmless["result"]["unheld"]
+    assert genuine["outcome"]["channel"] == "green"
     # ...is written over the flagged decision, so that replay reproduces the forgery.
     snapshot = {**harmless["declaration"], "version": 1}
     with tampering(db):
@@ -76,7 +79,7 @@ def test_consistent_forgery_of_snapshot_result_and_outcome_is_detected(
             .where(Decision.id == flagged["id"])
             .values(
                 declaration=snapshot,
-                result=harmless["result"],
+                result=genuine,
                 channel="green",
                 control_type="none",
                 baseline_channel="green",
@@ -196,7 +199,8 @@ def test_mismatch_under_another_engine_version_names_both_versions(
     outcome = _verify(client, flagged["id"])
 
     assert outcome["status"] == "mismatch"
-    assert {"field": "engine_version", "stored": "0.1.0", "recomputed": "9.9.9"} in outcome[
+    stored = flagged["engine_version"]
+    assert {"field": "engine_version", "stored": stored, "recomputed": "9.9.9"} in outcome[
         "differences"
     ]
     assert "result.warnings" in _fields(outcome)

@@ -1,8 +1,9 @@
 """The lists of work: declarations waiting for an inspection, and inspections by status.
 
-A declaration waits when one of its decided versions has a control outcome (a control type other
-than its policy's default and other than ``none``) that no report covers, it has no inspection
-being drafted, and it was lodged at the office asked for. A report covers the version it inspected
+A declaration waits when one of its decided versions is controlled (its outcome is a control: a
+control type other than its policy's default and other than ``none``, and so was its own outcome
+before a standing held it, ADR 0015) and no report covers it, it has no inspection being drafted,
+and it was lodged at the office asked for. A report covers the version it inspected
 and every earlier one, so a declaration whose inspection is signed waits again when a version with
 a control outcome is decided after the version its last report inspected; "start next" then opens
 it as the next revision. It waits since its first controlled version not covered, oldest first,
@@ -12,7 +13,8 @@ last.
 
 The query reads one row per waiting declaration, the decision of that version. Partial indexes
 leave out decisions without control, and on PostgreSQL one on the declaration's office serves the
-list of an office (migration 0005).
+list of an office (migration 0005). A version's own outcome is read from the column
+``unheld_control_type`` (migration 0008), never from its result.
 """
 
 from __future__ import annotations
@@ -55,11 +57,25 @@ def policies(session: Session) -> dict[int, PolicyDocument]:
     return {row.version: document_of(row) for row in rows}
 
 
+def _own_control(entity: type[Decision], controls: list[str]) -> ColumnElement[bool]:
+    """The control type before a standing held the decision is one of ``controls``; a decision no
+    standing held (every one stored before ADR 0015) has none apart from its outcome's. Written
+    on the column rather than as a ``coalesce``, so PostgreSQL estimates it from the column's
+    statistics, almost all null, and keeps the plans the list had."""
+    held = entity.unheld_control_type
+    return or_(held.is_(None), held.in_(controls))
+
+
 def _controlled(entity: type[Decision], known: dict[int, PolicyDocument]) -> ColumnElement[bool]:
-    """Decisions whose control type calls for an inspection under their own policy version.
+    """Decisions whose control type calls for an inspection under their own policy version, and
+    whose control type before a standing held them did too (``controlling.controlled``).
     ``control_type <> 'none'`` is stated literally, so the partial indexes apply."""
     clauses = [
-        and_(entity.policy_version == version, entity.control_type.in_(controls))
+        and_(
+            entity.policy_version == version,
+            entity.control_type.in_(controls),
+            _own_control(entity, controls),
+        )
         for version, document in known.items()
         if (controls := [code for code in document.control_types[1:] if code != NO_CONTROL])
     ]
@@ -180,18 +196,21 @@ def decisions_of(session: Session, declaration_ids: Iterable[str]) -> dict[str, 
     return found
 
 
+def _version(decision: Decision, known: dict[int, PolicyDocument]) -> Version:
+    return Version(
+        decision_id=decision.id,
+        version=decision.declaration_version,
+        decided_at=decision.decided_at,
+        channel=decision.channel,
+        control_type=decision.control_type,
+        policy=known[decision.policy_version],
+        unheld_control_type=decision.unheld_control_type,
+        held=decision.unheld_control_type is not None,
+    )
+
+
 def versions(decisions: Iterable[Decision], known: dict[int, PolicyDocument]) -> list[Version]:
-    return [
-        Version(
-            decision_id=decision.id,
-            version=decision.declaration_version,
-            decided_at=decision.decided_at,
-            channel=decision.channel,
-            control_type=decision.control_type,
-            policy=known[decision.policy_version],
-        )
-        for decision in decisions
-    ]
+    return [_version(decision, known) for decision in decisions]
 
 
 def newest_version(session: Session, declaration_id: str) -> int | None:

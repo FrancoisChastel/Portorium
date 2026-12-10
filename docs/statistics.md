@@ -59,6 +59,13 @@ into one drawn at 20%. Taken together, the declarations amended from a rate `r�
 are over-counted by a factor `2 − r₁/r₂`, so up to twice. Such amendments are listed by
 `GET /v1/performance/amendments`.
 
+**A standing is not a flag.** An amended version is held at the control a lower version was given
+([ADR 0015](adr/0015-a-control-once-ordered-stands.md)): its channel and control type in the index
+are that control, and its fact records `standing_since_version`. Rules and thresholds flag only
+the versions they hit or scored, so a version held only by its standing flags nothing, and a
+selected version is a member at its own segment and rate whatever held it. What a figure counts
+does not change for a declaration with one version.
+
 **The random reference.** A random check is given the policy's random control type unless
 something (a rule, a threshold, an officer) raised it. So random checks are a random sample only
 at that control type: the members checked physically are those a rule sent to a physical check,
@@ -304,15 +311,23 @@ If officers inspect random checks more lightly than other inspections, fewer pro
 them, the base rate falls and every rule looks better than it is
 ([ADR 0013](adr/0013-officer-view-not-labelled.md)). `GET /v1/performance/random-quality` compares
 the two, from each declaration's **first report** (revision 1, the inspection as it was performed)
-signed in one calendar month (UTC), within each control type performed. A report is **targeted**
-when its controlling decision's baseline, the outcome before the random raise, was already a
-control (a control type other than the default and `none`), drawn or not: the officer was given
-reasons. It is a **random check** when its controlling decision was selected and its baseline was
-not a control, whatever its channel, so that nothing but the draw sent it to a control (a rule on
-the default outcome, or one routing to another channel with no control, may have hit it). Random
-checks here are therefore the **unflagged part** of the set the base rates rest on: a drawn
-declaration whose baseline was already a control is in the base rates, but counts here as
-targeted. A declaration opened with no control outcome is in neither group.
+signed in one calendar month (UTC), within each control type performed. Its kind follows **every
+version up to the one inspected**, whose reasons the officer was shown: not only the decision the
+inspection follows, which a standing may hold at a lower version's control
+([ADR 0015](adr/0015-a-control-once-ordered-stands.md)). A report is **targeted** when one of
+these versions' baseline, the outcome before the random raise, was a control (a control type other
+than its policy's default and `none`), drawn or not: the officer was given reasons. It is a
+**random check** when one of them was selected and none's baseline was a control, whatever its
+channel, so that nothing but the draw sent it to a control (a rule on the default outcome, or one
+routing to another channel with no control, may have hit it). Random checks here are therefore the
+**unflagged part** of the set the base rates rest on: a drawn declaration whose baseline was
+already a control is in the base rates, but counts here as targeted. A declaration opened with no
+control outcome is in neither group. For a declaration with one version, this is that version's
+draw and baseline, as before 0.2; a declaration drawn at version 1 and amended into a segment that
+is not drawn stays a random check, and one amended out of a rule stays targeted. The kind is not
+stored: every report the monitor reads is classified this way, including reports signed before
+0.2 on declarations with several versions, whose kind can differ from the one the decision they
+followed gave before.
 
 | Comparison | Measure | Method |
 |---|---|---|
@@ -407,7 +422,7 @@ its `confidence` and the `settings` it used.
 | `GET /v1/performance/control-group?segment=&as_of=` | The control group per segment and overall, with alerts |
 | `GET /v1/performance/control-group/power?base_rate=&half_width=` or `&inspections=` | The inspections a base rate needs, or the half-width they give (exactly one of the two; `422` otherwise) |
 | `GET /v1/performance/random-quality?month=YYYY-MM` | Random checks against targeted inspections within each control type, for the network and the offices that can be shown (`422` for a month not yet over) |
-| `GET /v1/performance/amendments?as_of=&limit=&offset=` | The declarations amended after a control channel (P3's `amended_after_control`); paginated |
+| `GET /v1/performance/amendments?as_of=&limit=&offset=` | The declarations amended after a control channel (P3's `amended_after_control`); paginated. Since ADR 0015 a later version is held at the earlier control, so its `channel` is that control or stricter; its `selected` still says whether the draw selected it |
 
 A rule version or threshold gives `method` (`hybrid` or `control_group`), the `channel` and
 `control_type` it recommends, `flagged` (declarations), `selectivity`, `census_response`

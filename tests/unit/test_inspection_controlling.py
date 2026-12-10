@@ -102,3 +102,58 @@ def test_after_a_report_a_declaration_waits_since_its_next_controlled_version(
     first = first_controlled(versions, after=after)
 
     assert (None if first is None else first.decision_id) == since
+
+
+# --- held at a standing (ADR 0015) ------------------------------------------------------------
+
+
+def _held(number: int, channel: str, control_type: str, unheld_control_type: str) -> Version:
+    """A version a standing held at ``channel`` / ``control_type``, whose own outcome had
+    ``unheld_control_type``."""
+    return Version(
+        decision_id=f"d{number}",
+        version=number,
+        decided_at=T0 + timedelta(hours=number),
+        channel=channel,
+        control_type=control_type,
+        policy=POLICY,
+        unheld_control_type=unheld_control_type,
+        held=True,
+    )
+
+
+@pytest.mark.parametrize(
+    ("unheld_control_type", "expected"),
+    [("none", False), ("documentary", True), ("physical", True)],
+    ids=["own-outcome-no-control", "own-outcome-weaker-control", "own-outcome-same-control"],
+)
+def test_a_held_version_is_controlled_only_when_its_own_outcome_was(
+    unheld_control_type: str, expected: bool
+) -> None:
+    assert controlled(_held(2, "red", "physical", unheld_control_type)) is expected
+
+
+def test_after_a_report_a_version_held_at_the_control_reported_does_not_wait() -> None:
+    versions = [
+        _version(1, "red", "physical"),
+        _held(2, "red", "physical", "none"),
+        _held(3, "red", "physical", "documentary"),
+    ]
+
+    assert first_controlled(versions, after=1) == versions[2]
+    assert first_controlled(versions[:2], after=1) is None
+    assert first_controlled(versions) == versions[0]
+
+
+def test_a_held_latest_version_is_the_one_an_inspection_follows() -> None:
+    """It carries everything the lower versions were given, in its own policy's order."""
+    versions = [_version(1, "red", "physical"), _held(2, "red", "physical", "none")]
+
+    assert controlling(versions) == versions[1]
+
+
+def test_without_a_standing_the_strictest_version_is_followed_as_before() -> None:
+    """Versions decided before ADR 0015 were not held: an amendment may have lowered one."""
+    versions = [_version(1, "red", "physical"), _version(2, "green", "none")]
+
+    assert controlling(versions) == versions[0]

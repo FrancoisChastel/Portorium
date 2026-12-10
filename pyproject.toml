@@ -1,6 +1,6 @@
 [project]
 name = "portorium"
-version = "0.1.0"
+version = "0.2.0.dev0"
 description = "Open-source customs risk management: explainable channel decisions, governed rules, and a plugin ecosystem."
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -19,8 +19,9 @@ dependencies = [
   "alembic>=1.14",
   "fastapi>=0.121",
   "httpx>=0.28",
+  "packaging>=24.0",
   "psycopg[binary]>=3.2",
-  "pydantic>=2.10",
+  "pydantic>=2.12",
   "pydantic-settings>=2.7",
   "pyjwt[crypto]>=2.10",
   "sqlalchemy>=2.0.36",

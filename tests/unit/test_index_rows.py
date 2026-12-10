@@ -10,14 +10,17 @@ from pydantic import ValidationError
 from portorium.canonical import digest
 from portorium.decisions.orm import Decision
 from portorium.decisions.policy import PolicyDocument, SignalThreshold
+from portorium.decisions.standing import Standing
 from portorium.index.rows import INDEX_VERSION, IndexRows, index_rows, rule_set_of
 from tests.decision_variants import (
     BASE_POLICY,
     DECIDED_AT,
     VARIANT_NAMES,
     VARIANT_POLICIES,
+    stored_decision,
     variants,
 )
+from tests.factories import declaration
 
 
 def _variant(name: str) -> Decision:
@@ -94,6 +97,7 @@ def test_facts_repeat_what_the_stored_result_says() -> None:
         "control_type": "scanner",
         "basis_layer": "rules",
         "index_version": INDEX_VERSION,
+        "standing_since_version": None,
     }
     assert (fact.channel, fact.control_type) == (
         result["outcome"]["channel"],
@@ -257,7 +261,47 @@ def test_a_stored_index_version_is_derived_with_that_version() -> None:
     decision = _variant("random-selection")
 
     current = index_rows(decision, _thresholds(decision))
-    explicit = index_rows(decision, _thresholds(decision), version=1)
+    explicit = index_rows(decision, _thresholds(decision), version=2)
+    first = index_rows(decision, _thresholds(decision), version=1)
 
     assert current == explicit
-    assert current.fact.index_version == INDEX_VERSION == 1
+    assert current.fact.index_version == INDEX_VERSION == 2
+    assert first.fact.index_version == 1
+    assert dataclasses.replace(first.fact, index_version=2) == current.fact
+    assert (first.rule_set, first.rule_hits, first.signal_scores) == (
+        current.rule_set,
+        current.rule_hits,
+        current.signal_scores,
+    )
+
+
+def _held() -> Decision:
+    """Version 2 of a declaration amended out of what version 1 was controlled for."""
+    standing = Standing(since_version=1, channel="orange", control_type="scanner")
+    subject = declaration(declaration_id="D-HELD", version=2)
+    return stored_decision(
+        "00000000-0000-0000-0000-00000000held", subject=subject, standing=standing
+    )
+
+
+def test_a_held_decision_records_the_version_its_control_stands_since() -> None:
+    decision = _held()
+
+    fact = index_rows(decision, _thresholds(decision)).fact
+
+    assert (fact.standing_since_version, fact.index_version) == (1, 2)
+    assert (fact.channel, fact.control_type) == ("orange", "scanner")
+    assert (fact.baseline_channel, fact.baseline_control_type) == ("green", "none")
+    assert index_rows(decision, _thresholds(decision)).rule_hits == ()
+
+
+def test_a_decision_without_a_standing_records_none() -> None:
+    assert _rows("amendment").fact.standing_since_version is None
+
+
+def test_index_version_1_records_no_standing() -> None:
+    decision = _held()
+
+    fact = index_rows(decision, _thresholds(decision), version=1).fact
+
+    assert (fact.standing_since_version, fact.index_version) == (None, 1)

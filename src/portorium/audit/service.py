@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from portorium.audit.orm import AuditEntry, AuditHead
@@ -68,6 +68,24 @@ def _locked_head(session: Session) -> AuditHead:
         session.add(head)
         session.flush()
     return head
+
+
+def lock(session: Session) -> None:
+    """Take the chain's lock until the caller's transaction ends, before reading what an entry
+    it appends will depend on (a decision reads its declaration's lower versions, ADR 0015).
+
+    ``append`` takes the same lock, so every audited write waits for the caller to commit. On
+    PostgreSQL it is the head row's lock. SQLite has no row locks and begins a transaction at the
+    first write, so the head is written first, unchanged: that takes SQLite's single write lock.
+    """
+    if session.get_bind().dialect.name == "sqlite":
+        session.execute(
+            update(AuditHead)
+            .where(AuditHead.id == _HEAD_ID)
+            .values(last_seq=AuditHead.last_seq)
+            .execution_options(synchronize_session=False)
+        )
+    _locked_head(session)
 
 
 def append(

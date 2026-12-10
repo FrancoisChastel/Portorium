@@ -1,9 +1,11 @@
 """An inspection is of a declaration: one waiting item per declaration, opened on its latest
-version and guided by the strictest control outcome among its versions.
+version and guided by its controlling decision, with the reasons of every version.
 
-An amendment can therefore never lower the control an officer is told to perform, and the officer
-always works on the current declaration. Opening a declaration directly, rather than with "start
-next", needs a reason and is recorded (ADR 0013).
+A standing holds an amended version at every control its lower versions were given (ADR 0015), so
+the latest version is the one followed, and the officer keeps the reasons of version 1. An
+amendment can never lower the control an officer is told to perform, and the officer always works
+on the current declaration. Opening a declaration directly, rather than with "start next", needs a
+reason and is recorded (ADR 0013).
 """
 
 from __future__ import annotations
@@ -59,22 +61,27 @@ def test_an_amendment_out_of_control_still_waits_with_the_strictest_outcome(
     assert item["waiting_since"] == red_then_green[0]["decided_at"]
 
 
-def test_it_is_opened_on_the_latest_version_with_the_instruction_of_the_strictest(
+def test_it_is_opened_on_the_latest_version_which_carries_the_control_and_keeps_every_reason(
     client: TestClient, red_then_green: list[dict[str, Any]]
 ) -> None:
-    first, latest = red_then_green
+    _, latest = red_then_green
 
     inspection = data(client.post("/v1/inspections/next", headers=OFFICER))
 
     assert (inspection["decision_id"], inspection["declaration_version"]) == (latest["id"], 2)
-    assert inspection["controlling_decision_id"] == first["id"]
+    assert inspection["controlling_decision_id"] == latest["id"]
     instruction = inspection["decision"]
     assert (instruction["id"], instruction["channel"], instruction["control_type"]) == (
-        first["id"],
+        latest["id"],
         "red",
         "physical",
     )
-    assert [reason["kind"] for reason in instruction["reasons"]] == ["rule"]
+    rule, standing = instruction["reasons"]
+    assert rule["kind"] == "rule"
+    assert standing == {"kind": "standing", "since_version": 1}
+    assert [check["reason"] for check in inspection["draft"]["reason_checks"]] == [
+        f"rule:{rule['rule_id']}@{rule['version']}"
+    ]
     assert [tick["item"] for tick in inspection["draft"]["checklist"]] == ["packages", "seals"]
     assert inspection["opening"] == {
         "via": "next",
@@ -99,7 +106,7 @@ def test_opening_any_version_directly_opens_the_declaration_on_its_latest(
 
     assert (inspection["decision_id"], inspection["controlling_decision_id"]) == (
         latest["id"],
-        first["id"],
+        latest["id"],
     )
     assert (again.status_code, error(again)["code"]) == (409, "inspection_exists")
 

@@ -1,11 +1,18 @@
 """Which decisions of a declaration an inspection follows.
 
 An inspection is of a declaration. It is opened on the declaration's **latest** decided version,
-whose snapshot the officer corrects, and follows its **controlling** decision: the strictest
-control outcome among its versions so far, the highest channel by the rank its policy gives it,
-ties going to the latest version. An amendment can therefore never lower the control an officer
-is told to perform. A declaration waits for an inspection from its first version with a control
-outcome: a control type other than its policy's default and other than ``none``.
+whose snapshot the officer corrects, and follows its **controlling** decision. When a standing held
+the latest version (ADR 0015), that is the latest: it carries every control its lower versions were
+given, in its own policy's order. Otherwise (versions decided before ADR 0015, which an amendment
+could lower) it is the strictest control outcome among its versions so far, the highest channel by
+the rank its policy gives it, ties going to the latest version. An amendment can therefore never
+lower the control an officer is told to perform.
+
+A declaration waits for an inspection from its first **controlled** version: one whose outcome is a
+control (a control type other than its policy's default and other than ``none``), and whose own
+outcome, before a standing held it, was one too. A version held at a lower version's control asks
+for no new inspection: after a report, an amendment waits again only if its own content or the draw
+called for a control.
 
 Pure: values in, values out.
 """
@@ -31,12 +38,20 @@ class Version:
     channel: str
     control_type: str
     policy: PolicyDocument
+    unheld_control_type: str | None = None
+    """The control type before a standing held it; ``None`` when no standing did."""
+    held: bool = False
+    """A standing held it (ADR 0015), whether or not it raised anything."""
+
+
+def _is_control(control_type: str, policy: PolicyDocument) -> bool:
+    return control_type not in (policy.default_outcome.control_type, NO_CONTROL)
 
 
 def controlled(version: Version) -> bool:
-    """Whether the version's outcome calls for an inspection."""
-    default = version.policy.default_outcome.control_type
-    return version.control_type not in (default, NO_CONTROL)
+    """Whether the version's outcome calls for an inspection, and its own outcome did too."""
+    own = version.unheld_control_type or version.control_type
+    return _is_control(version.control_type, version.policy) and _is_control(own, version.policy)
 
 
 def latest(versions: Sequence[Version]) -> Version:
@@ -44,7 +59,11 @@ def latest(versions: Sequence[Version]) -> Version:
 
 
 def controlling(versions: Sequence[Version]) -> Version:
-    """The strictest outcome: the highest channel rank under its own policy, then the latest."""
+    """The latest version when a standing held it; otherwise the strictest outcome: the highest
+    channel rank under its own policy, then the latest."""
+    newest = latest(versions)
+    if newest.held:
+        return newest
 
     def strictness(version: Version) -> tuple[int, int]:
         channels = version.policy.channels

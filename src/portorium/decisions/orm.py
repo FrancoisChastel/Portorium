@@ -47,6 +47,9 @@ class Decision(Base):
     control_type: Mapped[str] = mapped_column(String(32))
     baseline_channel: Mapped[str] = mapped_column(String(32))
     baseline_control_type: Mapped[str] = mapped_column(String(32))
+    unheld_control_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    """The control type before the standing held it, as ``result.unheld`` has it; ``None``
+    without a standing (ADR 0015, migration 0008). The waiting list reads it."""
     result: Mapped[dict[str, Any]] = mapped_column(JSONType)
     evaluated_rules: Mapped[list[dict[str, Any]]] = mapped_column(JSONType)
     plugin_calls: Mapped[list[dict[str, Any]]] = mapped_column(JSONType)

@@ -2,7 +2,8 @@
 
 When an inspection opens, it records what it was opened on and what was in force: the decision,
 the versions of the finding taxonomy, the settings and the policy, the reasons of the officer view
-to be checked one by one, the checklist of the decision's control type, and the findings signal
+to be checked one by one (its rules and signals: a standing names nothing to check on the goods),
+the checklist of the decision's control type, and the findings signal
 providers proposed with their answers, checked against the taxonomy. A proposal of a type the
 taxonomy does not have is dropped, and so is any pre-filled value that does not fit; everything
 dropped is recorded.
@@ -16,7 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from portorium.configuration.document import SettingsDocument
-from portorium.decisions.reasons import Reason, RuleReason
+from portorium.decisions.reasons import Reason, RuleReason, StandingReason
 from portorium.declarations.models import Declaration
 from portorium.inspections.events import Opened
 from portorium.inspections.fitting import fitted_line, fitted_prefill
@@ -35,10 +36,18 @@ class Versions:
 
 
 def reason_key(reason: Reason) -> str:
-    """How a reason check names its reason: ``rule:R-1@2`` or ``signal:ml-scorer.p_fraud``."""
+    """How a reason check names its reason: ``rule:R-1@2`` or ``signal:ml-scorer.p_fraud``; and
+    a standing, which is not checked, ``standing:1``."""
     if isinstance(reason, RuleReason):
         return f"rule:{reason.rule_id}@{reason.version}"
+    if isinstance(reason, StandingReason):
+        return f"standing:{reason.since_version}"
     return f"signal:{reason.signal}"
+
+
+def checkable(reasons: Sequence[Reason]) -> list[Reason]:
+    """The reasons an officer answers one by one: every one but a standing."""
+    return [reason for reason in reasons if not isinstance(reason, StandingReason)]
 
 
 def checklist_of(settings: SettingsDocument, control_type: str) -> list[str]:
@@ -138,7 +147,7 @@ def opened(
         taxonomy_version=versions.taxonomy,
         settings_version=versions.settings,
         policy_version=versions.policy,
-        reasons=[reason_key(reason) for reason in on.reasons],
+        reasons=[reason_key(reason) for reason in checkable(on.reasons)],
         checklist=checklist_of(settings, on.control_type),
         proposals=proposals,
         dropped=dropped,

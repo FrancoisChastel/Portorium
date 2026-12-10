@@ -263,7 +263,7 @@ core calls it only for `POST /v1/inspections/{id}/suggest`.
 | `findings_list.document` | That version's whole document, as the core stores it. The plugin's service token cannot read the core, so the list travels with every request |
 | `findings_list.sha256` | The core's `document_sha256` of that document: the SHA-256 of its canonical JSON (`json.dumps(document, sort_keys=True, separators=(",", ":"))`, ASCII escaping), as `GET /v1/taxonomies` gives it |
 | `context.lines[]` | The snapshot's lines, under the names of the canonical `LineItem`: `line_no`, `hs_code`, `description`, `customs_value`, `gross_weight_kg`, `origin_country`, `quantity`, `unit`. Amounts are decimal strings; a field the line does not have is left out |
-| `context.reasons[]` | The reasons of the **officer view** of the decision the inspection follows, each reduced to its `kind` and its rule's `title` or its `signal`: the first 100 in the officer view's order, each text cut to 200 characters, as the plugin reads them. Never the baseline, the basis, the draw, a rule id, a trigger, a score or a recommendation (ADR 0013) |
+| `context.reasons[]` | The rule and signal reasons the **inspection** shows (those of every version of the declaration up to the one it is on, ADR 0015), each reduced to its `kind` (`rule` or `signal`) and its rule's `title` or its `signal`: the first 100 in the officer view's order, each text cut to 200 characters, as the plugin reads them. A standing is not sent. Never the baseline, the basis, the draw, a rule id, a trigger, a score or a recommendation (ADR 0013) |
 
 Nothing else is sent. The plugin must ignore request fields it does not read.
 
@@ -367,7 +367,11 @@ and a caller gets the first one its permissions allow:
 | Summary | `id`, `declaration_id`, `declaration_version`, `channel`, `control_type`, `policy_version`, `decided_at` | `decisions:read` |
 
 In the officer view, `reasons` lists the rule hits the policy defines, in their stored order, then
-the signals that met at least one threshold, by name. The `data` of a response looks like this:
+the signals that met at least one threshold, by name, then, for a version held at what an earlier
+version was given, `{"kind": "standing", "since_version": 1}` (ADR 0015). The standing is listed
+whenever there is one, whether or not it raised the outcome, and never says what it holds. A
+client should show a reason kind it does not know rather than fail. The `data` of a response
+looks like this:
 
 ```json
 {
@@ -427,6 +431,14 @@ A connector is a client of the core. It runs with a service account that has the
 in the identity provider, translates each lodged declaration into the canonical model, and calls
 `POST /v1/decisions`. That call is idempotent: sending the same declaration version twice returns
 the stored decision, and an amendment must carry a higher `version`.
+
+Versions are decided in order ([ADR 0015](adr/0015-a-control-once-ordered-stands.md)). A version
+lower than the highest one already decided is refused with `409 version_out_of_order`, whose
+`details.highest_version` names it. **The refusal is terminal:** that version can never be decided,
+whatever is retried, so drop it, record why, and do not retry it. Lodge the change as a version
+higher than `highest_version` if it still applies. A retry of a version already decided is always
+answered from what was stored, even if higher versions were decided since; the same version with
+other content is `409 declaration_conflict`.
 
 A connector receives the **summary** view of a decision: the channel and the control type, not the
 reasons. It can submit any declaration it likes, so showing it the rule hits and the random draw

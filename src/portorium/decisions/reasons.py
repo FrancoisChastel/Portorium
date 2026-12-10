@@ -6,8 +6,13 @@ recommended: a recommendation below the outcome would reveal that the random dra
 the same reason a signal that met several thresholds is one reason, and the thresholds are not
 shown.
 
-This module is pure. It reads the stored rule hits, the stored signals and the stored policy, and
-nothing that depends on the random draw.
+A version held at its standing (ADR 0015) is also given a reason of kind ``standing``: the control
+stands since a lower version. It is given whenever there is a standing, whether or not the standing
+raised the outcome, and without what the standing holds: either would tell an outcome the version's
+own content called for from one the draw raised.
+
+This module is pure. It reads the stored rule hits, the stored signals, the stored standing and the
+stored policy, and nothing that depends on the random draw.
 """
 
 from __future__ import annotations
@@ -18,6 +23,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from portorium.decisions.policy import PolicyDocument
+from portorium.decisions.standing import Standing
 from portorium.rules.models import RuleHit, Trigger
 
 PLUGIN_SEPARATOR = "."
@@ -46,22 +52,40 @@ class SignalReason(_Frozen):
     score: float
 
 
-Reason = Annotated[RuleReason | SignalReason, Field(discriminator="kind")]
+class StandingReason(_Frozen):
+    """A lower version of the declaration was given a control, which this version keeps."""
+
+    kind: Literal["standing"] = "standing"
+    since_version: int
+
+
+Reason = Annotated[RuleReason | SignalReason | StandingReason, Field(discriminator="kind")]
 
 
 def reasons_for(
-    rule_hits: Sequence[RuleHit], signals: Mapping[str, float], policy: PolicyDocument
+    rule_hits: Sequence[RuleHit],
+    signals: Mapping[str, float],
+    policy: PolicyDocument,
+    standing: Standing | None = None,
 ) -> list[Reason]:
-    """Rule hits the policy's vocabulary knows, in their stored order, then met signals by name."""
+    """Rule hits the policy's vocabulary knows, in their stored order, then met signals by name,
+    then the standing when there is one."""
     rules: list[Reason] = [
         RuleReason(rule_id=hit.rule_id, version=hit.version, title=hit.title, triggers=hit.triggers)
         for hit in rule_hits
         if policy.knows(hit.channel, hit.control_type)
     ]
     met = sorted({t.signal for t in policy.signal_thresholds if t.met_by(signals)})
-    return rules + [
-        SignalReason(
-            signal=name, plugin_id=name.partition(PLUGIN_SEPARATOR)[0], score=signals[name]
-        )
-        for name in met
+    stands: list[Reason] = (
+        [] if standing is None else [StandingReason(since_version=standing.since_version)]
+    )
+    return [
+        *rules,
+        *(
+            SignalReason(
+                signal=name, plugin_id=name.partition(PLUGIN_SEPARATOR)[0], score=signals[name]
+            )
+            for name in met
+        ),
+        *stands,
     ]

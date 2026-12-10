@@ -69,13 +69,21 @@ An inspection is of a **declaration**, whatever the number of its versions:
 - it is opened on the declaration's **latest decided version** (`decision_id`,
   `declaration_version`), whose snapshot corrections are read against and whose signal providers'
   proposals it copies;
-- it follows the declaration's **controlling decision** (`controlling_decision_id`): the strictest
-  control outcome among its versions so far, the highest channel by the rank its policy gives it,
-  ties going to the latest version. Its instruction, its reasons to check and its checklist are
-  that decision's. So an amendment can never lower the control an officer is told to perform, and
-  the officer always works on the current declaration. With version 1 sent to red by a rule and
-  version 2 amended out of it to green, the inspection is opened on version 2, told red, and
-  checks the rule that fired on version 1;
+- it follows the declaration's **controlling decision** (`controlling_decision_id`). When a
+  standing holds the latest version ([ADR 0015](adr/0015-a-control-once-ordered-stands.md)), that
+  is the latest: it carries every control its lower versions were given, in its own policy's
+  order. Otherwise (versions decided before 0.2, which an amendment could lower) it is the
+  strictest control outcome among the versions so far, the highest channel by the rank its policy
+  gives it, ties going to the latest version. Its instruction and its checklist are that
+  decision's. So an amendment can never lower the control an officer is told to perform, and the
+  officer always works on the current declaration;
+- its **reasons** are those of every version up to the one it is opened on, oldest version first,
+  each once (by its key), and a standing last. With version 1 sent to red by a rule and version 2
+  amended out of it, version 2 is held at red; the inspection is opened on version 2, follows it,
+  is told red, and checks the rule that fired on version 1. The standing ("control stands since
+  version 1") is shown, not checked: it names nothing to verify on the goods. If version 1 was a
+  mistake that version 2 corrected, the control order still stands; the officer may sign the
+  inspection `not_performed` with its reason, which is audited and counted as non-response;
 - a version decided while the inspection is open is reported as `newer_version_decided`. It does
   not block signing; the report will name the version inspected.
 
@@ -87,13 +95,18 @@ An inspection is of a **declaration**, whatever the number of its versions:
   `supervisor_instruction`, or `other` with a `note` (ADR 0013). Analysts will compare direct
   openings on declarations with reasons and on declarations without (P4), since choosing which
   declaration to inspect is how a random check could be left aside;
-- `officer_initiated: true` when no version of the declaration had a control outcome: the officer
+- `officer_initiated: true` when no version of the declaration was controlled: the officer
   chose to inspect a declaration the decisions did not send to control. Such a declaration never
   waits, so it can only be opened directly;
 - `via: "newer_controlled_version"`: an opening of a declaration whose inspection is signed,
-  directly or with "start next", allowed only because a version with a control outcome was decided
-  after the version its last report inspected. It is the next revision of the report
+  directly or with "start next", allowed only because a controlled version was decided after the
+  version its last report inspected. It is the next revision of the report
   ([reports.md](reports.md#revisions)).
+
+A version is **controlled** when its outcome calls for an inspection (a control type that is
+neither its policy's default nor `none`) and its own outcome, before a standing held it, did too.
+A version held at a lower version's control asks for no new inspection: the signed report
+discharges that control, and the decision never depends on reports.
 
 ## Events
 
@@ -109,7 +122,7 @@ candidates, the finding a confirmation creates.
 
 | Kind | Written by | Payload |
 |---|---|---|
-| `opened` | `POST /v1/decisions/{id}/inspection` or `POST /v1/inspections/next` | `decision_id`, `controlling_decision_id`, `declaration_id`, `declaration_version`, `office`, `control_type` (the controlling decision's), `taxonomy_version`, `settings_version`, `policy_version`, `opening` (`via`, `reason`, `note`, `officer_initiated`), `reasons` (the keys of the reasons to check), `checklist` (item ids), `proposals`, `dropped`, and `revision` and `revises` (1 and `null`, except when a newer controlled version is inspected) |
+| `opened` | `POST /v1/decisions/{id}/inspection` or `POST /v1/inspections/next` | `decision_id`, `controlling_decision_id`, `declaration_id`, `declaration_version`, `office`, `control_type` (the controlling decision's), `taxonomy_version`, `settings_version`, `policy_version`, `opening` (`via`, `reason`, `note`, `officer_initiated`), `reasons` (the keys of the reasons to check: every version's rule and signal reasons, never the standing), `checklist` (item ids), `proposals`, `dropped`, and `revision` and `revises` (1 and `null`, except when a newer controlled version is inspected) |
 | `opened_as_revision` | `POST /v1/reports/{id}/revise` | What the report it corrects was of (as `opened`, with its `opening`), `revision` (2 or more), `revises` (`report_id`, `report_sha256`, `reason`) and `draft`, the report's frozen draft |
 | `taken_over` | `…/take-over` | `reason`. The writer becomes the owner |
 | `paused`, `resumed` | `…/pause`, `…/resume` | nothing |
@@ -262,7 +275,8 @@ Authorization: Bearer <officer token>
 - **The core asks, never the client.** It finds the one enabled plugin that serves text to finding
   (`409 text_to_finding_unavailable` with none, `409 text_to_finding_ambiguous` with several; then
   nothing is called or recorded), builds the request from the inspection (the findings list it was
-  opened with and its hash, the snapshot's lines, the reasons of the officer view), and calls it
+  opened with and its hash, the snapshot's lines, the rule and signal reasons the inspection
+  shows), and calls it
   with a service token. No database connection is held while the plugin answers.
 - **It is limited per officer.** An officer may ask at most `PORTORIUM_SUGGEST_PER_MINUTE` times
   in any minute (20 by default), since each request can spend a model's budget; the next one is
@@ -340,8 +354,8 @@ values are strict: `true` is not a number.
 
 ## Reason checks, checklist and details
 
-- **Reason checks.** For each reason of the officer view of the controlling decision, the officer
-  answers
+- **Reason checks.** For each rule and signal reason the inspection shows (every version's, up to
+  the one it is on), the officer answers
   `confirmed`, `not_confirmed` or `not_checked`. Reasons are keyed `rule:<rule id>@<version>` or
   `signal:<plugin id>.<signal>`. They are **never pre-answered**: unanswered is `null`, and blocks
   signing, so the answers are independent evidence about the rule.
@@ -407,8 +421,8 @@ with `closed_at`, and is audited, in one transaction. A signed inspection reads 
 `report_id` and takes no more events.
 
 A declaration is inspected once: opening another inspection of a declaration whose inspection is
-signed answers `409 report_exists` with the `report_id`, unless a version with a control outcome
-was decided after the version its last report inspected, which is then inspected as the next
+signed answers `409 report_exists` with the `report_id`, unless a controlled version (above) was
+decided after the version its last report inspected, which is then inspected as the next
 revision (`via: "newer_controlled_version"`). A correction is a revision:
 `POST /v1/reports/{id}/revise` opens a new draft of the declaration's inspection, `revision` n + 1,
 whose first event `opened_as_revision` carries the draft of the report it corrects (`revises`);
@@ -418,18 +432,20 @@ allows that draft while earlier revisions are signed. See [reports.md](reports.m
 ## Waiting list and "start next"
 
 `GET /v1/inspections?status=waiting&office=…` lists the **declarations** waiting for an
-inspection, one item each. A declaration waits when one of its decided versions has a control
-outcome (a control type that is neither its policy's default nor `none`) that no report covers,
-it has no inspection being drafted, and it was lodged at the office asked for (the caller's own,
-when their token names one). A report covers the version it inspected and every earlier one. It
-waits since its first such version (`waiting_since`), so amending it does not send it to the back.
+inspection, one item each. A declaration waits when one of its decided versions is controlled (its
+outcome, and its own outcome before a standing held it, are a control type that is neither its
+policy's default nor `none`) and no report covers it, it has no inspection being drafted, and it
+was lodged at the office asked for (the caller's own, when their token names one). A report covers
+the version it inspected and every earlier one. It waits since its first such version
+(`waiting_since`), so amending it does not send it to the back.
 Items come **oldest first, without reasons or any count of them**
 ([ADR 0013](adr/0013-officer-view-not-labelled.md)): nothing in the list tells a declaration with
 no reason from one with several.
 
 **A newer controlled version.** A declaration whose inspection is signed waits again when a
-version with a control outcome is decided after the version its last report inspected (an
-amendment drawn into the control group, or sent to control by a rule). It waits since that
+controlled version is decided after the version its last report inspected (an amendment drawn into
+the control group, or sent to control by a rule). A version only held at the control already
+reported does not bring it back. It waits since that
 version, and "start next" opens it as the next revision of the report, with
 `opening.via: "newer_controlled_version"`, as a direct opening does
 ([reports.md](reports.md#revisions)). So such a version cannot be left aside either.
@@ -522,11 +538,12 @@ Authorization: Bearer <officer token>
 }
 ```
 
-**An inspection never reveals the draw.** It embeds the officer view of its controlling decision (the outcome,
-the reasons, the services that failed), never the full view, whoever reads it: no baseline, basis,
-random draw or reason's recommendation. Tests check every inspection response against the same
-denylist as the officer view, and that two inspections whose decisions differ only by the draw give
-the same responses once identifiers, hashes and times are masked.
+**An inspection never reveals the draw.** It embeds the officer view of its controlling decision
+(the outcome, the reasons of every version, the services that failed), never the full view,
+whoever reads it: no baseline, basis, random draw or reason's recommendation. Tests check every
+inspection response against the same denylist as the officer view, and that two inspections whose
+decisions differ only by the draw give the same responses once identifiers, hashes and times are
+masked.
 
 Errors use the usual envelope: `403 forbidden`, `not_owner` or `outside_office`; `404 not_found` or
 `nothing_waiting`; `409 inspection_exists` (with the `inspection_id`), `inspection_changed` (with

@@ -28,7 +28,7 @@ from typing import Annotated, Any
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from portorium.canonical import digest
-from portorium.decisions.reasons import Reason, RuleReason
+from portorium.decisions.reasons import Reason, RuleReason, SignalReason
 from portorium.declarations.models import Declaration
 from portorium.inspections.fitting import fitted_line, fitted_prefill
 from portorium.inspections.state import (
@@ -66,10 +66,15 @@ _TYPE: TypeAdapter[str] = TypeAdapter(ProposedType)
 _TERM: TypeAdapter[str] = TypeAdapter(Annotated[str, bounded(MAX_TERM_LENGTH), SingleLine])
 
 
-def _reason(reason: Reason) -> dict[str, str]:
+def _reason(reason: RuleReason | SignalReason) -> dict[str, str]:
     if isinstance(reason, RuleReason):
         return {"kind": "rule", "title": reason.title[:MAX_REASON_TEXT]}
     return {"kind": "signal", "signal": reason.signal[:MAX_REASON_TEXT]}
+
+
+def _rules_and_signals(reasons: Sequence[Reason]) -> list[RuleReason | SignalReason]:
+    """A standing (ADR 0015) names no condition a finding could be about, so it is not sent."""
+    return [reason for reason in reasons if isinstance(reason, RuleReason | SignalReason)]
 
 
 def suggestion_request(
@@ -84,7 +89,8 @@ def suggestion_request(
 ) -> dict[str, Any]:
     """The body of ``POST /v1/findings/suggest``. ``findings_list`` is the version the inspection
     was opened with and its document as stored, which the hash is computed over. The reasons are
-    the first ``MAX_REASONS``, in the officer view's order; ``max_lines`` keeps the first lines."""
+    the first ``MAX_REASONS`` rule and signal reasons, in the officer view's order; ``max_lines``
+    keeps the first lines."""
     version, document = findings_list
     return {
         "contract_version": CONTRACT_VERSION,
@@ -97,7 +103,7 @@ def suggestion_request(
                 line.model_dump(mode="json", include=CONTEXT_LINE_FIELDS, exclude_none=True)
                 for line in snapshot.line_items[:max_lines]
             ],
-            "reasons": [_reason(reason) for reason in reasons[:MAX_REASONS]],
+            "reasons": [_reason(reason) for reason in _rules_and_signals(reasons)[:MAX_REASONS]],
         },
     }
 
