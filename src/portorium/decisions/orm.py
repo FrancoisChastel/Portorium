@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import Index, Integer, String, UniqueConstraint, func, literal_column, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from portorium.db import Base, JSONType, UTCDateTime
@@ -35,6 +35,13 @@ class Decision(Base):
             text("(declaration ->> 'office')"),
             "decided_at",
             postgresql_where=_CONTROLLED,
+        ).ddl_if(dialect="postgresql"),
+        # Searching declarations by the start of their identifier, in any case, under any
+        # collation (migration 0009).
+        Index(
+            "ix_decisions_declaration_id_prefix",
+            func.lower(literal_column("declaration_id")).label("declaration_id_lower"),
+            postgresql_ops={"declaration_id_lower": "text_pattern_ops"},
         ).ddl_if(dialect="postgresql"),
     )
 

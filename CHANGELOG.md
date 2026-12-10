@@ -452,6 +452,26 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **CI** lints, type-checks, tests and builds the console, checks its bundle budget, fails when its
   generated client is stale, and runs the Playwright journeys, axe and the CSP check against the
   build served by the API.
+- **Reading a declaration whole.** `GET /v1/declarations/{declaration_id}` (`decisions:read`): the
+  latest snapshot; every version, newest first, with its decision in the caller's view (`view`:
+  `officer`, `full` or `summary`, as on every decision route); `instruction`, what an inspection
+  of it follows, as an inspection shows it, for callers who may see reasons; and `inspection`,
+  where its inspection stands (`none`, `waiting`, `open`, `paused`, `pending_external`, `signed`)
+  with the draft and the latest report, for callers with `outcomes:read`. A token that names an
+  office reads only that office's declarations. Identifiers may hold `/`. See
+  `docs/architecture.md`, "Reading declarations".
+- **Searching declarations.** `GET /v1/declarations?q=` finds declarations by the start of their
+  identifier, in any case, one each with its latest version, the outcome an inspection follows and
+  where its inspection stands, paged. No reasons and no count of them (ADR 0013). `office` narrows
+  to one office (an officer's own, when the token names one); `importer` needs the full view of
+  decisions, so an officer does not list a trader's declarations.
+- **Channel ranks.** Declarations and the waiting list's items carry `channel_rank`
+  (`{"rank", "highest"}`): the channel's place in the policy it was decided under, from which the
+  console colours it. It depends on the channel and the policy only.
+- **Database migration 0009.** On PostgreSQL, an index on `lower(declaration_id)` with
+  `text_pattern_ops`, which serves the search under any collation. Building it holds writes to
+  `decisions`; the migration waits at most 10 seconds for the table and otherwise stops, changing
+  nothing (`DecisionsBusy`). **Upgrade note: run 0009 with the service stopped, as for 0008.**
 
 ### Changed
 

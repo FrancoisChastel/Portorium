@@ -741,6 +741,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Declarations
+         * @description Declarations whose identifier starts with ``q``, by identifier, one each with its latest
+         *     version. Without reasons or any count of them, so nothing in the results tells a random check
+         *     apart (ADR 0013). Listing an importer's declarations needs the full view of decisions: an
+         *     officer chooses what to inspect by "start next", not by trader.
+         */
+        get: operations["search_declarations_v1_declarations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/declarations/{declaration_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Declaration
+         * @description The latest snapshot, every version's decision in the caller's view, what an inspection
+         *     of it follows and where that inspection stands. Identifiers may hold ``/``.
+         */
+        get: operations["get_declaration_v1_declarations__declaration_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/decisions/{decision_id}/inspection": {
         parameters: {
             query?: never;
@@ -1577,6 +1621,13 @@ export interface components {
             /** First Invalid Seq */
             first_invalid_seq: number | null;
         };
+        /** ChannelRank */
+        ChannelRank: {
+            /** Rank */
+            rank: number;
+            /** Highest */
+            highest: number;
+        };
         /** CheckReason */
         CheckReason: {
             /**
@@ -1968,6 +2019,81 @@ export interface components {
             /** Sha256 */
             sha256?: string | null;
         };
+        /** DeclarationInspection */
+        DeclarationInspection: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "waiting" | "open" | "paused" | "pending_external" | "signed";
+            /** Waiting Since */
+            waiting_since: string | null;
+            /** Inspection Id */
+            inspection_id: string | null;
+            /** Owner */
+            owner: string | null;
+            /** Report Id */
+            report_id: string | null;
+        };
+        /** DeclarationOut */
+        DeclarationOut: {
+            /** Declaration Id */
+            declaration_id: string;
+            /** Office */
+            office: string;
+            /** Latest Version */
+            latest_version: number;
+            /**
+             * View
+             * @enum {string}
+             */
+            view: "officer" | "full" | "summary";
+            /** Declaration */
+            declaration: {
+                [key: string]: unknown;
+            };
+            instruction: components["schemas"]["Instruction"] | null;
+            /** Versions */
+            versions: components["schemas"]["DeclarationVersion"][];
+            inspection: components["schemas"]["DeclarationInspection"] | null;
+        };
+        /**
+         * DeclarationSummary
+         * @description A declaration found by a search: no reasons and no count of them.
+         */
+        DeclarationSummary: {
+            /** Declaration Id */
+            declaration_id: string;
+            /** Latest Version */
+            latest_version: number;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /** Office */
+            office: string;
+            /** Channel */
+            channel: string;
+            /** Control Type */
+            control_type: string;
+            channel_rank: components["schemas"]["ChannelRank"] | null;
+            /** Inspection Status */
+            inspection_status: ("none" | "waiting" | "open" | "paused" | "pending_external" | "signed") | null;
+        };
+        /** DeclarationVersion */
+        DeclarationVersion: {
+            /** Version */
+            version: number;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            channel_rank: components["schemas"]["ChannelRank"] | null;
+            /** Decision */
+            decision: components["schemas"]["DecisionInstruction"] | components["schemas"]["DecisionOut"] | components["schemas"]["DecisionSummary"];
+        };
         /**
          * DeclareOutcome
          * @description Record the result as inconclusive or not performed, with a reason and a note; ``null``
@@ -2184,6 +2310,16 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** Envelope[DeclarationOut] */
+        Envelope_DeclarationOut_: {
+            data: components["schemas"]["DeclarationOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** Envelope[DevSignInOut] */
         Envelope_DevSignInOut_: {
             data: components["schemas"]["DevSignInOut"];
@@ -2392,6 +2528,17 @@ export interface components {
         Envelope_list_AuditEntryOut__: {
             /** Data */
             data: components["schemas"]["AuditEntryOut"][];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[list[DeclarationSummary]] */
+        Envelope_list_DeclarationSummary__: {
+            /** Data */
+            data: components["schemas"]["DeclarationSummary"][];
             /** Error */
             error?: null;
             /** Meta */
@@ -2834,6 +2981,34 @@ export interface components {
             updated_at: string;
             /** Sequence */
             sequence: number;
+        };
+        /**
+         * Instruction
+         * @description What an inspection of the declaration follows (``inspections.instructing.followed``): the
+         *     outcome of its controlling decision, with the reasons of every version and the standing
+         *     last, as an officer is shown it, whoever reads it.
+         */
+        Instruction: {
+            /** Id */
+            id: string;
+            /** Declaration Id */
+            declaration_id: string;
+            /** Declaration Version */
+            declaration_version: number;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /** Channel */
+            channel: string;
+            /** Control Type */
+            control_type: string;
+            /** Reasons */
+            reasons: (components["schemas"]["RuleReason"] | components["schemas"]["SignalReason"] | components["schemas"]["StandingReason"])[];
+            /** Services Unavailable */
+            services_unavailable: string[];
+            channel_rank: components["schemas"]["ChannelRank"] | null;
         };
         /** Intelligence */
         Intelligence: {
@@ -4547,6 +4722,7 @@ export interface components {
             channel: string;
             /** Control Type */
             control_type: string;
+            channel_rank: components["schemas"]["ChannelRank"] | null;
             inspection: components["schemas"]["InspectionSummary"] | null;
         };
     };
@@ -6016,6 +6192,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_VerificationOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_declarations_v1_declarations_get: {
+        parameters: {
+            query: {
+                /** @description The start of the identifier, in any case. */
+                q: string;
+                office?: string | null;
+                /** @description The importer's identifier. */
+                importer?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_DeclarationSummary__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_declaration_v1_declarations__declaration_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                declaration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_DeclarationOut_"];
                 };
             };
             /** @description Validation Error */

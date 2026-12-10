@@ -460,7 +460,8 @@ a single writer. When nothing waits, the answer is `404 nothing_waiting`.
 `status=open`, `paused` or `pending_external` lists the inspections in that status, oldest opened
 first. Every item has the same shape: the declaration (`declaration_id`, `declaration_version`,
 `decision_id`, `office`, `decided_at`, `waiting_since`, and the `channel` and `control_type` of
-its strictest outcome, or of the decision the inspection follows) and its `inspection` (`id`,
+its strictest outcome, or of the decision the inspection follows, with the `channel_rank` that
+channel has in its policy, from which the console colours it) and its `inspection` (`id`,
 `status`, `owner`, `opened_at`, `updated_at`, `sequence`), or `null` while it waits. Lists are
 paged with `limit` (1 to 200, 50 by default) and `offset`.
 

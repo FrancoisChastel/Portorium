@@ -31,6 +31,7 @@ ITEM_KEYS = {
     "waiting_since",
     "channel",
     "control_type",
+    "channel_rank",
     "inspection",
 }
 
@@ -90,6 +91,7 @@ def test_the_waiting_list_carries_no_reasons_and_no_count_of_them(
         "documentary",
         None,
     )
+    assert items[0]["channel_rank"] == {"rank": 1, "highest": 2}
 
 
 def test_a_decision_leaves_the_waiting_list_once_inspected(
