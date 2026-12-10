@@ -61,6 +61,8 @@
 
 .sign-in__form {
   display: grid;
+  /* Its parts never ask for more than the form's width (a fieldset asks for its content's). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   padding: var(--space-6);
   box-shadow: var(--shadow-raised);

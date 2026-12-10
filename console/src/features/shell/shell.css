@@ -211,9 +211,15 @@
 
   .app-nav {
     order: 3;
+    flex-wrap: wrap;
     width: 100%;
     min-height: 44px;
     margin: 0 calc(var(--space-3) * -1);
+  }
+
+  .app-nav a {
+    min-height: 44px;
+    white-space: normal;
   }
 
   /* Hidden from sight only: the button keeps its name and the person stays announced. */

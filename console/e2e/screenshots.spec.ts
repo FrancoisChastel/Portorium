@@ -2,7 +2,7 @@ import { test, type Page } from '@playwright/test';
 import { ensureDraft, INVALID_TAXONOMY, LANGS, signIn, WIDTHS, type Lang } from './support';
 
 /**
- * Each screen at 768, 1024 and 1440 pixels wide, in English and French, under e2e/screenshots/
+ * Each screen at 320, 768, 1024 and 1440 pixels wide, in English and French, under e2e/screenshots/
  * (ignored by git). They show the window as a person sees it, 900 pixels high; the review of a
  * draft is also captured whole.
  */

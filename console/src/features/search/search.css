@@ -11,6 +11,7 @@
 
 .palette__frame {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .palette__form {
@@ -41,6 +42,8 @@
 
 .palette__input {
   flex: 1;
+  /* Not the 20 characters an input asks for by default: the field fits the dialog. */
+  width: 0;
   min-width: 0;
   min-height: var(--touch);
   padding: 0;
@@ -136,6 +139,7 @@
 .palette__keys {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
   gap: var(--space-2) var(--space-5);
   padding: var(--space-3) var(--space-6);
   border-top: 1px solid var(--color-rule);
@@ -225,5 +229,48 @@
   .palette__results {
     border-right: 0;
     border-bottom: 1px solid var(--color-rule);
+  }
+}
+
+@media (max-width: 480px) {
+  .palette__form,
+  .peek {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .palette__results {
+    padding: var(--space-3) var(--space-2);
+  }
+
+  .palette__input {
+    font-size: var(--text-lg);
+  }
+
+  .found {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .found__marks {
+    grid-column: 1;
+    grid-row: auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: start;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .found__id {
+    overflow-wrap: anywhere;
+  }
+
+  .peek__facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .palette__keys {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
   }
 }

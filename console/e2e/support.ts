@@ -2,7 +2,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 /** The API that `make dev` starts. */
 export const API = process.env.PORTORIUM_API_URL ?? 'http://127.0.0.1:18080';
-export const WIDTHS = [768, 1024, 1440] as const;
+export const WIDTHS = [320, 768, 1024, 1440] as const;
 export const LANGS = ['en', 'fr'] as const;
 export type Lang = (typeof LANGS)[number];
 

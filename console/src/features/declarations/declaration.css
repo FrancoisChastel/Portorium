@@ -345,7 +345,8 @@ td .marks {
   }
 
   .lines .country__name {
-    display: none;
+    display: block;
+    font-size: var(--text-xs);
   }
 }
 
@@ -772,4 +773,32 @@ p.point__conditions {
 
 .lines .cell--marked {
   white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .instruction {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+
+  .instruction__icon {
+    display: none;
+  }
+
+  .check,
+  .inspection,
+  .timeline,
+  .details {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .form__title {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .declaration-head__id {
+    font-size: var(--text-xl);
+  }
 }

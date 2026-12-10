@@ -256,3 +256,15 @@
     padding: var(--space-5) var(--space-4) var(--space-6);
   }
 }
+
+/* On a phone, the field's kind and entry wrap rather than push the page sideways (WCAG 1.4.10). */
+@media (max-width: 480px) {
+  .fields td:not(:first-child) {
+    white-space: normal;
+  }
+
+  .fields td,
+  .fields th {
+    overflow-wrap: anywhere;
+  }
+}

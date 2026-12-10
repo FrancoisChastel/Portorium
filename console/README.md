@@ -220,8 +220,10 @@ throwaway database (`scripts/e2e-server.sh`; run `npm run build` first). CI runs
 - `a11y.spec.ts`: axe (WCAG 2.2 AA rules) on the main pages in English and French (the
   officer's home, the declaration for an officer and an auditor, the opening dialog, the search
   with its quick look, and the findings-list screens), and keyboard focus.
-- `screenshots.spec.ts`: each screen at 768, 1024 and 1440 pixels, in English and French, and the
+- `screenshots.spec.ts`: each screen at 320, 768, 1024 and 1440 pixels, in English and French, and the
   review of a draft captured whole, saved in `e2e/screenshots/` (ignored by git).
+- `reflow.spec.ts`: at 320 pixels, in English and French, no screen and no dialog scrolls sideways
+  (WCAG 1.4.10); a data table may scroll inside its own frame.
 - `csp.spec.ts`: the built console, served by the API, works under its content security policy.
   Locally it skips when no build is served; in CI it fails instead.
 

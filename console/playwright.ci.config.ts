@@ -10,7 +10,7 @@ const API = process.env.PORTORIUM_API_URL ?? 'http://127.0.0.1:18080';
 
 export default defineConfig({
   ...base,
-  testMatch: ['review.spec.ts', 'declarations.spec.ts', 'a11y.spec.ts', 'csp.spec.ts'],
+  testMatch: ['review.spec.ts', 'declarations.spec.ts', 'a11y.spec.ts', 'reflow.spec.ts', 'csp.spec.ts'],
   use: { ...base.use, baseURL: `${API}/console/` },
   webServer: {
     command: 'bash ../scripts/e2e-server.sh',
