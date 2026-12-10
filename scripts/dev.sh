@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run Portorium locally for development, without Docker: the API on 127.0.0.1:18080 and the
-# console's development server on 127.0.0.1:5174, with a seeded findings list to review.
+# console's development server on 127.0.0.1:5174, with a seeded findings list to review. Set
+# PORTORIUM_DEV_API_PORT or PORTORIUM_DEV_CONSOLE_PORT to use other ports.
 #
 # Everything it creates lives in .dev/ (ignored by git): random secrets, an RSA signing key and
 # an SQLite database. `make dev-reset` deletes it. Stop with Ctrl-C.
@@ -9,8 +10,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEV_DIR="$ROOT/.dev"
 API_HOST=127.0.0.1
-API_PORT=18080
-CONSOLE_PORT=5174
+API_PORT="${PORTORIUM_DEV_API_PORT:-18080}"
+CONSOLE_PORT="${PORTORIUM_DEV_CONSOLE_PORT:-5174}"
 API_URL="http://$API_HOST:$API_PORT"
 
 cd "$ROOT"
@@ -45,7 +46,6 @@ PORTORIUM_DEV_AUTH_SECRET=$(openssl rand -hex 32)
 PORTORIUM_SAMPLING_SEED=$(openssl rand -hex 32)
 PORTORIUM_SAMPLING_SEED_ID=dev-seed
 PORTORIUM_DATABASE_URL=sqlite:///$DEV_DIR/portorium.db
-PORTORIUM_PUBLIC_URL=$API_URL
 ENV
   )
 fi
@@ -61,6 +61,7 @@ load_api_settings() {
   export PORTORIUM_SIGNING_KEY_PEM
   export PORTORIUM_DEV_SIGN_IN=true
   export PORTORIUM_CONSOLE_DIR="$ROOT/console/dist"
+  export PORTORIUM_PUBLIC_URL="$API_URL"
 }
 
 uv sync --quiet
