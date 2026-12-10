@@ -324,7 +324,10 @@ routing to another channel with no control, may have hit it). Random checks here
 already a control is in the base rates, but counts here as targeted. A declaration opened with no
 control outcome is in neither group. For a declaration with one version, this is that version's
 draw and baseline, as before 0.2; a declaration drawn at version 1 and amended into a segment that
-is not drawn stays a random check, and one amended out of a rule stays targeted.
+is not drawn stays a random check, and one amended out of a rule stays targeted. The kind is not
+stored: every report the monitor reads is classified this way, including reports signed before
+0.2 on declarations with several versions, whose kind can differ from the one the decision they
+followed gave before.
 
 | Comparison | Measure | Method |
 |---|---|---|

@@ -309,9 +309,10 @@ decision index" in `architecture.md`), so amendments do not bias the control gro
 itself is not sticky: an amendment into a segment with a lower rate can unselect the new version.
 It cannot lower its outcome, though: the version is held at its
 [standing](#the-standing-a-control-once-ordered-stands). A declaration lodged again under a new
-identifier has no standing and gets a fresh draw; deployments should refuse to invalidate a
-declaration once a control has been notified, in the declaration system. The core lists the
-declarations amended after a control channel, for analysts.
+identifier has no standing and gets a fresh draw; deployments should not invalidate a
+declaration once a control has been notified until the control has been performed, in the
+declaration system. The core lists the declarations amended after a control channel, for
+analysts.
 
 ### Segments and rates
 

@@ -365,9 +365,10 @@ These are properties of version 0.1, stated so that nobody relies on more than t
   ADR 0015 an amendment can still unselect a version (selection is not sticky) but no longer lowers
   its outcome. A declarant who sees a control can instead have the declaration invalidated and
   lodge it again under another identifier: the core cannot link the two, so the new declaration is
-  decided afresh. Refuse invalidation once a control has been notified, in the declaration system,
-  as the Union Customs Code does (Article 174(1)). A connector-supplied link to the declaration
-  replaced could carry the standing across; it would need an ADR.
+  decided afresh. In the declaration system, do not invalidate a declaration once a control has
+  been notified until the control has been performed, as the Union Customs Code defers
+  invalidation until the examination has taken place (Article 174(1)). A connector-supplied link
+  to the declaration replaced could carry the standing across; it would need an ADR.
 - **Decisions an old instance takes are not held.** Verification derives the standing again for
   every decision an engine that holds stored (engine version `0.2.0.dev0` or later), so one
   stored without its standing is a mismatch; the engine version is bound by the decision's audit

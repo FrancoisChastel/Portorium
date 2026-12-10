@@ -19,8 +19,8 @@ Convention lets the declarant amend a goods declaration only if Customs have not
 or to examine the goods (General Annex, Standard 3.27); later amendment or withdrawal is at
 Customs' discretion (Transitional Standards 3.28 and 3.29). The Union Customs Code refuses an
 amendment requested after the declarant was told the goods will be examined (Regulation (EU)
-No 952/2013, Article 173(2)(a)), and an invalidation before that examination has taken place
-(Article 174(1)). Only an officer lifts a control.
+No 952/2013, Article 173(2)(a)), and accepts an application to invalidate the declaration only
+once that examination has taken place (Article 174(1)). Only an officer lifts a control.
 
 The core cannot refuse an amendment: declarations arrive from the declaration system. It can
 refuse to lower the outcome.
@@ -99,9 +99,10 @@ control type are each raised, separately, to at least the standing's.
   one now gets `409 version_out_of_order`; a version already decided is still answered from what
   was stored.
 - A declaration lodged again under a new identifier has no standing and a fresh draw. The core
-  cannot link the two. Deployments should refuse to invalidate a declaration once a control has
-  been notified, as the Union Customs Code does; a later connector-supplied "replaces" link could
-  carry the standing across.
+  cannot link the two. Deployments should not invalidate a declaration once a control has been
+  notified until the control has been performed, as the Union Customs Code defers invalidation
+  until the examination has taken place; a later connector-supplied "replaces" link could carry
+  the standing across.
 - A policy that drops a code holds amended declarations at its strictest outcome, with a warning.
 - The decision has seven stored inputs. Design rule 3 and ADR 0005 are unchanged.
 

@@ -449,7 +449,10 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **The random-check monitor classifies a first report by every version up to the one inspected**
   (targeted when one's baseline was a control, random when one was selected and none's was), not
   by the decision the inspection follows, which a standing may hold. A declaration with one
-  version is classified as before.
+  version is classified as before. Nothing is stored about the kind, so the rule applies to every
+  report the monitor reads, including those signed before the upgrade: a report on a
+  declaration with several versions, decided by 0.1 or since, can change kind, and so can the
+  monthly figures it counts in.
 
 - Tokens delegated to an assistant can also read the finding taxonomy (`outcomes:read`) and the
   deployment settings (`settings:read`), within what the user's own roles allow.
@@ -516,8 +519,8 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - `docs/decision-policy.md` now states that an amendment keeps its draw but is selected against
   the rate of its own segment, so an amendment into a segment with a lower rate can leave that
   version unselected (it is still held at its standing, above), and that a declaration lodged
-  under a new identifier gets a new draw and no standing. Deployments should refuse to invalidate
-  a declaration once a control has been notified.
+  under a new identifier gets a new draw and no standing. Deployments should not invalidate a
+  declaration once a control has been notified until the control has been performed.
 
 ### Fixed
 
