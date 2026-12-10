@@ -25,12 +25,11 @@ from portorium.declarations.views import (
     DeclarationOut,
     DeclarationSummary,
     DeclarationVersion,
-    Instruction,
 )
 from portorium.errors import NotFound
 from portorium.inspections import controlling, lists
 from portorium.inspections.controlling import InspectionStatus, Version
-from portorium.inspections.instructing import followed
+from portorium.inspections.instructing import Instruction, followed
 from portorium.reports.reads import latest_of
 
 
@@ -76,12 +75,9 @@ def _instruction(
     session: Session, decided: Sequence[Decision], versions: Sequence[Version]
 ) -> Instruction:
     by_id = {row.id: row for row in decided}
-    follows = controlling.controlling(versions)
+    follows = by_id[controlling.controlling(versions).decision_id]
     latest = decided[-1]
-    shown = followed(
-        session, by_id[follows.decision_id], latest.declaration_id, latest.declaration_version
-    )
-    return Instruction(**dict(shown), channel_rank=channel_rank(shown.channel, follows.policy))
+    return followed(session, follows, latest.declaration_id, latest.declaration_version)
 
 
 def _inspection(
@@ -100,6 +96,7 @@ def _inspection(
         inspection_id=None if draft is None else draft.id,
         owner=None if draft is None or delegated else draft.owner,
         report_id=None if report is None else report.id,
+        declaration_version=reported if draft is None else draft.declaration_version,
     )
 
 

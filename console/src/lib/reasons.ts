@@ -8,9 +8,10 @@ import { formatNumber, isMessageKey, type Lang, type MessageKey } from '../i18n/
  * numbered: it names nothing to check on the goods (ADR 0015).
  */
 type Schemas = components['schemas'];
-export type Reason = Schemas['RuleReason'] | Schemas['SignalReason'] | Schemas['StandingReason'];
+/** A reason of what an inspection follows, with the version it came from (`from_version`). */
+export type Reason = Schemas['SeenRuleReason'] | Schemas['SeenSignalReason'] | Schemas['SeenStandingReason'];
 export type Trigger = Schemas['Trigger'];
-export type Point = Schemas['RuleReason'] | Schemas['SignalReason'];
+export type Point = Schemas['SeenRuleReason'] | Schemas['SeenSignalReason'];
 
 /** A part of the declaration a rule can look at. */
 export type Area =
@@ -95,11 +96,15 @@ export function pointsToCheck(reasons: readonly Reason[]): PointsToCheck {
   return { points, standsSince };
 }
 
-/** For each part of the declaration, the numbers of the points that looked at it, in order. */
-export function marksOf(points: readonly NumberedPoint[]): ReadonlyMap<Area, readonly number[]> {
+/**
+ * For each part of the declaration shown, the numbers of the points that looked at it, in order.
+ * Only the points of the version shown are marked: a point from an earlier version looked at that
+ * version's values, which the form shown may no longer hold.
+ */
+export function marksOf(points: readonly NumberedPoint[], shownVersion: number): ReadonlyMap<Area, readonly number[]> {
   const marks = new Map<Area, number[]>();
   for (const { number, reason } of points) {
-    if (reason.kind !== 'rule') {
+    if (reason.kind !== 'rule' || reason.from_version !== shownVersion) {
       continue;
     }
     const areas = new Set(reason.triggers.flatMap((trigger) => areasOf(trigger.field)));
@@ -139,4 +144,10 @@ export function valueText(value: Trigger['expected'] | Trigger['actual'], lang: 
 /** A service's score, between 0 and 1, as a whole number out of 100. */
 export function outOf100(score: number): number {
   return Math.round(score * 100);
+}
+
+/** The earlier versions points come from, oldest first, when a later version is shown. */
+export function earlierVersions(points: readonly NumberedPoint[], shownVersion: number): readonly number[] {
+  const versions = new Set(points.map((point) => point.reason.from_version).filter((version) => version < shownVersion));
+  return [...versions].sort((a, b) => a - b);
 }

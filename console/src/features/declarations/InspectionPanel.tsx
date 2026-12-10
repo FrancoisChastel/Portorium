@@ -12,24 +12,25 @@ import { OpenDialog } from './OpenDialog';
 import { useResumeInspection } from './queries';
 import type { DeclarationInspection, DeclarationRead } from './types';
 
-/** Who drafts an inspection, as the officer reads it: "you", a name, or the subject. */
-function useWho(): (owner: string | null) => string {
+/** Whether the person reading drafts the inspection, and otherwise who does, by name. */
+function useOwner(): (owner: string | null) => { readonly mine: boolean; readonly who: string } {
   const { t } = useI18n();
   const { subject } = useSignedIn();
   return (owner) => {
     if (owner === null) {
-      return t('inspection.someone');
+      return { mine: false, who: t('inspection.someone') };
     }
-    return owner === subject ? t('inspection.you') : (nameOf(owner) ?? owner);
+    return { mine: owner === subject, who: nameOf(owner) ?? owner };
   };
 }
 
-/** Where the declaration's inspection stands, in a sentence. */
+/** Where the declaration's inspection stands, and on which version, in a sentence. */
 export function InspectionPanel({ inspection }: { inspection: DeclarationInspection }) {
   const { t, lang } = useI18n();
-  const who = useWho();
+  const ownerOf = useOwner();
   const canRecord = useCan('outcomes:record');
-  const owner = who(inspection.owner);
+  const { mine, who } = ownerOf(inspection.owner);
+  const version = inspection.declaration_version ?? 0;
   let sentence;
   switch (inspection.status) {
     case 'none':
@@ -44,20 +45,21 @@ export function InspectionPanel({ inspection }: { inspection: DeclarationInspect
               (<Waited since={inspection.waiting_since} />)
             </span>
           ) : null}
+          {inspection.report_id ? <> {t('inspection.earlierReport', { version })}</> : null}
         </p>
       );
       break;
     case 'open':
-      sentence = <p>{t('inspection.open', { who: owner })}</p>;
+      sentence = <p>{mine ? t('inspection.open.mine', { version }) : t('inspection.open.other', { who, version })}</p>;
       break;
     case 'paused':
-      sentence = <p>{t('inspection.paused', { who: owner })}</p>;
+      sentence = <p>{mine ? t('inspection.paused.mine', { version }) : t('inspection.paused.other', { who, version })}</p>;
       break;
     case 'pending_external':
-      sentence = <p>{t('inspection.pending', { who: owner })}</p>;
+      sentence = <p>{mine ? t('inspection.pending.mine', { version }) : t('inspection.pending.other', { who, version })}</p>;
       break;
     case 'signed':
-      sentence = <p>{t('inspection.signed')}</p>;
+      sentence = <p>{t('inspection.signed', { version })}</p>;
       break;
   }
   return (

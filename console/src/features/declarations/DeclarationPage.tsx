@@ -71,7 +71,7 @@ function Crumbs({ id }: { id: string }) {
 function DeclarationView({ read, snapshot }: { read: DeclarationRead; snapshot: Snapshot }) {
   const { t, tp, lang } = useI18n();
   const check = pointsToCheck(read.instruction?.reasons ?? []);
-  const marks = marksOf(check.points);
+  const marks = marksOf(check.points, read.latest_version);
   const flowKey = `flow.${snapshot.flow}`;
   return (
     <div className="page declaration-page">
@@ -102,7 +102,7 @@ function DeclarationView({ read, snapshot }: { read: DeclarationRead; snapshot: 
       ) : null}
       <div className="declaration-layout">
         <div className="declaration-layout__side">
-          <WhatToCheck instruction={read.instruction} check={check} />
+          <WhatToCheck instruction={read.instruction} check={check} shownVersion={read.latest_version} />
           {read.inspection ? <InspectionPanel inspection={read.inspection} /> : null}
           {read.view === 'full' ? <DecisionDetails read={read} /> : null}
         </div>

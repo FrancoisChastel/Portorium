@@ -14,17 +14,9 @@ from typing import Any
 from pydantic import BaseModel
 
 from portorium.decisions.ranks import ChannelRank
-from portorium.decisions.service import DecisionInstruction
 from portorium.decisions.views import DecisionView, ViewKind
 from portorium.inspections.controlling import InspectionStatus
-
-
-class Instruction(DecisionInstruction):
-    """What an inspection of the declaration follows (``inspections.instructing.followed``): the
-    outcome of its controlling decision, with the reasons of every version and the standing
-    last, as an officer is shown it, whoever reads it."""
-
-    channel_rank: ChannelRank | None
+from portorium.inspections.instructing import Instruction
 
 
 class DeclarationVersion(BaseModel):
@@ -46,6 +38,9 @@ class DeclarationInspection(BaseModel):
     """Who drafts it; withheld from a token delegated to an assistant."""
     report_id: str | None
     """The latest revision of its signed report, if it has one."""
+    declaration_version: int | None
+    """The version the inspection being drafted is on, or else the one its latest report
+    inspected; ``null`` when it has neither."""
 
 
 class DeclarationOut(BaseModel):
@@ -58,7 +53,9 @@ class DeclarationOut(BaseModel):
     declaration: dict[str, Any]
     """The latest decided version, as it was stored."""
     instruction: Instruction | None
-    """``null`` for a caller who may see only outcomes (``decisions:read`` alone)."""
+    """What an inspection of the declaration follows (``inspections.instructing.followed``), as
+    an inspection shows it, whoever reads it; ``null`` for a caller who may see only outcomes
+    (``decisions:read`` alone)."""
     versions: list[DeclarationVersion]
     """Every decided version, newest first."""
     inspection: DeclarationInspection | None

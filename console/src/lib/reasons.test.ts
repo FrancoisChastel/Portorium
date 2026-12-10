@@ -1,9 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { ruleReason } from '../test/declarations';
-import { areasOf, expectationKey, featureKey, marksOf, outOf100, pointsToCheck, valueText, type Reason } from './reasons';
+import {
+  areasOf,
+  earlierVersions,
+  expectationKey,
+  featureKey,
+  marksOf,
+  outOf100,
+  pointsToCheck,
+  valueText,
+  type Reason,
+} from './reasons';
 
-const signal: Reason = { kind: 'signal', signal: 'dev-valuation.score', plugin_id: 'dev-valuation', score: 0.82 };
-const standing: Reason = { kind: 'standing', since_version: 1 };
+const signal: Reason = {
+  kind: 'signal',
+  signal: 'dev-valuation.score',
+  plugin_id: 'dev-valuation',
+  score: 0.82,
+  key: 'signal:dev-valuation.score',
+  from_version: 1,
+};
+const standing: Reason = { kind: 'standing', since_version: 1, key: 'standing:1', from_version: 2 };
 
 describe('the points to check', () => {
   it('number rule and signal reasons in order, and say a standing without numbering it', () => {
@@ -31,11 +48,21 @@ describe('the marks on the declaration', () => {
     });
     const { points } = pointsToCheck([ruleReason(), signal, newImporter]);
 
-    const marks = marksOf(points);
+    const marks = marksOf(points, 1);
 
     expect(marks.get('mainLineHs')).toEqual([1, 3]);
     expect(marks.get('importer')).toEqual([3]);
     expect([...marks.keys()].sort()).toEqual(['importer', 'mainLineHs']);
+  });
+
+  it('mark only the points of the version shown, and say which earlier versions the others are from', () => {
+    const fromFirst = ruleReason({ from_version: 1 });
+    const fromSecond = ruleReason({ rule_id: 'R-2', key: 'rule:R-2@1', from_version: 2 });
+    const { points } = pointsToCheck([fromFirst, fromSecond]);
+
+    expect(marksOf(points, 2).get('mainLineHs')).toEqual([2]);
+    expect(earlierVersions(points, 2)).toEqual([1]);
+    expect(earlierVersions(points, 1)).toEqual([]);
   });
 
   it('leave a feature the console does not know unmarked', () => {

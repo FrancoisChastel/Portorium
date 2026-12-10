@@ -58,7 +58,10 @@ describe('the declaration page, for an officer', () => {
         channel: 'red',
         control_type: 'physical',
         channel_rank: RANKS.red,
-        reasons: [NEW_IMPORTER, { kind: 'signal', signal: 'dev-valuation.score', plugin_id: 'dev-valuation', score: 0.82 }],
+        reasons: [
+          NEW_IMPORTER,
+          { kind: 'signal', signal: 'dev-valuation.score', plugin_id: 'dev-valuation', score: 0.82, key: 'signal:dev-valuation.score', from_version: 1 },
+        ],
       }),
       declaration: snapshot({ line_items: [line(1, { hs_code: '87032319', customs_value: '18000' }), line(2)] }) as never,
     });
@@ -82,6 +85,39 @@ describe('the declaration page, for an officer', () => {
     expect(within(form).getByRole('row', { name: /^2 / }).querySelector('.cell--marked')).toBeNull();
   });
 
+  it('says which version a point comes from, and marks only the points of the version shown', async () => {
+    const read = declarationOut({
+      latest_version: 2,
+      instruction: instruction({
+        channel: 'red',
+        control_type: 'physical',
+        channel_rank: RANKS.red,
+        reasons: [NEW_IMPORTER, { kind: 'standing', since_version: 1, key: 'standing:1', from_version: 2 }],
+      }),
+    });
+    render(read);
+
+    const check = await screen.findByRole('region', { name: 'What to check' });
+    const point = within(check).getAllByRole('listitem').find((item) => item.classList.contains('point'));
+    expect(point).toHaveTextContent('From version 1');
+    expect(check).toHaveTextContent(
+      "Points from version 1 describe that version: their values are version 1's, while the declaration shown is version 2.",
+    );
+    const form = screen.getByRole('region', { name: 'The declaration' });
+    expect(form.querySelector('.box--marked, .cell--marked')).toBeNull();
+  });
+
+  it('says on which version the report was signed', async () => {
+    const read = declarationOut({
+      inspection: { status: 'signed', waiting_since: null, inspection_id: null, owner: null, report_id: 'report-1', declaration_version: 1 },
+    });
+    render(read);
+
+    const panel = await screen.findByRole('region', { name: 'Inspection' });
+    expect(panel).toHaveTextContent('Report signed on version 1.');
+    expect(panel).not.toHaveTextContent(/Inspected\.|can no longer change/);
+  });
+
   it('never shows how the decision was made: no outcome before selection and no draw', async () => {
     render(declarationOut());
 
@@ -100,7 +136,10 @@ describe('the declaration page, for an officer', () => {
 
   it('says a control stands since an earlier version, and which services did not answer', async () => {
     const read = declarationOut({
-      instruction: instruction({ reasons: [ruleReason(), { kind: 'standing', since_version: 1 }], services_unavailable: ['dev-valuation'] }),
+      instruction: instruction({
+        reasons: [ruleReason(), { kind: 'standing', since_version: 1, key: 'standing:1', from_version: 1 }],
+        services_unavailable: ['dev-valuation'],
+      }),
     });
     render(read);
 
@@ -174,7 +213,7 @@ describe('the declaration page, for an officer', () => {
 
   it("resumes the officer's own paused inspection", async () => {
     const read = declarationOut({
-      inspection: { status: 'paused', waiting_since: null, inspection_id: 'inspection-5', owner: 'officer-m', report_id: null },
+      inspection: { status: 'paused', waiting_since: null, inspection_id: 'inspection-5', owner: 'officer-m', report_id: null, declaration_version: 1 },
     });
     const { fake, router } = render(read, OFFICER, {
       'GET /v1/inspections/inspection-5': ok({ id: 'inspection-5', sequence: 7 }),
@@ -191,12 +230,12 @@ describe('the declaration page, for an officer', () => {
 
   it("offers nothing on another officer's inspection, and says whose it is", async () => {
     const read = declarationOut({
-      inspection: { status: 'open', waiting_since: null, inspection_id: 'inspection-5', owner: 'officer-n', report_id: null },
+      inspection: { status: 'open', waiting_since: null, inspection_id: 'inspection-5', owner: 'officer-n', report_id: null, declaration_version: 1 },
     });
     render(read);
 
     const panel = await screen.findByRole('region', { name: 'Inspection' });
-    expect(panel).toHaveTextContent('Being inspected by N. Petrov.');
+    expect(panel).toHaveTextContent('N. Petrov is inspecting it, on version 1.');
     expect(screen.queryByRole('button', { name: /Inspect|Resume/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Continue the inspection' })).not.toBeInTheDocument();
   });
@@ -266,7 +305,7 @@ describe('the declaration page, for an auditor', () => {
       view: 'full',
       instruction: instruction({ reasons: [] }),
       versions: [{ version: 1, decided_at: '2026-12-10T09:02:00Z', channel_rank: RANKS.orange, decision: full }],
-      inspection: { status: 'waiting', waiting_since: '2026-12-10T09:02:00Z', inspection_id: null, owner: null, report_id: null },
+      inspection: { status: 'waiting', waiting_since: '2026-12-10T09:02:00Z', inspection_id: null, owner: null, report_id: null, declaration_version: null },
     });
     render(read, AUDITOR);
 

@@ -465,6 +465,13 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   where its inspection stands, paged. No reasons and no count of them (ADR 0013). `office` narrows
   to one office (an officer's own, when the token names one); `importer` needs the full view of
   decisions, so an officer does not list a trader's declarations.
+- **Each reason says the version it came from.** In a declaration's `instruction` and an
+  inspection's `decision`, every reason carries `from_version`, the version whose decision first
+  gave it, so a reason from version 1 is not read against version 2's values, and `key`, what
+  its check is recorded under. An inspection's `decision` also carries `channel_rank`, and a
+  declaration's `inspection` the `declaration_version` its draft or latest report is about. Only
+  read responses carry them: stored events, reports' frozen inputs and plugin requests are
+  unchanged.
 - **Channel ranks.** Declarations and the waiting list's items carry `channel_rank`
   (`{"rank", "highest"}`): the channel's place in the policy it was decided under, from which the
   console colours it. It depends on the channel and the policy only.

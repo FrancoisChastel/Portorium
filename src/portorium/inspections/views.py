@@ -16,10 +16,10 @@ from pydantic import BaseModel
 
 from portorium.decisions.orm import Decision
 from portorium.decisions.ranks import ChannelRank, channel_rank
-from portorium.decisions.service import DecisionInstruction
 from portorium.inspections import controlling
 from portorium.inspections.checks import Problem
 from portorium.inspections.controlling import Version
+from portorium.inspections.instructing import Instruction
 from portorium.inspections.state import (
     ChecklistTick,
     Correction,
@@ -86,8 +86,9 @@ class InspectionOut(BaseModel):
     """The report it was signed into, once signed."""
     active_seconds: int
     opening: Opening
-    decision: DecisionInstruction
-    """The officer view of the controlling decision."""
+    decision: Instruction
+    """The officer view of the controlling decision, with the reasons of every version up to the
+    one the inspection is on, each saying the version it came from."""
     draft: DraftOut
     problems: list[Problem]
     blockers: list[Problem]

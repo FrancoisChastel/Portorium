@@ -272,8 +272,8 @@ each part comes from a view the routes above already give.
 |---|---|---|
 | `declaration` | The latest decided version, as it was stored: parties, lines, documents | Anyone with `decisions:read` |
 | `versions` | Every decided version, newest first: its number, when it was decided, its channel's rank, and its decision in the caller's view ([Who sees what](#who-sees-what)); `view` says which: `officer`, `full` or `summary` | Anyone with `decisions:read` |
-| `instruction` | What an inspection of the declaration follows: the officer view of its controlling decision, with the reasons of every version and the standing last, exactly as an inspection shows it, whoever reads it ([inspections.md](inspections.md#what-an-inspection-is-of)) | `decisions:instruct` or `decisions:inspect`; `null` for `decisions:read` alone, which learns outcomes but not why |
-| `inspection` | Where its inspection stands: `none`, `waiting` (with `waiting_since`, as in the waiting list), `open`, `paused` or `pending_external` (with the draft's `inspection_id` and `owner`), or `signed`; and the latest report's `report_id` | `outcomes:read`; `null` otherwise. The owner is withheld from a delegated token |
+| `instruction` | What an inspection of the declaration follows: the officer view of its controlling decision, with the reasons of every version and the standing last, exactly as an inspection shows it, whoever reads it ([inspections.md](inspections.md#what-an-inspection-is-of)). Each reason says `from_version`, the version whose decision first gave it (its values are that version's, which may not be the version shown), and `key`, what its check is recorded under | `decisions:instruct` or `decisions:inspect`; `null` for `decisions:read` alone, which learns outcomes but not why |
+| `inspection` | Where its inspection stands: `none`, `waiting` (with `waiting_since`, as in the waiting list), `open`, `paused` or `pending_external` (with the draft's `inspection_id` and `owner`), or `signed`; the latest report's `report_id`; and `declaration_version`, the version the draft is on, or else the one the latest report inspected | `outcomes:read`; `null` otherwise. The owner is withheld from a delegated token |
 
 - **Offices.** A declaration is at the office of its latest version, on this route as on every
   other ([Security model](#security-model)). A token that names an office reads only the
@@ -301,8 +301,8 @@ Authorization: Bearer <officer token>
       "id": "8c0e…", "declaration_id": "DEV-2026-000301", "declaration_version": 2,
       "decided_at": "2026-12-10T09:12:00Z", "channel": "red", "control_type": "physical",
       "reasons": [
-        {"kind": "rule", "rule_id": "R-…", "version": 1, "title": "Passenger cars imported by a new importer", "triggers": ["…"]},
-        {"kind": "standing", "since_version": 1}
+        {"kind": "rule", "rule_id": "R-…", "version": 1, "title": "Passenger cars imported by a new importer", "triggers": ["…"], "key": "rule:R-…@1", "from_version": 1},
+        {"kind": "standing", "since_version": 1, "key": "standing:1", "from_version": 2}
       ],
       "services_unavailable": [],
       "channel_rank": {"rank": 2, "highest": 2}
@@ -312,7 +312,7 @@ Authorization: Bearer <officer token>
        "decision": {"id": "8c0e…", "channel": "red", "control_type": "physical", "reasons": [{"kind": "standing", "since_version": 1}], "…": "…"}},
       {"version": 1, "decided_at": "2026-12-10T09:02:00Z", "channel_rank": {"rank": 2, "highest": 2}, "decision": {"…": "…"}}
     ],
-    "inspection": {"status": "waiting", "waiting_since": "2026-12-10T09:02:00Z", "inspection_id": null, "owner": null, "report_id": null}
+    "inspection": {"status": "waiting", "waiting_since": "2026-12-10T09:02:00Z", "inspection_id": null, "owner": null, "report_id": null, "declaration_version": null}
   },
   "error": null,
   "meta": null

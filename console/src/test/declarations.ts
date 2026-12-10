@@ -8,7 +8,7 @@ export type DeclarationOut = Schemas['DeclarationOut'];
 export type DeclarationSummary = Schemas['DeclarationSummary'];
 export type Instruction = Schemas['Instruction'];
 export type WorkItem = Schemas['WorkItem'];
-export type RuleReason = Schemas['RuleReason'];
+export type RuleReason = Schemas['SeenRuleReason'];
 
 export const DECIDED_AT = '2026-12-10T09:02:00Z';
 export const RANKS = {
@@ -59,6 +59,8 @@ export function ruleReason(overrides: Partial<RuleReason> = {}): RuleReason {
     version: 1,
     title: 'Footwear, chapter 64',
     triggers: [{ field: 'hs.chapter', op: 'equals', expected: '64', actual: '64' }],
+    key: 'rule:R-FOOTWEAR@1',
+    from_version: 1,
     ...overrides,
   };
 }
@@ -100,7 +102,14 @@ export function declarationOut(overrides: Partial<DeclarationOut> = {}): Declara
     declaration: snapshot() as unknown as Record<string, unknown>,
     instruction: shown,
     versions: [{ version: 1, decided_at: DECIDED_AT, channel_rank: RANKS.orange, decision }],
-    inspection: { status: 'waiting', waiting_since: DECIDED_AT, inspection_id: null, owner: null, report_id: null },
+    inspection: {
+      status: 'waiting',
+      waiting_since: DECIDED_AT,
+      inspection_id: null,
+      owner: null,
+      report_id: null,
+      declaration_version: null,
+    },
     ...overrides,
   };
 }

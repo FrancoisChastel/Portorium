@@ -509,7 +509,11 @@ with the inspection as it now is, including its new `sequence`, except `…/sugg
 with the new `sequence` and the suggestion.
 An inspection also carries its `revision` (1 for a first draft), what it `revises` (a revision's
 report, hash and reason) and, once signed, its `report_id`; its draft carries the declared
-`outcome`.
+`outcome`. Its `decision` is the officer view it follows, with the `channel_rank` of that
+channel in its policy; each of its reasons says `from_version`, the version whose decision first
+gave it (a reason from version 1 carries version 1's values, though the inspection is on a later
+version), and `key`, the key of its check in `draft.reason_checks`. Only reads carry these: the
+events, the report's frozen inputs and what is sent to plugins are unchanged.
 
 ```http
 POST /v1/inspections/5b2e…/events
@@ -531,7 +535,8 @@ Authorization: Bearer <officer token>
     "sequence": 2,
     "active_seconds": 240,
     "opening": {"via": "next", "reason": null, "note": null, "officer_initiated": false},
-    "decision": {"channel": "orange", "control_type": "documentary", "reasons": ["…"], "services_unavailable": []},
+    "decision": {"channel": "orange", "control_type": "documentary", "channel_rank": {"rank": 1, "highest": 2},
+                 "reasons": [{"kind": "rule", "…": "…", "key": "rule:R-66B5AAC9E7@1", "from_version": 1}], "services_unavailable": []},
     "draft": {
       "corrections": [
         {"id": "C1", "path": "line.customs_value", "line_no": 1, "declared": "10000", "found": "15000",

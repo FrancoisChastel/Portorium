@@ -147,8 +147,27 @@ def test_what_to_check_keeps_every_versions_reasons_and_says_the_control_stands(
     assert instruction["id"] == held["id"]
     assert [reason["kind"] for reason in instruction["reasons"]] == ["rule", "standing"]
     assert instruction["reasons"][0]["rule_id"] == rule["rule_id"]
-    assert instruction["reasons"][1] == {"kind": "standing", "since_version": 1}
+    assert instruction["reasons"][1] == {
+        "kind": "standing",
+        "since_version": 1,
+        "key": "standing:1",
+        "from_version": 2,
+    }
     assert [reason["kind"] for reason in read["versions"][0]["decision"]["reasons"]] == ["standing"]
+
+
+def test_each_reason_says_the_version_it_came_from_and_its_check(
+    client: TestClient, rule: dict[str, Any]
+) -> None:
+    """Version 1 is controlled by the rule; version 2 changes the importer and still is. The
+    rule's values are version 1's, which the officer must be able to tell from version 2's."""
+    decide(client, declaration_id="D-1")
+    decide(client, declaration_id="D-1", version=2, importer={"name": "Acme Ltd"})
+
+    (reason, standing) = _read(client, "D-1", OFFICER)["instruction"]["reasons"]
+
+    assert (reason["key"], reason["from_version"]) == (f"rule:{rule['rule_id']}@1", 1)
+    assert (standing["key"], standing["from_version"]) == ("standing:1", 2)
 
 
 def test_what_to_check_is_the_same_whoever_may_read_it(
@@ -220,6 +239,7 @@ def test_a_declaration_nothing_sends_to_control_has_no_inspection(
         "inspection_id": None,
         "owner": None,
         "report_id": None,
+        "declaration_version": None,
     }
 
 
@@ -234,7 +254,11 @@ def test_a_controlled_declaration_waits_as_the_waiting_list_says(
     (item,) = data(waiting)
     assert status["status"] == "waiting"
     assert status["waiting_since"] == item["waiting_since"]
-    assert (status["inspection_id"], status["report_id"]) == (None, None)
+    assert (status["inspection_id"], status["report_id"], status["declaration_version"]) == (
+        None,
+        None,
+        None,
+    )
 
 
 def test_an_inspection_being_drafted_is_named_with_its_status_and_owner(
@@ -257,6 +281,7 @@ def test_an_inspection_being_drafted_is_named_with_its_status_and_owner(
         "inspection_id": inspection["id"],
         "owner": "officer-flo",
         "report_id": None,
+        "declaration_version": 1,
     }
     assert pending.status_code == 200, pending.text
     assert (after_pause["status"], after_pending["status"]) == ("paused", "pending_external")
@@ -278,8 +303,13 @@ def test_a_signed_declaration_names_its_report_and_waits_again_for_a_newer_contr
         "inspection_id": None,
         "owner": None,
         "report_id": report["id"],
+        "declaration_version": 1,
     }
-    assert (again["status"], again["report_id"]) == ("waiting", report["id"])
+    assert (again["status"], again["report_id"], again["declaration_version"]) == (
+        "waiting",
+        report["id"],
+        1,
+    )
 
 
 def test_a_version_only_held_at_the_control_already_reported_does_not_wait_again(

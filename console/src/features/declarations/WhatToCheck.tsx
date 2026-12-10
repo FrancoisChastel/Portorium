@@ -1,6 +1,15 @@
 import { Icon } from '../../components/ui/Icon';
 import { useI18n } from '../../i18n/I18nProvider';
-import { expectationKey, featureKey, outOf100, valueText, type NumberedPoint, type PointsToCheck, type Trigger } from '../../lib/reasons';
+import {
+  earlierVersions,
+  expectationKey,
+  featureKey,
+  outOf100,
+  valueText,
+  type NumberedPoint,
+  type PointsToCheck,
+  type Trigger,
+} from '../../lib/reasons';
 import { useWords } from '../labels/queries';
 import type { Instruction } from './types';
 
@@ -9,7 +18,14 @@ import type { Instruction } from './types';
  * declaration, in plain words first and codes second. Nothing here tells a random check apart:
  * with no point, the officer inspects as usual (ADR 0013).
  */
-export function WhatToCheck({ instruction, check }: { instruction: Instruction | null; check: PointsToCheck }) {
+interface WhatToCheckProps {
+  readonly instruction: Instruction | null;
+  readonly check: PointsToCheck;
+  /** The version of the declaration on the page. */
+  readonly shownVersion: number;
+}
+
+export function WhatToCheck({ instruction, check, shownVersion }: WhatToCheckProps) {
   const { t } = useI18n();
   const words = useWords();
   return (
@@ -24,10 +40,15 @@ export function WhatToCheck({ instruction, check }: { instruction: Instruction |
       ) : (
         <ol role="list" className="check__points">
           {check.points.map((point) => (
-            <PointItem key={point.number} point={point} />
+            <PointItem key={point.number} point={point} shownVersion={shownVersion} />
           ))}
         </ol>
       )}
+      {earlierVersions(check.points, shownVersion).map((version) => (
+        <p key={version} className="check__earlier">
+          {t('check.earlier', { version, shown: shownVersion })}
+        </p>
+      ))}
       {check.standsSince !== null ? (
         <p className="notice notice--info check__note">
           <Icon name="info" />
@@ -46,16 +67,18 @@ export function WhatToCheck({ instruction, check }: { instruction: Instruction |
   );
 }
 
-function PointItem({ point }: { point: NumberedPoint }) {
+function PointItem({ point, shownVersion }: { point: NumberedPoint; shownVersion: number }) {
   const { t } = useI18n();
   const words = useWords();
   const { reason, number } = point;
+  const earlier = reason.from_version !== shownVersion;
   return (
     <li className="point">
       <span className="point__number">
         <span className="visually-hidden">{t('check.point')} </span>
         {number}
       </span>
+      {earlier ? <span className="point__from">{t('check.fromVersion', { version: reason.from_version })}</span> : null}
       {reason.kind === 'rule' ? (
         <div className="point__body">
           <h3 className="point__title">{reason.title}</h3>

@@ -2073,7 +2073,7 @@
           "decisions"
         ],
         "summary": "List Decisions",
-        "description": "Every version's decision for one declaration, newest version first.",
+        "description": "Every version's decision for one declaration, newest version first; none for a\ndeclaration at another office than the caller's.",
         "operationId": "list_decisions_v1_decisions_get",
         "parameters": [
           {
@@ -6227,6 +6227,17 @@
               }
             ],
             "title": "Report Id"
+          },
+          "declaration_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declaration Version"
           }
         },
         "type": "object",
@@ -6235,7 +6246,8 @@
           "waiting_since",
           "inspection_id",
           "owner",
-          "report_id"
+          "report_id",
+          "declaration_version"
         ],
         "title": "DeclarationInspection"
       },
@@ -9016,7 +9028,7 @@
             "$ref": "#/components/schemas/Opening"
           },
           "decision": {
-            "$ref": "#/components/schemas/DecisionInstruction"
+            "$ref": "#/components/schemas/Instruction"
           },
           "draft": {
             "$ref": "#/components/schemas/DraftOut"
@@ -9144,21 +9156,21 @@
             "items": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/RuleReason"
+                  "$ref": "#/components/schemas/SeenRuleReason"
                 },
                 {
-                  "$ref": "#/components/schemas/SignalReason"
+                  "$ref": "#/components/schemas/SeenSignalReason"
                 },
                 {
-                  "$ref": "#/components/schemas/StandingReason"
+                  "$ref": "#/components/schemas/SeenStandingReason"
                 }
               ],
               "discriminator": {
                 "propertyName": "kind",
                 "mapping": {
-                  "rule": "#/components/schemas/RuleReason",
-                  "signal": "#/components/schemas/SignalReason",
-                  "standing": "#/components/schemas/StandingReason"
+                  "rule": "#/components/schemas/SeenRuleReason",
+                  "signal": "#/components/schemas/SeenSignalReason",
+                  "standing": "#/components/schemas/SeenStandingReason"
                 }
               }
             },
@@ -9196,7 +9208,7 @@
           "channel_rank"
         ],
         "title": "Instruction",
-        "description": "What an inspection of the declaration follows (``inspections.instructing.followed``): the\noutcome of its controlling decision, with the reasons of every version and the standing\nlast, as an officer is shown it, whoever reads it."
+        "description": "What an inspection of a declaration follows: its controlling decision's outcome, with the\nreasons of every version, each saying the version it came from, and where the channel stands\nin its policy. The officer view, whoever reads it."
       },
       "Intelligence": {
         "properties": {
@@ -12615,6 +12627,124 @@
           "expected_sequence"
         ],
         "title": "Seen"
+      },
+      "SeenRuleReason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "rule",
+            "title": "Kind",
+            "default": "rule"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "triggers": {
+            "items": {
+              "$ref": "#/components/schemas/Trigger"
+            },
+            "type": "array",
+            "title": "Triggers"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "from_version": {
+            "type": "integer",
+            "title": "From Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rule_id",
+          "version",
+          "title",
+          "triggers",
+          "key",
+          "from_version"
+        ],
+        "title": "SeenRuleReason"
+      },
+      "SeenSignalReason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "signal",
+            "title": "Kind",
+            "default": "signal"
+          },
+          "signal": {
+            "type": "string",
+            "title": "Signal"
+          },
+          "plugin_id": {
+            "type": "string",
+            "title": "Plugin Id"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "from_version": {
+            "type": "integer",
+            "title": "From Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "signal",
+          "plugin_id",
+          "score",
+          "key",
+          "from_version"
+        ],
+        "title": "SeenSignalReason"
+      },
+      "SeenStandingReason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "standing",
+            "title": "Kind",
+            "default": "standing"
+          },
+          "since_version": {
+            "type": "integer",
+            "title": "Since Version"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "from_version": {
+            "type": "integer",
+            "title": "From Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "since_version",
+          "key",
+          "from_version"
+        ],
+        "title": "SeenStandingReason"
       },
       "SegmentOut": {
         "properties": {

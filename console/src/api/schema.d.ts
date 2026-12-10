@@ -692,7 +692,8 @@ export interface paths {
         };
         /**
          * List Decisions
-         * @description Every version's decision for one declaration, newest version first.
+         * @description Every version's decision for one declaration, newest version first; none for a
+         *     declaration at another office than the caller's.
          */
         get: operations["list_decisions_v1_decisions_get"];
         put?: never;
@@ -2034,6 +2035,8 @@ export interface components {
             owner: string | null;
             /** Report Id */
             report_id: string | null;
+            /** Declaration Version */
+            declaration_version: number | null;
         };
         /** DeclarationOut */
         DeclarationOut: {
@@ -2954,7 +2957,7 @@ export interface components {
             /** Active Seconds */
             active_seconds: number;
             opening: components["schemas"]["Opening"];
-            decision: components["schemas"]["DecisionInstruction"];
+            decision: components["schemas"]["Instruction"];
             draft: components["schemas"]["DraftOut"];
             /** Problems */
             problems: components["schemas"]["Problem"][];
@@ -2984,9 +2987,9 @@ export interface components {
         };
         /**
          * Instruction
-         * @description What an inspection of the declaration follows (``inspections.instructing.followed``): the
-         *     outcome of its controlling decision, with the reasons of every version and the standing
-         *     last, as an officer is shown it, whoever reads it.
+         * @description What an inspection of a declaration follows: its controlling decision's outcome, with the
+         *     reasons of every version, each saying the version it came from, and where the channel stands
+         *     in its policy. The officer view, whoever reads it.
          */
         Instruction: {
             /** Id */
@@ -3005,7 +3008,7 @@ export interface components {
             /** Control Type */
             control_type: string;
             /** Reasons */
-            reasons: (components["schemas"]["RuleReason"] | components["schemas"]["SignalReason"] | components["schemas"]["StandingReason"])[];
+            reasons: (components["schemas"]["SeenRuleReason"] | components["schemas"]["SeenSignalReason"] | components["schemas"]["SeenStandingReason"])[];
             /** Services Unavailable */
             services_unavailable: string[];
             channel_rank: components["schemas"]["ChannelRank"] | null;
@@ -4110,6 +4113,58 @@ export interface components {
         Seen: {
             /** Expected Sequence */
             expected_sequence: number;
+        };
+        /** SeenRuleReason */
+        SeenRuleReason: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "rule";
+            /** Rule Id */
+            rule_id: string;
+            /** Version */
+            version: number;
+            /** Title */
+            title: string;
+            /** Triggers */
+            triggers: components["schemas"]["Trigger"][];
+            /** Key */
+            key: string;
+            /** From Version */
+            from_version: number;
+        };
+        /** SeenSignalReason */
+        SeenSignalReason: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "signal";
+            /** Signal */
+            signal: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Score */
+            score: number;
+            /** Key */
+            key: string;
+            /** From Version */
+            from_version: number;
+        };
+        /** SeenStandingReason */
+        SeenStandingReason: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "standing";
+            /** Since Version */
+            since_version: number;
+            /** Key */
+            key: string;
+            /** From Version */
+            from_version: number;
         };
         /** SegmentOut */
         SegmentOut: {
