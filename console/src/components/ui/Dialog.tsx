@@ -4,6 +4,11 @@ interface DialogProps {
   readonly open: boolean;
   /** Called once the dialog has closed: by its own buttons, by Escape, or by a click outside. */
   readonly onClose: () => void;
+  /**
+   * Whether the focus goes back where it was when the dialog closes. A dialog that closes to go
+   * to another page says no: that page's heading takes the focus instead.
+   */
+  readonly restoreFocus?: () => boolean;
   readonly labelledBy: string;
   readonly describedBy?: string;
   readonly className?: string;
@@ -16,11 +21,15 @@ interface DialogProps {
  * back where it was when it closes. Its content is rendered only while it is open, so it starts
  * afresh each time.
  */
-export function Dialog({ open, onClose, labelledBy, describedBy, className, children }: DialogProps) {
+export function Dialog({ open, onClose, restoreFocus, labelledBy, describedBy, className, children }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const closed = useRef(onClose);
   closed.current = onClose;
+  const restoring = useRef(restoreFocus);
+  restoring.current = restoreFocus;
+  /** Set while the dialog closes because its owner asked: the owner knows already. */
+  const closingOnRequest = useRef(false);
 
   useEffect(() => {
     const element = dialog.current;
@@ -32,7 +41,9 @@ export function Dialog({ open, onClose, labelledBy, describedBy, className, chil
       element.showModal();
       element.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     } else if (!open && element.open) {
+      closingOnRequest.current = true;
       element.close();
+      closingOnRequest.current = false;
     }
   }, [open]);
 
@@ -42,8 +53,11 @@ export function Dialog({ open, onClose, labelledBy, describedBy, className, chil
       return undefined;
     }
     const onClosed = () => {
-      closed.current();
-      if (returnTo.current?.isConnected) {
+      if (!closingOnRequest.current) {
+        closed.current();
+      }
+      const restore = restoring.current?.() ?? true;
+      if (restore && returnTo.current?.isConnected) {
         returnTo.current.focus();
       }
     };

@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Dialog } from '../../components/ui/Dialog';
 import { ChannelMark } from '../../components/ui/ChannelMark';
@@ -24,9 +24,27 @@ interface CommandPaletteProps {
 
 /** Find a declaration by its number, keyboard first, and peek at it without leaving the page. */
 export function CommandPalette({ open, initial, onClose }: CommandPaletteProps) {
+  const navigate = useNavigate();
+  // Opening a declaration leaves the page: its heading takes the focus, not the search button.
+  const leaving = useRef(false);
+  const go = (declarationId: string) => {
+    leaving.current = true;
+    onClose();
+    void navigate(declarationPath(declarationId));
+  };
   return (
-    <Dialog open={open} onClose={onClose} labelledBy="palette-title" className="palette">
-      <PaletteBody initial={initial} close={onClose} />
+    <Dialog
+      open={open}
+      onClose={onClose}
+      restoreFocus={() => {
+        const back = !leaving.current;
+        leaving.current = false;
+        return back;
+      }}
+      labelledBy="palette-title"
+      className="palette"
+    >
+      <PaletteBody initial={initial} go={go} />
     </Dialog>
   );
 }
@@ -35,10 +53,9 @@ function optionId(declarationId: string): string {
   return `found-${declarationId}`;
 }
 
-function PaletteBody({ initial, close }: { initial: string; close: () => void }) {
+function PaletteBody({ initial, go }: { initial: string; go: (declarationId: string) => void }) {
   const { t, tp } = useI18n();
   const words = useWords();
-  const navigate = useNavigate();
   const [text, setText] = useState(initial);
   const [chosen, setChosen] = useState<string | null>(null);
   const typed = useDebounced(text.trim(), TYPING_PAUSE_MS);
@@ -46,13 +63,11 @@ function PaletteBody({ initial, close }: { initial: string; close: () => void })
   const search = useDeclarationSearch(valid ? typed : '');
   const items = valid && typed !== '' ? (search.data?.items ?? []) : [];
   const total = search.data?.total ?? items.length;
+  // While what is typed and what is shown differ, the results shown are the last query's: they
+  // stay in view, but are neither announced nor opened.
+  const settling = valid && (text.trim() !== typed || search.isPlaceholderData || (search.isPending && typed !== ''));
   const active = items.find((item) => item.declaration_id === chosen) ?? items[0] ?? null;
   const peeked = useDebounced(active?.declaration_id ?? null, PEEK_PAUSE_MS);
-
-  const go = (declarationId: string) => {
-    close();
-    void navigate(declarationPath(declarationId));
-  };
 
   const move = (step: number) => {
     if (items.length === 0) {
@@ -64,12 +79,17 @@ function PaletteBody({ initial, close }: { initial: string; close: () => void })
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       move(event.key === 'ArrowDown' ? 1 : -1);
-    } else if (event.key === 'Enter' && active) {
+    } else if (event.key === 'Enter') {
       event.preventDefault();
-      go(active.declaration_id);
+      if (active && !settling) {
+        go(active.declaration_id);
+      }
     }
   };
 
@@ -101,7 +121,7 @@ function PaletteBody({ initial, close }: { initial: string; close: () => void })
     if (search.isError) {
       return t(problemKey(search.error));
     }
-    if (search.isPending) {
+    if (settling) {
       return t('search.searching');
     }
     if (items.length === 0) {
@@ -148,6 +168,7 @@ function PaletteBody({ initial, close }: { initial: string; close: () => void })
             id="palette-results"
             role="listbox"
             aria-label={t('search.results')}
+            aria-busy={settling}
             tabIndex={-1}
             onClick={onPick}
             onMouseMove={onPoint}

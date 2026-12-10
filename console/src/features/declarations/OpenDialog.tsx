@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiProblem } from '../../api/problems';
 import { Dialog } from '../../components/ui/Dialog';
@@ -42,16 +42,41 @@ interface OpenDialogProps {
  * another reason written down.
  */
 export function OpenDialog({ open, onClose, decisionId, declarationId }: OpenDialogProps) {
+  const navigate = useNavigate();
+  // Once opened, the inspection's page takes the focus, not the button that opened the dialog.
+  const leaving = useRef(false);
+  const opened = (inspectionId: string) => {
+    leaving.current = true;
+    onClose();
+    void navigate(`/inspections/${inspectionId}`);
+  };
   return (
-    <Dialog open={open} onClose={onClose} labelledBy="open-title" describedBy="open-lede" className="open-dialog">
-      <OpenForm decisionId={decisionId} declarationId={declarationId} close={onClose} />
+    <Dialog
+      open={open}
+      onClose={onClose}
+      restoreFocus={() => {
+        const back = !leaving.current;
+        leaving.current = false;
+        return back;
+      }}
+      labelledBy="open-title"
+      describedBy="open-lede"
+      className="open-dialog"
+    >
+      <OpenForm decisionId={decisionId} declarationId={declarationId} close={onClose} opened={opened} />
     </Dialog>
   );
 }
 
-function OpenForm({ decisionId, declarationId, close }: { decisionId: string; declarationId: string; close: () => void }) {
+interface OpenFormProps {
+  readonly decisionId: string;
+  readonly declarationId: string;
+  readonly close: () => void;
+  readonly opened: (inspectionId: string) => void;
+}
+
+function OpenForm({ decisionId, declarationId, close, opened }: OpenFormProps) {
   const t = useT();
-  const navigate = useNavigate();
   const opening = useOpenInspection();
   const [reason, setReason] = useState<OpeningReason | null>(null);
   const [note, setNote] = useState('');
@@ -67,12 +92,7 @@ function OpenForm({ decisionId, declarationId, close }: { decisionId: string; de
     }
     opening.mutate(
       { decisionId, reason, note: note.trim() === '' ? null : note.trim() },
-      {
-        onSuccess: (inspection) => {
-          close();
-          void navigate(`/inspections/${inspection.id}`);
-        },
-      },
+      { onSuccess: (inspection) => opened(inspection.id) },
     );
   };
 

@@ -6,7 +6,10 @@ export function isIdentifierPrefix(text: string): boolean {
   return IDENTIFIER.test(text);
 }
 
-/** The console's address of a declaration. Its number holds only characters safe in a path. */
+/**
+ * The console's address of a declaration, its number encoded whole: a number may hold `/`, and a
+ * part such as `..` must not be read as a step in the path.
+ */
 export function declarationPath(id: string): string {
-  return `/declarations/${id}`;
+  return `/declarations/${encodeURIComponent(id)}`;
 }

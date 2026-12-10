@@ -9,7 +9,9 @@ describe('declaration numbers', () => {
     expect(['', ' DEV', 'DEV 1', '-1', '%', 'x'.repeat(65)].filter(isIdentifierPrefix)).toEqual([]);
   });
 
-  it('give the address of the declaration page, slashes included', () => {
-    expect(declarationPath('NBO/2026/17')).toBe('/declarations/NBO/2026/17');
+  it('give the address of the declaration page, encoded whole', () => {
+    expect(declarationPath('NBO/2026/17')).toBe('/declarations/NBO%2F2026%2F17');
+    expect(declarationPath('A/../B')).toBe('/declarations/A%2F..%2FB');
+    expect(declarationPath('DEV-2026-000301')).toBe('/declarations/DEV-2026-000301');
   });
 });

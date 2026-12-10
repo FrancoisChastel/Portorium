@@ -210,12 +210,15 @@ describe('the declaration page, for an officer', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No declaration has this number');
   });
 
-  it('reads a number with slashes', async () => {
-    const fake = fakeApi({ 'GET /v1/declarations/NBO%2F2026%2F17': ok(declarationOut({ declaration_id: 'NBO/2026/17' })) });
-    renderAt('/declarations/NBO/2026/17', { api: fake, session: OFFICER });
+  it.each(['/declarations/NBO/2026/17', '/declarations/NBO%2F2026%2F17'])(
+    'reads a number with slashes, at %s',
+    async (path) => {
+      const fake = fakeApi({ 'GET /v1/declarations/NBO%2F2026%2F17': ok(declarationOut({ declaration_id: 'NBO/2026/17' })) });
+      renderAt(path, { api: fake, session: OFFICER });
 
-    expect(await screen.findByRole('heading', { level: 1, name: /NBO\/2026\/17/ })).toBeInTheDocument();
-  });
+      expect(await screen.findByRole('heading', { level: 1, name: /NBO\/2026\/17/ })).toBeInTheDocument();
+    },
+  );
 
   it('is in French, with customs words, for a French reader', async () => {
     renderAt(PATH, { api: api(declarationOut()), session: OFFICER, lang: 'fr' });

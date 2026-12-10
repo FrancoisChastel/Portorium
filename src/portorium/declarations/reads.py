@@ -33,7 +33,9 @@ class Search:
 
 def identifier_starts_with(prefix: str) -> ColumnElement[bool]:
     """The decision's declaration identifier starts with ``prefix``, in any case. The pattern is
-    a constant, so PostgreSQL serves it from the index on ``lower(declaration_id)``."""
+    the prefix with its wildcards escaped and ``%`` after it, which PostgreSQL serves from the
+    index on ``lower(declaration_id)`` when it plans with the value (migration 0009). Identifiers
+    are ASCII, so Python's lower case and the database's agree."""
     escaped = prefix.lower().replace("%", f"{_ESCAPE}%").replace("_", f"{_ESCAPE}_")
     return func.lower(Decision.declaration_id).like(f"{escaped}%", escape=_ESCAPE)
 

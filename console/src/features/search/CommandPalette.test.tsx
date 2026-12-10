@@ -84,6 +84,23 @@ describe('the search for declarations', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('does not open a result of an earlier search while the new one is on its way', async () => {
+    const { router } = renderAt('/findings', { api: api(), session: OFFICER });
+    const dialog = await openWithShortcut();
+    const field = within(dialog).getByRole('combobox');
+    await userEvent.type(field, 'DEV');
+    await within(dialog).findAllByRole('option');
+
+    await userEvent.type(field, '-2026-000302{Enter}');
+
+    expect(within(dialog).getByRole('listbox')).toHaveAttribute('aria-busy', 'true');
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Searching…');
+    expect(router.state.location.pathname).toBe('/findings');
+    await within(dialog).findByText('1 declaration found.');
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByRole('heading', { level: 1, name: /DEV-2026-000302/ })).toBeInTheDocument();
+  });
+
   it('says what a number may hold, and asks nothing for what cannot be one', async () => {
     const fake = api();
     renderAt('/findings', { api: fake, session: OFFICER });
