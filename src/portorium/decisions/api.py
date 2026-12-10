@@ -64,8 +64,9 @@ def list_decisions(
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=MAX_LIST)] = MAX_LIST,
 ) -> Envelope[list[DecisionView]]:
-    """Every version's decision for one declaration, newest version first."""
-    decisions = service.list_for_declaration(session, declaration_id, limit)
+    """Every version's decision for one declaration, newest version first; none for a
+    declaration at another office than the caller's."""
+    decisions = service.list_for_declaration(session, declaration_id, limit, principal.office)
     return Envelope(data=[decision_view(session, decision, principal) for decision in decisions])
 
 
@@ -73,7 +74,7 @@ def list_decisions(
 def get_decision(
     decision_id: DecisionId, principal: Reader, session: SessionDep
 ) -> Envelope[DecisionView]:
-    decision = service.get_decision(session, decision_id)
+    decision = service.get_decision(session, decision_id, principal.office)
     return Envelope(data=decision_view(session, decision, principal))
 
 
@@ -81,7 +82,7 @@ def get_decision(
 def verify(
     decision_id: DecisionId, principal: Verifier, session: SessionDep, context: ContextDep
 ) -> Envelope[VerificationOut]:
-    decision = service.get_decision(session, decision_id)
+    decision = service.get_decision(session, decision_id, principal.office)
     settings = context.settings
     outcome = verify_decision(
         session, decision, settings.sampling_seed_bytes, settings.sampling_seed_id

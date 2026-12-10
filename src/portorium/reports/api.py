@@ -161,7 +161,7 @@ def reports_of_decision(
     decision_id: Id, principal: Reader, session: SessionDep
 ) -> Envelope[list[ReportSummary]]:
     """The reports of the declaration this decision is about, whatever its version."""
-    decision = get_decision(session, decision_id)
+    decision = get_decision(session, decision_id, principal.office)
     rows = reads.reports_of(session, decision.declaration_id, principal.office)
     return Envelope(data=_summaries(rows, principal))
 

@@ -476,6 +476,12 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 
 ### Changed
 
+- **Decisions are office-scoped.** A token that names an office reads, lists and verifies only
+  the decisions of declarations at that office (`GET /v1/decisions/{id}`,
+  `GET /v1/decisions?declaration_id=`, `POST /v1/decisions/{id}/verify`,
+  `GET /v1/decisions/{id}/reports`): another office's decision is `404 not_found`, and the list
+  of another office's declaration is empty. Before, an officer at one office read another
+  office's outcomes and reasons there.
 - **A declaration is at the office of its latest version, on every route.** The waiting list,
   "start next" and direct opening now follow the rule that reading and searching declarations
   follow: an amendment that names another office moves the declaration there, where it waits in

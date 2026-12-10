@@ -90,7 +90,8 @@ def test_an_officer_scoped_to_another_office_does_not_reach_the_report(
     read = _get(client, report, ELSEWHERE)
     verified = client.post(f"/v1/reports/{report['id']}/verify", headers=ELSEWHERE)
 
-    assert (data(listed), data(by_decision)) == ([], [])
+    assert data(listed) == []
+    assert (by_decision.status_code, error(by_decision)["code"]) == (404, "not_found")
     assert (read.status_code, verified.status_code) == (404, 404)
 
 

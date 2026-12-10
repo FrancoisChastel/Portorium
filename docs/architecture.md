@@ -226,6 +226,12 @@ that returns a decision (creating, reading and listing decisions, and reading a 
 whatever other roles they hold. Otherwise
 `decisions:inspect` gives the full view, and `decisions:read` alone the summary.
 
+Decisions are read where their declaration is. A caller whose token names an office reads,
+lists and verifies only the decisions of the declarations at that office, those whose latest
+version was lodged there ([Security model](#security-model)): another office's decision is
+`404 not_found`, and listing another office's declaration's decisions gives none, as for a
+declaration that does not exist.
+
 - **A connector** can submit any declaration it likes. It learns the outcome, not which rule fired
   or the draw; for a declaration nothing else raises, though, the outcome follows the draw, so
   connector accounts are kept to machines ([ADR 0014](adr/0014-officer-accounts-cannot-reveal-the-draw.md)).
