@@ -69,8 +69,12 @@ def _recompute(session: Session, decision: Decision, seed: bytes) -> DecisionRes
         stored = DecisionResult.model_validate(decision.result)
     except (ValidationError, AttributeError, TypeError):
         raise _InputsUnavailable from None
+    standing = stored.standing
+    if standing is not None and not document.knows(standing.channel, standing.control_type):
+        # The service holds only at codes of the decision's own policy: this cannot be applied.
+        raise _InputsUnavailable
     result = decide(declaration, rules, stored.signals, document, seed, decision.seed_id)
-    return hold(result, stored.standing, document)
+    return hold(result, standing, document)
 
 
 def _result_differences(decision: Decision, recomputed: DecisionResult) -> list[Difference]:

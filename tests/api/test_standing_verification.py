@@ -7,10 +7,12 @@ is also derived again from the declaration's lower versions; differences are nam
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from portorium.decisions.orm import Decision
@@ -80,3 +82,21 @@ def test_a_standing_whose_lower_versions_cannot_be_read_is_reported(
     verification = verify(client, second["id"])
 
     assert "standing.inputs" in fields(verification)
+
+
+def test_a_stored_standing_whose_code_the_policy_lacks_is_a_mismatch_not_an_error(
+    client: TestClient, db: Session, amended: tuple[dict[str, Any], dict[str, Any]]
+) -> None:
+    _, second = amended
+    result = copy.deepcopy(second["result"])
+    result["standing"]["channel"] = "bogus"
+    with tampering(db):
+        db.execute(update(Decision).where(Decision.id == second["id"]).values(result=result))
+
+    verification = verify(client, second["id"])
+
+    assert verification["status"] == "mismatch"
+    assert {"inputs", "standing.channel", "audit.result_sha256"} <= fields(verification)
+    assert {"field": "standing.channel", "stored": "bogus", "recomputed": "red"} in verification[
+        "differences"
+    ]
