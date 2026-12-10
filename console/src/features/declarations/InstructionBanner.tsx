@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ChannelMark } from '../../components/ui/ChannelMark';
 import { Icon } from '../../components/ui/Icon';
+import type { MessageKey } from '../../i18n/catalogue';
 import { useI18n } from '../../i18n/I18nProvider';
 import { toneOf } from '../../lib/channels';
 import { useWords } from '../labels/queries';
@@ -11,7 +12,16 @@ import type { Instruction } from './types';
  * the deployment's words, the channel and the control beneath it, and the one action of the
  * screen.
  */
-export function InstructionBanner({ instruction, points, action }: { instruction: Instruction; points: number; action: ReactNode }) {
+interface InstructionBannerProps {
+  readonly instruction: Instruction;
+  readonly points: number;
+  readonly action: ReactNode;
+  /** What the banner is: what to do for an officer, what was asked once the report is signed,
+   * and the outcome for anyone who does not inspect. */
+  readonly label: MessageKey;
+}
+
+export function InstructionBanner({ instruction, points, action, label }: InstructionBannerProps) {
   const { t, tp } = useI18n();
   const words = useWords();
   const tone = toneOf(instruction.channel_rank);
@@ -22,7 +32,7 @@ export function InstructionBanner({ instruction, points, action }: { instruction
         <Icon name={releases ? 'check' : 'shield'} />
       </span>
       <div className="instruction__text">
-        <p className="label">{t('instruction.label')}</p>
+        <p className="label">{t(label)}</p>
         <h2 className="instruction__do" id="instruction-heading">
           {words.headline(instruction.channel, instruction.control_type, instruction.channel_rank)}
         </h2>

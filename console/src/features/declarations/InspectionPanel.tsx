@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useCan, useSignedIn } from '../../auth/SessionProvider';
 import { Icon } from '../../components/ui/Icon';
 import { InspectionStatus } from '../../components/ui/InspectionStatus';
@@ -8,6 +8,7 @@ import { Waited } from '../../components/ui/Waited';
 import { formatDateTime } from '../../i18n/catalogue';
 import { useI18n } from '../../i18n/I18nProvider';
 import { nameOf } from '../people';
+import { cameFromWaitingList } from './arrival';
 import { OpenDialog } from './OpenDialog';
 import { useResumeInspection } from './queries';
 import type { DeclarationInspection, DeclarationRead } from './types';
@@ -76,9 +77,12 @@ export function InspectionPanel({ inspection }: { inspection: DeclarationInspect
           {t('inspection.report')} <code>{inspection.report_id}</code>
         </p>
       ) : null}
-      {canRecord && (inspection.status === 'waiting' || inspection.status === 'none') ? (
-        <p className="inspection__hint">{t('inspection.directHint')}</p>
+      {canRecord && inspection.status === 'waiting' ? (
+        <p className="inspection__hint">
+          {t('inspection.directHint')} <Link to="/">{t('inspection.backToStartNext')}</Link>
+        </p>
       ) : null}
+      {canRecord && inspection.status === 'none' ? <p className="inspection__hint">{t('inspection.noneHint')}</p> : null}
     </section>
   );
 }
@@ -86,13 +90,16 @@ export function InspectionPanel({ inspection }: { inspection: DeclarationInspect
 /**
  * The officer's one action on a declaration, in the instruction: inspect it (with a reason, as it
  * is not "start next"), continue their inspection, or resume it. Nothing for anyone else, nor on
- * someone else's inspection.
+ * someone else's inspection. Inspecting it now is the page's main action only for a declaration
+ * that waits and that the person looked up; for one nothing sends to control, or one picked from
+ * the waiting list, whose oldest "start next" serves, it is a lesser one.
  */
 export function InspectionAction({ read }: { read: DeclarationRead }) {
   const { t } = useI18n();
   const { subject } = useSignedIn();
   const canRecord = useCan('outcomes:record');
   const navigate = useNavigate();
+  const location = useLocation();
   const resume = useResumeInspection();
   const [opening, setOpening] = useState(false);
   const inspection = read.inspection;
@@ -104,9 +111,14 @@ export function InspectionAction({ read }: { read: DeclarationRead }) {
   const mine = inspection.owner === subject;
 
   if (status === 'waiting' || status === 'none') {
+    const main = status === 'waiting' && !cameFromWaitingList(location.state);
     return (
       <>
-        <button type="button" className="button button--primary" onClick={() => setOpening(true)}>
+        <button
+          type="button"
+          className={main ? 'button button--primary' : 'button button--secondary'}
+          onClick={() => setOpening(true)}
+        >
           {t('action.inspect')}
           <Icon name="arrowRight" />
         </button>

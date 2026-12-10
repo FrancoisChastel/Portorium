@@ -524,5 +524,9 @@
   "details.outcome.notRaised": "Its own outcome; the control given to version {version} also stands.",
   "check.ruleFired": "Another rule, {rule}, fired on this declaration.",
   "check.ruleNotFired": "Another rule, {rule}, did not fire on this declaration.",
-  "declaration.origin.none": "Not declared for the whole declaration: see each line."
+  "declaration.origin.none": "Not declared for the whole declaration: see each line.",
+  "instruction.outcome": "Outcome",
+  "instruction.asked": "What was asked",
+  "inspection.noneHint": "No control was asked for. If you inspect it anyway, you will be asked why.",
+  "inspection.backToStartNext": "Back to Start next"
 }

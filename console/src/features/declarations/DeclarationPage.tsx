@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router';
 import { ApiProblem } from '../../api/problems';
 import { PageHeading } from '../../components/ui/PageHeading';
 import { Loading, ProblemView } from '../../components/ui/StateViews';
-import { formatDateTime, isMessageKey } from '../../i18n/catalogue';
+import { formatDateTime, isMessageKey, type MessageKey } from '../../i18n/catalogue';
 import { useI18n } from '../../i18n/I18nProvider';
 import { snapshotOf, type Snapshot } from '../../lib/declaration';
 import { marksOf, pointsToCheck } from '../../lib/reasons';
@@ -68,6 +68,14 @@ function Crumbs({ id }: { id: string }) {
   );
 }
 
+/** What the banner is to this reader: what to do, what was asked once done, or the outcome. */
+function bannerLabel(read: DeclarationRead): MessageKey {
+  if (read.view !== 'officer') {
+    return 'instruction.outcome';
+  }
+  return read.inspection?.status === 'signed' ? 'instruction.asked' : 'instruction.label';
+}
+
 function DeclarationView({ read, snapshot }: { read: DeclarationRead; snapshot: Snapshot }) {
   const { t, tp, lang } = useI18n();
   const check = pointsToCheck(read.instruction?.reasons ?? []);
@@ -98,7 +106,12 @@ function DeclarationView({ read, snapshot }: { read: DeclarationRead; snapshot: 
         </p>
       </header>
       {read.instruction ? (
-        <InstructionBanner instruction={read.instruction} points={check.points.length} action={<InspectionAction read={read} />} />
+        <InstructionBanner
+          instruction={read.instruction}
+          points={check.points.length}
+          action={<InspectionAction read={read} />}
+          label={bannerLabel(read)}
+        />
       ) : null}
       <div className="declaration-layout">
         <div className="declaration-layout__side">

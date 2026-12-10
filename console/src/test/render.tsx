@@ -60,8 +60,11 @@ interface RenderOptions {
   readonly lang?: Lang;
 }
 
-/** The whole console at `path`, signed in as `session`, talking to the fake API. */
-export function renderAt(path: string, { api, session: signedIn = ADMIN_B, lang = 'en' }: RenderOptions) {
+/** The whole console at `path` (with a navigation `state` if given), signed in, talking to the fake API. */
+export function renderAt(
+  path: string | { readonly pathname: string; readonly state: unknown },
+  { api, session: signedIn = ADMIN_B, lang = 'en' }: RenderOptions,
+) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const result = render(

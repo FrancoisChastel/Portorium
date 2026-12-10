@@ -524,5 +524,9 @@
   "details.outcome.notRaised": "Son propre résultat ; le contrôle donné à la version {version} est aussi maintenu.",
   "check.ruleFired": "Une autre règle, {rule}, s'est déclenchée sur cette déclaration.",
   "check.ruleNotFired": "Une autre règle, {rule}, ne s'est pas déclenchée sur cette déclaration.",
-  "declaration.origin.none": "Non déclaré pour l'ensemble : voir chaque article."
+  "declaration.origin.none": "Non déclaré pour l'ensemble : voir chaque article.",
+  "instruction.outcome": "Résultat",
+  "instruction.asked": "Ce qui était demandé",
+  "inspection.noneHint": "Aucun contrôle n'a été demandé. Si vous la contrôlez quand même, il vous sera demandé pourquoi.",
+  "inspection.backToStartNext": "Revenir à « Commencer la suivante »"
 }

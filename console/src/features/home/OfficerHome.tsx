@@ -11,6 +11,7 @@ import { Waited } from '../../components/ui/Waited';
 import type { MessageKey } from '../../i18n/catalogue';
 import { useI18n } from '../../i18n/I18nProvider';
 import { declarationPath } from '../../lib/identifiers';
+import { FROM_WAITING_LIST } from '../declarations/arrival';
 import { useWords } from '../labels/queries';
 import { useOpenSearch } from '../search/SearchProvider';
 import { useMyDrafts, useStartNext, useWaiting } from './queries';
@@ -111,7 +112,7 @@ function WaitingList() {
         <ol className="worklist__rows" aria-labelledby="waiting-heading">
           {items.map((item) => (
             <li key={item.declaration_id}>
-              <Link className="work-row" to={declarationPath(item.declaration_id)}>
+              <Link className="work-row" to={declarationPath(item.declaration_id)} state={FROM_WAITING_LIST}>
                 <span className="work-row__do">
                   <span className="work-row__verb">{words.headline(item.channel, item.control_type, item.channel_rank)}</span>
                   <ChannelMark rank={item.channel_rank} name={words.channel(item.channel).name} />

@@ -200,6 +200,46 @@ describe('the declaration page, for an officer', () => {
     expect(form).toHaveTextContent('INV-302');
   });
 
+  it('makes inspecting a declaration the officer looked up the main action', async () => {
+    render(declarationOut());
+
+    expect(await screen.findByRole('button', { name: 'Inspect this declaration' })).toHaveClass('button--primary');
+    expect(screen.getByRole('region', { name: 'Inspection' })).toHaveTextContent('serves the oldest declaration first');
+  });
+
+  it('keeps "start next" first for a declaration picked from the waiting list', async () => {
+    renderAt({ pathname: PATH, state: { via: 'waiting-list' } }, { api: api(declarationOut()), session: OFFICER });
+
+    expect(await screen.findByRole('button', { name: 'Inspect this declaration' })).toHaveClass('button--secondary');
+    expect(screen.getByRole('link', { name: 'Back to Start next' })).toHaveAttribute('href', '/');
+  });
+
+  it('does not press an inspection where the instruction is to release the goods', async () => {
+    const read = declarationOut({
+      instruction: instruction({ channel: 'green', control_type: 'none', channel_rank: RANKS.green, reasons: [] }),
+      inspection: { status: 'none', waiting_since: null, inspection_id: null, owner: null, report_id: null, declaration_version: null },
+    });
+    render(read);
+
+    const banner = await screen.findByRole('region', { name: 'Release the goods without inspection' });
+    expect(within(banner).getByRole('button', { name: 'Inspect this declaration' })).toHaveClass('button--secondary');
+    const panel = screen.getByRole('region', { name: 'Inspection' });
+    expect(panel).toHaveTextContent('If you inspect it anyway, you will be asked why.');
+    expect(panel).not.toHaveTextContent('Start next');
+  });
+
+  it('says what was asked, not what to do, once the report is signed', async () => {
+    const read = declarationOut({
+      inspection: { status: 'signed', waiting_since: null, inspection_id: null, owner: null, report_id: 'report-1', declaration_version: 1 },
+    });
+    render(read);
+
+    const banner = await screen.findByRole('region', { name: 'Check the declaration against its supporting documents' });
+    expect(banner).toHaveTextContent('What was asked');
+    expect(banner).not.toHaveTextContent('What to do');
+    expect(within(banner).queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('opens the declaration directly only with a reason, and lands on the inspection', async () => {
     const opened = { id: 'inspection-9' };
     const { fake, router } = render(declarationOut(), OFFICER, {
@@ -357,6 +397,9 @@ describe('the declaration page, for an auditor', () => {
     expect(details).toHaveTextContent('Valuation check');
     expect(details).toHaveTextContent('no answer (timeout)');
     expect(screen.queryByRole('button', { name: 'Inspect this declaration' })).not.toBeInTheDocument();
+    const banner = screen.getByRole('region', { name: 'Check the declaration against its supporting documents' });
+    expect(banner).toHaveTextContent('Outcome');
+    expect(banner).not.toHaveTextContent('What to do');
   });
 });
 
