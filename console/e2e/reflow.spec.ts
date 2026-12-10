@@ -9,7 +9,10 @@ async function expectNoSideways(page: Page, what: string) {
   await page.evaluate(() => document.fonts.ready);
   const overflow = await page.evaluate(() => {
     const root = document.documentElement;
-    const dialogs = [...document.querySelectorAll('dialog[open]')].map((dialog) => dialog.scrollWidth - dialog.clientWidth);
+    const dialogs = Array.from(
+      document.querySelectorAll<HTMLDialogElement>('dialog[open]'),
+      (dialog) => dialog.scrollWidth - dialog.clientWidth,
+    );
     return Math.max(root.scrollWidth - root.clientWidth, ...dialogs, 0);
   });
   expect(overflow, what).toBe(0);
