@@ -419,10 +419,12 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 
 - **Upgrade note: versions of a declaration are decided in order.** `POST /v1/decisions` refuses
   a version lower than the highest one already decided with `409 version_out_of_order`, whose
-  `details.highest_version` names it, before any plugin is called. A version already decided is
-  still answered from what was stored, whatever came after it. A connector that sends amendments
-  out of order, or replays an older version with new content, must send each amendment with a
-  version higher than the last one decided. Decisions are taken one at a time under the audit
+  `details.highest_version` names it, before any plugin is called. The refusal is terminal: that
+  version can never be decided, so a connector drops it rather than retrying, and sends each
+  amendment with a version higher than the last one decided. A version already decided is still
+  answered from what was stored, whatever came after it, including a retry that arrives while
+  later versions are being decided; the same version with other content is still
+  `409 declaration_conflict`, as before. Decisions are taken one at a time under the audit
   chain's lock, which they now take before reading the declaration's lower versions.
 - **Upgrade note: the engine version is `0.2.0.dev0`.** The package version, which every decision
   records as `engine_version`, moves from 0.1.0 before any decision with a standing is stored, so

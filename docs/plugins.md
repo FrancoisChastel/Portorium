@@ -432,6 +432,14 @@ in the identity provider, translates each lodged declaration into the canonical 
 `POST /v1/decisions`. That call is idempotent: sending the same declaration version twice returns
 the stored decision, and an amendment must carry a higher `version`.
 
+Versions are decided in order ([ADR 0015](adr/0015-a-control-once-ordered-stands.md)). A version
+lower than the highest one already decided is refused with `409 version_out_of_order`, whose
+`details.highest_version` names it. **The refusal is terminal:** that version can never be decided,
+whatever is retried, so drop it, record why, and do not retry it. Lodge the change as a version
+higher than `highest_version` if it still applies. A retry of a version already decided is always
+answered from what was stored, even if higher versions were decided since; the same version with
+other content is `409 declaration_conflict`.
+
 A connector receives the **summary** view of a decision: the channel and the control type, not the
 reasons. It can submit any declaration it likes, so showing it the rule hits and the random draw
 would let it map the rules and the control group.
