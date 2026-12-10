@@ -305,7 +305,7 @@ def _store(
     session: Session, decision: Decision, declaration: Declaration, policy: PolicyDocument
 ) -> tuple[Decision, bool]:
     """Insert the decision, its audit entry and its index rows together, under the chain's lock
-    that ``held`` took.
+    that ``create_decision`` took.
 
     If another request decided the same declaration version first, the
     unique constraint rejects this insert; that request's decision is the
@@ -375,6 +375,12 @@ def create_decision(
         settings.sampling_seed_bytes,
         settings.sampling_seed_id,
     )
+    # The chain's lock is held from here to the commit. Another request may have decided this
+    # version, or a higher one, while plugins answered: a version decided is a replay first.
+    audit.lock(session)
+    existing = find_decision(session, declaration.declaration_id, declaration.version)
+    if existing is not None:
+        return _replayed(existing, declaration), False
     result = held(session, declaration.declaration_id, declaration.version, result, document)
     decision = _new_decision(
         declaration, snapshot, policy_version, rules, calls, result, actor, decided_at

@@ -2,8 +2,9 @@
 
 Versions are decided in order: a version lower than one already decided is refused, so the lower
 versions of a decided version never change, and verification can derive its standing again from
-them. ``held`` takes the audit chain's lock first and keeps it to the commit, so the decisions of
-one declaration are taken one after the other: each reads every version decided before it.
+them. The caller takes the audit chain's lock (``audit.lock``) before ``held`` and keeps it to the
+commit, so the decisions of one declaration are taken one after the other: each reads every
+version decided before it.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from portorium.audit import service as audit
 from portorium.decisions.engine import DecisionResult, hold
 from portorium.decisions.orm import Decision
 from portorium.decisions.policy import Outcome, PolicyDocument
@@ -95,10 +95,10 @@ def held(
 ) -> DecisionResult:
     """``result``, held at the standing of the declaration's lower versions.
 
-    The chain's lock is taken first and kept until the caller commits, and versions are checked to
-    be in order under it again: another version may have been decided while plugins answered.
+    The caller holds the chain's lock until it commits, and has found under it that ``version`` is
+    not decided yet. Versions are checked to be in order again: a higher version may have been
+    decided while plugins answered.
     """
-    audit.lock(session)
     ensure_in_order(session, declaration_id, version)
     try:
         standing = standing_for(session, declaration_id, version, policy)
