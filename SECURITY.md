@@ -89,7 +89,9 @@ these does not hold is a valid vulnerability.
   for the console's development sign-in page. The route exists only when
   `PORTORIUM_DEV_SIGN_IN=true`, `PORTORIUM_ENV=development` and `PORTORIUM_AUTH_MODE=dev` are all
   set, the service logs a warning at startup when it does, and production refuses
-  `PORTORIUM_DEV_SIGN_IN=true`. Never enable it on a service that someone else can reach.
+  `PORTORIUM_DEV_SIGN_IN=true`. Never enable it on a service that someone else can reach. Like
+  `portorium dev-token`, it refuses roles that may not be held together (`403 role_conflict`,
+  ADR 0014) rather than hand out a token every route would refuse.
 - `GET /v1/console/config` needs no token. It tells the console whether development sign-in is
   offered, and nothing else.
 

@@ -54,7 +54,8 @@ to review without a reset:
 ```
 
 The development sign-in route, `POST /v1/dev/sign-in`, hands out a token for any role without a
-password. It exists only when `PORTORIUM_DEV_SIGN_IN=true` is set in development with
+password, but refuses roles that may not be held together, as every other route would
+(`403 role_conflict`, ADR 0014): the officer's role with any other. It exists only when `PORTORIUM_DEV_SIGN_IN=true` is set in development with
 `PORTORIUM_AUTH_MODE=dev`; only `make dev` and the end-to-end tests set it, the API logs a warning
 when it is on, and production refuses it. The console asks `GET /v1/console/config` whether it is
 offered.

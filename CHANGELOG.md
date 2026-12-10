@@ -427,7 +427,9 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **Development sign-in route.** `POST /v1/dev/sign-in` signs a development token for a subject and
   known roles, without a password. It exists only with an explicit `PORTORIUM_DEV_SIGN_IN=true`
   in development with `PORTORIUM_AUTH_MODE=dev`; the service logs a warning at startup when it is
-  on, and production refuses the setting.
+  on, and production refuses the setting. Like `portorium dev-token`, it refuses roles that may
+  not be held together with the API's own `403 role_conflict` (ADR 0014), so it never hands out a
+  token that every route would refuse.
 - **`GET /v1/console/config`**, public and read-only: whether development sign-in is offered.
 - **The API serves the built console** under `/console/` when `PORTORIUM_CONSOLE_DIR` names the
   build, with a strict content security policy, `X-Content-Type-Options: nosniff`,

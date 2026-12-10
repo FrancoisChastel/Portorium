@@ -1,9 +1,10 @@
-"""Development sign-in: a token for any known role, without an identity provider.
+"""Development sign-in: a token for known roles, without an identity provider.
 
 The console's development sign-in page uses it. The router is mounted only when
 development sign-in is configured in a development environment (see ``main``),
 so in any other configuration the route does not exist. Production settings
-already refuse development sign-in.
+already refuse development sign-in. Roles that may not be held together
+(ADR 0014) get no token, as with ``portorium dev-token``.
 """
 
 from __future__ import annotations
@@ -16,7 +17,8 @@ import jwt
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from portorium.auth.tokens import issue_dev_token
+from portorium.auth.principal import Principal
+from portorium.auth.tokens import issue_dev_token, refuse_conflicting_roles
 from portorium.context import ContextDep
 from portorium.envelope import Envelope
 
@@ -56,7 +58,11 @@ class DevSignInOut(BaseModel):
 
 @router.post("/sign-in")
 def sign_in(body: DevSignIn, context: ContextDep) -> Envelope[DevSignInOut]:
-    """Sign a development token for ``subject`` with ``roles``. Development only."""
+    """Sign a development token for ``subject`` with ``roles``. Development only.
+
+    Roles that may not be held together are refused with ``403 role_conflict``, the refusal the
+    API would give the token on every route."""
+    refuse_conflicting_roles(Principal(body.subject, frozenset(body.roles)))
     token = issue_dev_token(context.settings, body.subject, body.roles, DEV_SIGN_IN_TTL_SECONDS)
     expiry = jwt.decode(token, options={"verify_signature": False})["exp"]
     logger.info("dev_sign_in", extra={"subject": body.subject, "roles": body.roles})

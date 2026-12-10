@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime, timedelta
+from itertools import combinations
 from typing import Any, get_args
 
 import pytest
@@ -11,10 +12,10 @@ from sqlalchemy.orm import Session
 
 from portorium.audit.orm import AuditEntry
 from portorium.auth.dev_sign_in import RoleName
-from portorium.auth.permissions import ROLE_PERMISSIONS
+from portorium.auth.permissions import ROLE_PERMISSIONS, conflicting_roles
 from portorium.main import create_app
 from portorium.settings import Settings
-from tests.support import data, error, make_settings
+from tests.support import bearer, data, error, make_settings
 
 SIGN_IN = "/v1/dev/sign-in"
 OIDC = {
@@ -93,6 +94,71 @@ def test_signing_in_changes_nothing(client: TestClient, db: Session) -> None:
 
 def test_sign_in_offers_exactly_the_roles_of_the_permission_table() -> None:
     assert set(get_args(RoleName)) == set(ROLE_PERMISSIONS)
+
+
+# --- roles that may not be held together (ADR 0014) -----------------------------------
+
+PAIRS = list(combinations(sorted(ROLE_PERMISSIONS), 2))
+CONFLICTING = [pair for pair in PAIRS if conflicting_roles(frozenset(pair))]
+COMPATIBLE = [pair for pair in PAIRS if not conflicting_roles(frozenset(pair))]
+
+
+def test_the_conflicting_pairs_are_the_officer_with_every_other_role() -> None:
+    others = sorted(set(ROLE_PERMISSIONS) - {"verifier"})
+
+    assert [(role, "verifier") for role in others] == CONFLICTING
+
+
+@pytest.mark.parametrize("pair", CONFLICTING, ids="+".join)
+def test_roles_that_may_not_be_held_together_get_no_token(
+    client: TestClient, pair: tuple[str, str]
+) -> None:
+    """The refusal is the one the API gives such a token on every route: no token is handed
+    out that every route would refuse."""
+    on_a_route = client.get("/v1/taxonomies", headers=bearer("officer-m", *pair))
+
+    response = _sign_in(client, subject="officer-m", roles=list(pair))
+
+    assert response.status_code == 403
+    assert error(response) == error(on_a_route)
+    assert error(response)["code"] == "role_conflict"
+    assert "token" not in response.text
+
+
+@pytest.mark.parametrize("pair", COMPATIBLE, ids="+".join)
+def test_roles_that_may_be_held_together_get_a_token(
+    client: TestClient, pair: tuple[str, str]
+) -> None:
+    response = _sign_in(client, subject="someone", roles=list(pair))
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("role", sorted(ROLE_PERMISSIONS))
+def test_every_role_alone_gets_a_token_the_api_accepts(client: TestClient, role: str) -> None:
+    token = data(_sign_in(client, subject="someone", roles=[role]))["token"]
+
+    response = client.get("/v1/taxonomies", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200 or error(response)["code"] == "forbidden"
+
+
+def test_a_refused_sign_in_is_one_access_log_warning_and_changes_nothing(
+    client: TestClient, db: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO):
+        _sign_in(client, subject="officer-m", roles=["verifier", "auditor"])
+
+    messages = [record.getMessage() for record in caplog.records]
+    (warning,) = [record.__dict__ for record in caplog.records if record.levelno >= logging.WARNING]
+    assert (warning["msg"], warning["status"], warning["code"]) == (
+        "access_denied",
+        403,
+        "role_conflict",
+    )
+    assert warning["roles"] == ["auditor", "verifier"]
+    assert "dev_sign_in" not in messages
+    assert db.execute(select(func.count()).select_from(AuditEntry)).scalar_one() == 0
 
 
 def test_a_refused_sign_in_does_not_echo_the_input(client: TestClient) -> None:
