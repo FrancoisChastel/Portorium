@@ -42,9 +42,10 @@ def search_declarations(
     offset: Annotated[int, Query(ge=0, le=MAX_INT32)] = 0,
 ) -> Envelope[list[DeclarationSummary]]:
     """Declarations whose identifier starts with ``q``, by identifier, one each with its latest
-    version. Without reasons or any count of them, so nothing in the results tells a random check
-    apart (ADR 0013). Listing an importer's declarations needs the full view of decisions: an
-    officer chooses what to inspect by "start next", not by trader."""
+    version. Without reasons or any count of them: the results add nothing to tell a declaration
+    with reasons from one without; what ADR 0013 accepts an attentive officer can infer from a
+    declaration itself stays so. Listing an importer's declarations needs the full view of
+    decisions: an officer chooses what to inspect by "start next", not by trader."""
     if importer is not None and view_kind(principal) != "full":
         raise Forbidden("Only a caller with the full view of decisions may filter by importer.")
     asked = Search(q, scoped_office(principal, office), importer, limit, offset)

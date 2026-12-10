@@ -15,8 +15,9 @@ import type { Instruction } from './types';
 
 /**
  * "What to check": the points an inspection follows, numbered as they are marked on the
- * declaration, in plain words first and codes second. Nothing here tells a random check apart:
- * with no point, the officer inspects as usual (ADR 0013).
+ * declaration, in plain words first and codes second. Nothing here records the draw, and with no
+ * point the officer inspects as usual; that a controlled declaration with no point was a random
+ * check stays inferable, as ADR 0013 accepts.
  */
 interface WhatToCheckProps {
   readonly instruction: Instruction | null;

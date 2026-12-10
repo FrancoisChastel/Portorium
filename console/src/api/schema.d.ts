@@ -752,9 +752,10 @@ export interface paths {
         /**
          * Search Declarations
          * @description Declarations whose identifier starts with ``q``, by identifier, one each with its latest
-         *     version. Without reasons or any count of them, so nothing in the results tells a random check
-         *     apart (ADR 0013). Listing an importer's declarations needs the full view of decisions: an
-         *     officer chooses what to inspect by "start next", not by trader.
+         *     version. Without reasons or any count of them: the results add nothing to tell a declaration
+         *     with reasons from one without; what ADR 0013 accepts an attentive officer can infer from a
+         *     declaration itself stays so. Listing an importer's declarations needs the full view of
+         *     decisions: an officer chooses what to inspect by "start next", not by trader.
          */
         get: operations["search_declarations_v1_declarations_get"];
         put?: never;
@@ -1859,9 +1860,10 @@ export interface components {
          * DecisionInstruction
          * @description The officer view: the outcome as an instruction, why, and which services failed.
          *
-         *     It holds nothing that depends on the random draw: no baseline, no basis, no draw, no reason's
+         *     It holds no field that records the random draw: no baseline, no basis, no draw, no reason's
          *     recommendation (ADR 0013), and neither what a standing holds nor the outcome it raised
-         *     (ADR 0015).
+         *     (ADR 0015). The outcome itself may follow from the draw, which is the inference ADR 0013
+         *     accepts.
          */
         DecisionInstruction: {
             /** Id */

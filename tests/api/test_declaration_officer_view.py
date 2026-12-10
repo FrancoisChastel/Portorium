@@ -1,11 +1,15 @@
-"""Reading and searching declarations never tells an officer whether one was a random check
-(ADR 0013).
+"""Reading and searching declarations do not label random checks for an officer (ADR 0013).
 
 An officer gets each version in the officer view, what an inspection would follow, the latest
 snapshot and where the inspection stands: the same denylist as the officer view of a decision
 applies to every response, and two declarations that differ only by the random draw give the same
 responses once identifiers and times are masked. Search results carry no reason and no count of
 reasons.
+
+They are not blind, and one more case of the inference ADR 0013 accepts is pinned here, so that a
+change to it is deliberate: after its report, an amendment brings a declaration back to the
+waiting list exactly when its own outcome is a control, which, when the amendment has no reason of
+its own, the draw gave it (ADR 0015).
 """
 
 from __future__ import annotations
@@ -18,8 +22,9 @@ from fastapi.testclient import TestClient
 
 from portorium.decisions.sampler import uniform_draw
 from tests.api.test_officer_view import DENIED, _keys, _leaves
-from tests.factories import SEED
+from tests.factories import SEED, line
 from tests.inspections_support import OFFICER, active_settings, active_taxonomy, decide, opened
+from tests.reports_support import ready, signed
 from tests.support import (
     AUDITOR,
     INSPECTING_CONNECTOR,
@@ -120,3 +125,39 @@ def test_no_declaration_response_names_anything_about_selection(
         assert draw["rate"] not in numbers
         assert draw["draw"] not in numbers
         assert not any(isinstance(value, bool) for value in values)
+
+
+AMENDED_OUT = [line(1, hs_code="61091000", description="Cotton T-shirts")]
+"""Chapter 61: out of the footwear rule."""
+
+
+def _without_status(value: Any) -> Any:
+    """A masked response without where the inspection stands."""
+    masked = _masked(value)
+    if isinstance(masked, dict) and "inspection" in masked:
+        masked = {**masked, "inspection": "<status>"}
+    if isinstance(masked, list):
+        masked = [{**item, "inspection_status": "<status>"} for item in masked]
+    return masked
+
+
+def test_an_amendment_after_the_report_comes_back_to_wait_exactly_when_the_draw_selects_it(
+    client: TestClient, pair: list[dict[str, Any]]
+) -> None:
+    """The accepted inference, pinned: both declarations are reported on version 1 and amended
+    out of the rule in version 2, which no reason of its own controls. Only the one the draw
+    selects (the draw is the same for every version) is a control of its own, and waits again;
+    nothing else in what an officer reads differs."""
+    for decision in pair:
+        signed(client, ready(client, opened(client, decision["id"])))
+        decide(client, declaration_id=decision["declaration_id"], version=2, line_items=AMENDED_OUT)
+    reads = [_responses(client, one["declaration_id"], OFFICER) for one in pair]
+
+    assert [read["inspection"]["status"] for read, _ in reads] == ["waiting", "signed"]
+    assert [found[0]["inspection_status"] for _, found in reads] == ["waiting", "signed"]
+    assert [
+        [reason["kind"] for reason in read["versions"][0]["decision"]["reasons"]]
+        for read, _ in reads
+    ] == [["standing"], ["standing"]]
+    assert _without_status(reads[0][0]) == _without_status(reads[1][0])
+    assert _without_status(reads[0][1]) == _without_status(reads[1][1])

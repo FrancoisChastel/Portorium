@@ -5,8 +5,8 @@ only its own rule hits and signals: amended out of a rule, version 2 does not na
 fired on version 1. So an inspection shows the instruction of the decision it follows (its channel,
 its control type and the services that failed) with the reasons of every version up to the one it
 is opened on, oldest version first, each once (by ``reason_key``), and a standing last. Each
-version's reasons are those of its own officer view, so nothing here depends on the draw either
-(ADR 0013).
+version's reasons are those of its own officer view, so nothing here records the draw either: no
+baseline, basis, draw or recommendation (ADR 0013).
 
 A reason's values are those of the version that first gave it, which may not be the version the
 officer has in front of them. The read responses therefore say, for each reason, that version

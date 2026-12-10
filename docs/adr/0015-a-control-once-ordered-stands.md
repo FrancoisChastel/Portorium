@@ -104,6 +104,15 @@ control type are each raised, separately, to at least the standing's.
   until the examination has taken place; a later connector-supplied "replaces" link could carry
   the standing across.
 - A policy that drops a code holds amended declarations at its strictest outcome, with a warning.
+- **An amendment after a report can show the draw to an attentive officer.** A version held only
+  at the control already reported does not bring the declaration back to the waiting list; one
+  whose own outcome is a control does. The draw is the same for every version, so an amendment
+  with no reason of its own (only the standing) that comes back to wait was selected by the draw,
+  and its inspection status (`waiting` rather than `signed`) shows it. This is accepted as the
+  inference of ADR 0013 is, and limited and measured the same way: nothing to choose from,
+  "start next" oldest first, and the random-check monitor. Counting such a version as a new
+  control is what keeps random checks complete after an amendment; hiding it would hide that the
+  goods are to be inspected again.
 - The decision has seven stored inputs. Design rule 3 and ADR 0005 are unchanged.
 
 ## Alternatives considered

@@ -1,9 +1,16 @@
 """What the API returns about declarations.
 
 A declaration is read as the decisions taken on its versions, each in the view its caller may see
-(``decisions.views``), with what an inspection of it follows and where that inspection stands. An
-officer is told nothing that depends on the random draw (ADR 0013): the officer view of each
-version, the officer view an inspection would show, and no reason or count of reasons in a list.
+(``decisions.views``), with what an inspection of it follows and where that inspection stands.
+
+An officer gets no field that records the random draw (ADR 0013): the officer view of each version
+and the officer view an inspection would show hold no baseline, basis, draw, rate, segment, seed
+or reason's recommendation, and a list holds no reason or count of reasons. That labels no random
+check; it does not hide every one. An attentive officer can still infer some, as ADR 0013 and
+ADR 0015 accept: a controlled declaration with no reason, an outcome stricter than its reasons,
+and a reported declaration that an amendment with no reason of its own brings back to wait (its
+inspection status says ``waiting``, not ``signed``). Nothing to choose from, "start next" oldest
+first, and the random-check monitor are what limit and measure that.
 """
 
 from __future__ import annotations

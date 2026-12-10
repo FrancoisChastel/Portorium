@@ -93,9 +93,10 @@ class DecisionOut(BaseModel):
 class DecisionInstruction(BaseModel):
     """The officer view: the outcome as an instruction, why, and which services failed.
 
-    It holds nothing that depends on the random draw: no baseline, no basis, no draw, no reason's
+    It holds no field that records the random draw: no baseline, no basis, no draw, no reason's
     recommendation (ADR 0013), and neither what a standing holds nor the outcome it raised
-    (ADR 0015).
+    (ADR 0015). The outcome itself may follow from the draw, which is the inference ADR 0013
+    accepts.
     """
 
     id: str

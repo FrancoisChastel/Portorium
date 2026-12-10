@@ -245,13 +245,22 @@ declaration that does not exist.
   there is a standing, never only when it raised the outcome and never with what it holds: either
   would tell a draw from an amendment.
 
-The officer view hides the draw. It does not make random checks undetectable: one exposure is
-accepted and documented, and a second is closed by refusing the accounts that would open it.
+The officer view hides the draw. It does not make random checks undetectable: one exposure, the
+inference from what an officer is shown, is accepted and documented (it shows in two places), and
+a second is closed by refusing the accounts that would open it.
 
 - **Inference from the outcome.** Under the composition algorithm a declaration reaches a stricter
   outcome only through a rule hit, a met threshold or the draw. An outcome stricter than its reasons
   would usually give is therefore a hint of a random check, and a controlled declaration shown with
   no reason is one. This cannot be closed without hiding the outcome, which the officer needs.
+- **Inference from an amendment after a report** ([ADR 0015](adr/0015-a-control-once-ordered-stands.md)).
+  A reported declaration waits again when an amendment's own outcome is a control. The draw is the
+  same for every version, so an amendment with no reason of its own (only "control stands since
+  version N") that brings the declaration back to wait was selected by the draw, and one that
+  leaves it signed was not. Where an inspection stands (`waiting` or `signed`) shows it, on the
+  declaration and in search results. It is the same inference in another place, accepted for the
+  same reason, and limited and measured the same way: nothing to choose from, "start next" oldest
+  first, and the random-check monitor.
 - **Other roles, refused.** Whoever reads or changes rules or policies, reads the full view, the
   audit log or decision verification, or obtains a decision for a declaration they made up can
   tell the random checks apart: a reason's rule version gives its recommendation, the policy gives
@@ -335,7 +344,9 @@ case. Each comes once, by identifier: `declaration_id`, `latest_version` and whe
 **What a search shows an officer** ([ADR 0013](adr/0013-officer-view-not-labelled.md)):
 
 - **No reasons, and no count of them**, as in the waiting list: nothing in the results tells a
-  declaration with no reason from one with several.
+  declaration with no reason from one with several. Like the declaration itself, the results label
+  no random check but do not hide every one: an inspection status that says `waiting` for an
+  amendment after a report is the inference described in [Who sees what](#who-sees-what).
 - **The channel and the control type, shown.** They are the outcome that the officer view of the
   declaration and the waiting list already show, and ADR 0013 keeps the outcome visible because the
   officer needs it. A search does not let an officer pick what to inspect: "start next" serves the
