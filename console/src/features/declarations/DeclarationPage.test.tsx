@@ -253,11 +253,13 @@ describe('the declaration page, for an officer', () => {
     expect(within(dialog).getByRole('radio', { name: 'The declarant is here' })).toHaveFocus();
 
     await userEvent.click(within(dialog).getByRole('button', { name: /Start the inspection/ }));
-    expect(within(dialog).getByText('Choose a reason.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Choose a reason.');
+    expect(within(dialog).getByRole('radio', { name: 'The declarant is here' })).toHaveFocus();
 
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Another reason' }));
     await userEvent.click(within(dialog).getByRole('button', { name: /Start the inspection/ }));
-    expect(within(dialog).getByText('Write the reason in a few words.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Write the reason in a few words.');
+    expect(within(dialog).getByRole('textbox', { name: 'Say why' })).toHaveFocus();
 
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Say why' }), 'Seal broken on arrival');
     await userEvent.click(within(dialog).getByRole('button', { name: /Start the inspection/ }));
@@ -266,6 +268,23 @@ describe('the declaration page, for an officer', () => {
     const sent = fake.requests.find((request) => request.method === 'POST');
     expect(await sent?.json()).toEqual({ reason: 'other', note: 'Seal broken on arrival' });
     expect(router.state.location.pathname).toBe('/inspections/inspection-9');
+  });
+
+  it('sends no note written for another reason once a listed reason is chosen', async () => {
+    const { fake } = render(declarationOut(), OFFICER, {
+      'POST /v1/decisions/decision-302/inspection': ok({ id: 'inspection-9' }, 201),
+      'GET /v1/inspections/inspection-9': failure(404, 'not_found'),
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Inspect this declaration' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Another reason' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Say why' }), 'Written first');
+    await userEvent.click(screen.getByRole('radio', { name: /The goods are urgent/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Start the inspection/ }));
+
+    await screen.findByRole('heading', { level: 1, name: 'Inspection' });
+    const sent = fake.requests.find((request) => request.method === 'POST');
+    expect(await sent?.json()).toEqual({ reason: 'urgent_cargo', note: null });
   });
 
   it('closes the dialog on cancel and gives the focus back to the button', async () => {

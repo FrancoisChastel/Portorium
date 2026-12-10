@@ -81,13 +81,29 @@ function OpenForm({ decisionId, declarationId, close, opened }: OpenFormProps) {
   const [reason, setReason] = useState<OpeningReason | null>(null);
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
+  const firstChoice = useRef<HTMLInputElement>(null);
+  const noteField = useRef<HTMLTextAreaElement>(null);
   const missingReason = reason === null;
   const missingNote = reason === 'other' && note.trim() === '';
+
+  const choose = (chosen: OpeningReason) => {
+    setReason(chosen);
+    // A note is only asked for another reason: one written for it does not go with a listed one.
+    if (chosen !== 'other') {
+      setNote('');
+    }
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (missingReason || missingNote) {
+    // The focus goes to what is missing; the message is announced (role="alert").
+    if (missingReason) {
+      firstChoice.current?.focus();
+      return;
+    }
+    if (missingNote) {
+      noteField.current?.focus();
       return;
     }
     opening.mutate(
@@ -117,8 +133,8 @@ function OpenForm({ decisionId, declarationId, close, opened }: OpenFormProps) {
               name="opening-reason"
               value={item.value}
               checked={reason === item.value}
-              onChange={() => setReason(item.value)}
-              {...(index === 0 ? { 'data-autofocus': '' } : {})}
+              onChange={() => choose(item.value)}
+              {...(index === 0 ? { 'data-autofocus': '', ref: firstChoice } : {})}
             />
             <span className="choice__text">
               <span className="choice__label">{t(item.label)}</span>
@@ -127,7 +143,7 @@ function OpenForm({ decisionId, declarationId, close, opened }: OpenFormProps) {
           </label>
         ))}
         {tried && missingReason ? (
-          <p className="field__error" id="open-reason-error">
+          <p className="field__error" id="open-reason-error" role="alert">
             <Icon name="alert" /> {t('open.reason.missing')}
           </p>
         ) : null}
@@ -138,6 +154,7 @@ function OpenForm({ decisionId, declarationId, close, opened }: OpenFormProps) {
             {t('open.note')}
           </label>
           <textarea
+            ref={noteField}
             id="open-note"
             className="textarea"
             value={note}
@@ -148,7 +165,7 @@ function OpenForm({ decisionId, declarationId, close, opened }: OpenFormProps) {
             onChange={(event) => setNote(event.target.value)}
           />
           {tried && missingNote ? (
-            <p className="field__error" id="open-note-error">
+            <p className="field__error" id="open-note-error" role="alert">
               <Icon name="alert" /> {t('open.note.missing')}
             </p>
           ) : null}
