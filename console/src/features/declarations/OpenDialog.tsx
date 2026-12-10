@@ -1,0 +1,149 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
+import { ApiProblem } from '../../api/problems';
+import { Dialog } from '../../components/ui/Dialog';
+import { Icon } from '../../components/ui/Icon';
+import { ProblemView } from '../../components/ui/StateViews';
+import type { MessageKey } from '../../i18n/catalogue';
+import { useT } from '../../i18n/I18nProvider';
+import { useOpenInspection, type OpeningReason } from './queries';
+
+const REASONS: readonly { readonly value: OpeningReason; readonly label: MessageKey; readonly help?: MessageKey }[] = [
+  { value: 'declarant_present', label: 'open.reason.declarant_present' },
+  { value: 'urgent_cargo', label: 'open.reason.urgent_cargo', help: 'open.reason.urgent_cargo.help' },
+  { value: 'supervisor_instruction', label: 'open.reason.supervisor_instruction' },
+  { value: 'other', label: 'open.reason.other' },
+];
+
+/** What the API's refusals mean here, in plain words. */
+const REFUSALS: Readonly<Record<string, MessageKey>> = {
+  inspection_exists: 'open.refused.exists',
+  report_exists: 'open.refused.reported',
+  outside_office: 'open.refused.office',
+  no_active_taxonomy: 'open.refused.setup',
+  no_active_settings: 'open.refused.setup',
+  no_active_policy: 'open.refused.setup',
+};
+
+function refusal(error: unknown): MessageKey | undefined {
+  return error instanceof ApiProblem ? REFUSALS[error.code] : undefined;
+}
+
+interface OpenDialogProps {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly decisionId: string;
+  readonly declarationId: string;
+}
+
+/**
+ * Opening a declaration directly, rather than with "start next", needs a reason, which the audit
+ * log records (ADR 0013): the declarant is there, the goods are urgent, a supervisor asked, or
+ * another reason written down.
+ */
+export function OpenDialog({ open, onClose, decisionId, declarationId }: OpenDialogProps) {
+  return (
+    <Dialog open={open} onClose={onClose} labelledBy="open-title" describedBy="open-lede" className="open-dialog">
+      <OpenForm decisionId={decisionId} declarationId={declarationId} close={onClose} />
+    </Dialog>
+  );
+}
+
+function OpenForm({ decisionId, declarationId, close }: { decisionId: string; declarationId: string; close: () => void }) {
+  const t = useT();
+  const navigate = useNavigate();
+  const opening = useOpenInspection();
+  const [reason, setReason] = useState<OpeningReason | null>(null);
+  const [note, setNote] = useState('');
+  const [tried, setTried] = useState(false);
+  const missingReason = reason === null;
+  const missingNote = reason === 'other' && note.trim() === '';
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setTried(true);
+    if (missingReason || missingNote) {
+      return;
+    }
+    opening.mutate(
+      { decisionId, reason, note: note.trim() === '' ? null : note.trim() },
+      {
+        onSuccess: (inspection) => {
+          close();
+          void navigate(`/inspections/${inspection.id}`);
+        },
+      },
+    );
+  };
+
+  const message = refusal(opening.error);
+  return (
+    <form className="open-form" onSubmit={submit} noValidate>
+      <h2 className="dialog__title" id="open-title">
+        {t('open.title', { id: declarationId })}
+      </h2>
+      <p className="open-form__lede" id="open-lede">
+        {t('open.lede')}
+      </p>
+      <fieldset
+        className="open-form__reasons"
+        aria-describedby={tried && missingReason ? 'open-reason-error' : undefined}
+      >
+        <legend className="field__label">{t('open.why')}</legend>
+        {REASONS.map((item, index) => (
+          <label key={item.value} className="choice">
+            <input
+              type="radio"
+              name="opening-reason"
+              value={item.value}
+              checked={reason === item.value}
+              onChange={() => setReason(item.value)}
+              {...(index === 0 ? { 'data-autofocus': '' } : {})}
+            />
+            <span className="choice__text">
+              <span className="choice__label">{t(item.label)}</span>
+              {item.help ? <span className="choice__help">{t(item.help)}</span> : null}
+            </span>
+          </label>
+        ))}
+        {tried && missingReason ? (
+          <p className="field__error" id="open-reason-error">
+            <Icon name="alert" /> {t('open.reason.missing')}
+          </p>
+        ) : null}
+      </fieldset>
+      {reason === 'other' ? (
+        <div className="field">
+          <label className="field__label" htmlFor="open-note">
+            {t('open.note')}
+          </label>
+          <textarea
+            id="open-note"
+            className="textarea"
+            value={note}
+            maxLength={2000}
+            required
+            aria-invalid={tried && missingNote}
+            aria-describedby={tried && missingNote ? 'open-note-error' : undefined}
+            onChange={(event) => setNote(event.target.value)}
+          />
+          {tried && missingNote ? (
+            <p className="field__error" id="open-note-error">
+              <Icon name="alert" /> {t('open.note.missing')}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {opening.isError ? <ProblemView error={opening.error} {...(message ? { message: t(message) } : {})} /> : null}
+      <div className="actions">
+        <button type="submit" className="button button--primary" disabled={opening.isPending}>
+          {opening.isPending ? t('open.submitting') : t('open.submit')}
+          <Icon name="arrowRight" />
+        </button>
+        <button type="button" className="button button--secondary" onClick={close}>
+          {t('action.cancel')}
+        </button>
+      </div>
+    </form>
+  );
+}

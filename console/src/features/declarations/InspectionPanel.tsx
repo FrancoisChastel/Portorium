@@ -1,0 +1,150 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { useCan, useSignedIn } from '../../auth/SessionProvider';
+import { Icon } from '../../components/ui/Icon';
+import { InspectionStatus } from '../../components/ui/InspectionStatus';
+import { ProblemView } from '../../components/ui/StateViews';
+import { Waited } from '../../components/ui/Waited';
+import { formatDateTime } from '../../i18n/catalogue';
+import { useI18n } from '../../i18n/I18nProvider';
+import { nameOf } from '../people';
+import { OpenDialog } from './OpenDialog';
+import { useResumeInspection } from './queries';
+import type { DeclarationInspection, DeclarationRead } from './types';
+
+/** Who drafts an inspection, as the officer reads it: "you", a name, or the subject. */
+function useWho(): (owner: string | null) => string {
+  const { t } = useI18n();
+  const { subject } = useSignedIn();
+  return (owner) => {
+    if (owner === null) {
+      return t('inspection.someone');
+    }
+    return owner === subject ? t('inspection.you') : (nameOf(owner) ?? owner);
+  };
+}
+
+/** Where the declaration's inspection stands, in a sentence. */
+export function InspectionPanel({ inspection }: { inspection: DeclarationInspection }) {
+  const { t, lang } = useI18n();
+  const who = useWho();
+  const canRecord = useCan('outcomes:record');
+  const owner = who(inspection.owner);
+  let sentence;
+  switch (inspection.status) {
+    case 'none':
+      sentence = <p>{t('inspection.none')}</p>;
+      break;
+    case 'waiting':
+      sentence = (
+        <p>
+          {t('inspection.waiting', { since: inspection.waiting_since ? formatDateTime(lang, inspection.waiting_since) : '—' })}{' '}
+          {inspection.waiting_since ? (
+            <span className="muted">
+              (<Waited since={inspection.waiting_since} />)
+            </span>
+          ) : null}
+        </p>
+      );
+      break;
+    case 'open':
+      sentence = <p>{t('inspection.open', { who: owner })}</p>;
+      break;
+    case 'paused':
+      sentence = <p>{t('inspection.paused', { who: owner })}</p>;
+      break;
+    case 'pending_external':
+      sentence = <p>{t('inspection.pending', { who: owner })}</p>;
+      break;
+    case 'signed':
+      sentence = <p>{t('inspection.signed')}</p>;
+      break;
+  }
+  return (
+    <section className="card inspection" aria-labelledby="inspection-heading">
+      <div className="inspection__head">
+        <h2 className="card-title" id="inspection-heading">
+          {t('inspection.title')}
+        </h2>
+        <InspectionStatus status={inspection.status} />
+      </div>
+      {sentence}
+      {inspection.report_id ? (
+        <p className="inspection__report">
+          {t('inspection.report')} <code>{inspection.report_id}</code>
+        </p>
+      ) : null}
+      {canRecord && (inspection.status === 'waiting' || inspection.status === 'none') ? (
+        <p className="inspection__hint">{t('inspection.directHint')}</p>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * The officer's one action on a declaration, in the instruction: inspect it (with a reason, as it
+ * is not "start next"), continue their inspection, or resume it. Nothing for anyone else, nor on
+ * someone else's inspection.
+ */
+export function InspectionAction({ read }: { read: DeclarationRead }) {
+  const { t } = useI18n();
+  const { subject } = useSignedIn();
+  const canRecord = useCan('outcomes:record');
+  const navigate = useNavigate();
+  const resume = useResumeInspection();
+  const [opening, setOpening] = useState(false);
+  const inspection = read.inspection;
+  const latest = read.versions[0];
+  if (!canRecord || !inspection || !latest) {
+    return null;
+  }
+  const { status, inspection_id: inspectionId } = inspection;
+  const mine = inspection.owner === subject;
+
+  if (status === 'waiting' || status === 'none') {
+    return (
+      <>
+        <button type="button" className="button button--primary" onClick={() => setOpening(true)}>
+          {t('action.inspect')}
+          <Icon name="arrowRight" />
+        </button>
+        <OpenDialog
+          open={opening}
+          onClose={() => setOpening(false)}
+          decisionId={latest.decision.id}
+          declarationId={read.declaration_id}
+        />
+      </>
+    );
+  }
+  if (!mine || inspectionId === null) {
+    return null;
+  }
+  if (status === 'open') {
+    return (
+      <Link className="button button--primary" to={`/inspections/${inspectionId}`}>
+        {t('action.continue')}
+        <Icon name="arrowRight" />
+      </Link>
+    );
+  }
+  if (status === 'paused' || status === 'pending_external') {
+    return (
+      <div className="instruction__resume">
+        <button
+          type="button"
+          className="button button--primary"
+          disabled={resume.isPending}
+          onClick={() =>
+            resume.mutate(inspectionId, { onSuccess: () => void navigate(`/inspections/${inspectionId}`) })
+          }
+        >
+          <Icon name="play" />
+          {resume.isPending ? t('action.resuming') : t('action.resume')}
+        </button>
+        {resume.isError ? <ProblemView error={resume.error} /> : null}
+      </div>
+    );
+  }
+  return null;
+}

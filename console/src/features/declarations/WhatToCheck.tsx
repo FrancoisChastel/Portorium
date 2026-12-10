@@ -1,0 +1,97 @@
+import { Icon } from '../../components/ui/Icon';
+import { useI18n } from '../../i18n/I18nProvider';
+import { expectationKey, featureKey, outOf100, valueText, type NumberedPoint, type PointsToCheck, type Trigger } from '../../lib/reasons';
+import { useWords } from '../labels/queries';
+import type { Instruction } from './types';
+
+/**
+ * "What to check": the points an inspection follows, numbered as they are marked on the
+ * declaration, in plain words first and codes second. Nothing here tells a random check apart:
+ * with no point, the officer inspects as usual (ADR 0013).
+ */
+export function WhatToCheck({ instruction, check }: { instruction: Instruction | null; check: PointsToCheck }) {
+  const { t } = useI18n();
+  const words = useWords();
+  return (
+    <section className="card check" aria-labelledby="check-heading">
+      <h2 className="card-title" id="check-heading">
+        {t('check.title')}
+      </h2>
+      {instruction === null ? (
+        <p className="check__none">{t('check.notShown')}</p>
+      ) : check.points.length === 0 ? (
+        <p className="check__none">{instruction.channel_rank?.rank === 0 ? t('check.nothing') : t('check.asUsual')}</p>
+      ) : (
+        <ol role="list" className="check__points">
+          {check.points.map((point) => (
+            <PointItem key={point.number} point={point} />
+          ))}
+        </ol>
+      )}
+      {check.standsSince !== null ? (
+        <p className="notice notice--info check__note">
+          <Icon name="info" />
+          <span>
+            <strong>{t('check.standing', { version: check.standsSince })}</strong> {t('check.standing.why')}
+          </span>
+        </p>
+      ) : null}
+      {instruction?.services_unavailable.map((service) => (
+        <p key={service} className="notice notice--todo check__note">
+          <Icon name="alert" />
+          <span>{t('check.unavailable', { service: words.service(service) })}</span>
+        </p>
+      ))}
+    </section>
+  );
+}
+
+function PointItem({ point }: { point: NumberedPoint }) {
+  const { t } = useI18n();
+  const words = useWords();
+  const { reason, number } = point;
+  return (
+    <li className="point">
+      <span className="point__number">
+        <span className="visually-hidden">{t('check.point')} </span>
+        {number}
+      </span>
+      {reason.kind === 'rule' ? (
+        <div className="point__body">
+          <h3 className="point__title">{reason.title}</h3>
+          <ul className="point__conditions">
+            {reason.triggers.map((trigger) => (
+              <Condition key={`${trigger.field}-${trigger.op}`} trigger={trigger} />
+            ))}
+          </ul>
+          <p className="point__source">{t('check.rule', { rule: reason.rule_id, version: reason.version })}</p>
+        </div>
+      ) : (
+        <div className="point__body">
+          <h3 className="point__title">{t('check.signal.title', { service: words.service(reason.plugin_id) })}</h3>
+          <p className="point__conditions">{t('check.signal.score', { score: outOf100(reason.score) })}</p>
+          <p className="point__source">
+            <code>{reason.signal}</code>
+          </p>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** One condition of a rule, as a sentence: what the declaration says, then what the rule looks for. */
+function Condition({ trigger }: { trigger: Trigger }) {
+  const { t, lang } = useI18n();
+  const feature = featureKey(trigger.field);
+  const expectation = expectationKey(trigger.op);
+  const expected = valueText(trigger.expected, lang);
+  return (
+    <li className="condition">
+      <span>
+        {t('check.condition', { feature: feature ? t(feature) : trigger.field, actual: valueText(trigger.actual, lang) })}{' '}
+        {expectation ? t(expectation, { expected }) : t('looksFor.other', { op: trigger.op, expected })}
+      </span>{' '}
+      <code className="condition__code">{trigger.field}</code>
+    </li>
+  );
+}

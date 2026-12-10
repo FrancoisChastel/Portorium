@@ -1,48 +1,4 @@
 /* Versions: the list, the upload panel, the review and what changed. */
-.table-wrap {
-  overflow-x: auto;
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-md);
-}
-
-.table th,
-.table td {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-rule);
-  text-align: left;
-  vertical-align: top;
-}
-
-.table thead th {
-  padding-top: var(--space-3);
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--color-ink);
-  font-size: 0.6875rem;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  color: var(--color-mute);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.table tbody tr:last-child > * {
-  border-bottom: 0;
-}
-
-.table tbody tr:hover {
-  background: var(--color-surface-3);
-}
-
-.table tbody th {
-  font-weight: 600;
-}
-
 .table__primary {
   display: inline-flex;
   align-items: center;

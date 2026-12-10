@@ -10,7 +10,7 @@ const DIRECTORY = 'e2e/screenshots';
 
 async function shoot(page: Page, name: string, lang: Lang, width: number, fullPage = false) {
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: `${DIRECTORY}/${name}-${lang}-${width}.png`, fullPage });
+  await page.screenshot({ path: `${DIRECTORY}/${name}-${lang}-${width}.png`, fullPage, animations: 'disabled' });
 }
 
 for (const lang of LANGS) {
@@ -33,6 +33,50 @@ for (const lang of LANGS) {
         await page.goto(`findings?category=ORG&q=${lang === 'fr' ? 'origine' : 'origin'}&type=ORG.001`);
         await page.getByRole('heading', { level: 2 }).filter({ hasText: /origin|origine/ }).first().waitFor();
         await shoot(page, '03-findings-search', lang, width);
+      });
+
+      test("the officer's home, the declaration, the search and the auditor's view", async ({ page }) => {
+        await signIn(page, 'M. Okafor', lang);
+        await page.locator('.work-row').first().waitFor();
+        await shoot(page, '08-home', lang, width);
+
+        // A car amended to an established importer, held at the control its first version got.
+        await page.goto('declarations/DEV-2026-000301');
+        await page.locator('.point').first().waitFor();
+        await shoot(page, '09-declaration', lang, width);
+        if (width === 1440) {
+          await shoot(page, '09-declaration-full', lang, width, true);
+        }
+
+        await page.locator('.instruction .button--primary').click();
+        await page.getByRole('dialog').waitFor();
+        await shoot(page, '10-declaration-reason', lang, width);
+        await page.keyboard.press('Escape');
+
+        await page.keyboard.press('ControlOrMeta+k');
+        await page.keyboard.type('DEV-2026-00030');
+        await page.locator('.found').first().waitFor();
+        await page.keyboard.press('ArrowDown');
+        await page.locator('.peek').filter({ hasText: 'DEV-2026-000302' }).locator('.peek__facts').waitFor();
+        await shoot(page, '11-search-peek', lang, width);
+        await page.keyboard.press('Escape');
+
+        // The officer's own inspection in progress, and where continuing it lands for now.
+        await page.goto('declarations/DEV-2026-000201');
+        await page.locator('.instruction a.button--primary').waitFor();
+        await shoot(page, '12-declaration-in-progress', lang, width);
+        await page.locator('.instruction a.button--primary').click();
+        await page.locator('.notice--info').waitFor();
+        await shoot(page, '13-inspection-placeholder', lang, width);
+
+        await page.getByRole('button', { name: /Sign out|Se déconnecter/ }).click();
+        await signIn(page, 'E. Dubois', lang);
+        await page.goto('declarations/DEV-2026-000301');
+        await page.locator('.details__facts').first().waitFor();
+        await shoot(page, '14-declaration-auditor', lang, width);
+        if (width === 1440) {
+          await shoot(page, '14-declaration-auditor-full', lang, width, true);
+        }
       });
 
       test('versions, review and upload', async ({ page, request }) => {

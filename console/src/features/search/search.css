@@ -1,0 +1,229 @@
+/* The search palette: the field, the results, and the peek at the active one. */
+.palette {
+  width: min(960px, calc(100vw - 2 * var(--gutter)));
+  margin-top: 8vh;
+  border-color: var(--color-rule-strong);
+}
+
+.palette .dialog__content {
+  padding: 0;
+}
+
+.palette__frame {
+  display: grid;
+}
+
+.palette__form {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-6) var(--space-4);
+  border-bottom: 1px solid var(--color-ink);
+}
+
+.palette__title {
+  font-size: 0.71875rem;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-mute);
+}
+
+.palette__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.palette__field .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--color-ink-2);
+}
+
+.palette__input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  letter-spacing: 0.01em;
+}
+
+.palette__input::placeholder {
+  color: var(--color-mute);
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+
+.palette__input:focus-visible {
+  outline: none;
+}
+
+.palette__field:focus-within {
+  box-shadow: 0 3px 0 -1px var(--color-accent);
+}
+
+.palette__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  min-height: 300px;
+}
+
+.palette__results {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3) var(--space-4) var(--space-4);
+  border-right: 1px solid var(--color-rule);
+}
+
+.palette__status {
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.palette__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.palette__list:focus-visible {
+  outline-offset: -2px;
+}
+
+.found {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--space-3);
+  padding: var(--space-3);
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.found[aria-selected='true'] {
+  border-left-color: var(--color-ink);
+  background: var(--color-surface-2);
+}
+
+.found__id {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.found__do {
+  grid-column: 1;
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.found__marks {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: grid;
+  justify-items: end;
+  align-content: center;
+  gap: var(--space-1);
+}
+
+.palette__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-surface-3);
+  font-size: var(--text-xs);
+  color: var(--color-mute);
+}
+
+/* The peek */
+.peek {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+  background: var(--color-surface-3);
+}
+
+.peek--hint {
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+  color: var(--color-mute);
+  font-size: var(--text-sm);
+}
+
+.peek--hint .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.peek__title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.peek__sub,
+.peek__note {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.peek__do {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-ink);
+  background: var(--color-surface);
+  font-size: var(--text-md);
+}
+
+.peek__facts {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.peek__facts > div {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.peek__facts dt {
+  color: var(--color-mute);
+}
+
+.peek__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.peek__open {
+  justify-self: start;
+}
+
+@media (max-width: 860px) {
+  .palette {
+    margin-top: var(--space-4);
+  }
+
+  .palette__body {
+    grid-template-columns: 1fr;
+  }
+
+  .palette__results {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-rule);
+  }
+}

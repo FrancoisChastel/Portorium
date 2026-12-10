@@ -12,6 +12,7 @@ function api() {
     'POST /v1/dev/sign-in': ok(signedIn),
     'GET /v1/taxonomies/active': ok(version()),
     'GET /v1/taxonomies': ok([summary()]),
+    'GET /v1/inspections': () => ({ status: 200, body: { data: [], error: null, meta: { total: 0, limit: 50, offset: 0 } } }),
   });
 }
 
@@ -44,20 +45,28 @@ describe('development sign-in', () => {
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
-  it('signs in with the chosen person, keeps the token for this tab only and opens the findings list', async () => {
+  it('signs an officer in, keeps the token for this tab only and opens their home', async () => {
     const fake = api();
     renderAt('/sign-in', { api: fake, session: null });
 
     await userEvent.click(await screen.findByRole('radio', { name: /M\. Okafor/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Sign in as M. Okafor' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Findings list' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /M\. Okafor/ })).toBeInTheDocument();
     const request = fake.requests.find((item) => item.url.endsWith('/v1/dev/sign-in'));
     expect(await request?.json()).toEqual({ subject: 'officer-m', roles: ['verifier'] });
     expect(window.sessionStorage.getItem('portorium.session')).toContain('signed-token');
     expect(JSON.stringify({ ...window.localStorage })).not.toContain('signed-token');
-    const later = fake.requests.find((item) => item.url.endsWith('/v1/taxonomies/active'));
+    const later = fake.requests.find((item) => item.url.includes('/v1/inspections'));
     expect(later?.headers.get('Authorization')).toBe('Bearer signed-token');
+  });
+
+  it('opens the findings list for an administrator, whose home it is', async () => {
+    renderAt('/sign-in', { api: api(), session: null });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in as A. Novak' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Findings list' })).toBeInTheDocument();
   });
 
   it('switches the language at once, remembers it and sets the page language', async () => {
@@ -86,7 +95,7 @@ describe('development sign-in', () => {
     expect(await screen.findByText(/Your session has ended/)).toHaveAttribute('role', 'status');
   });
 
-  it('forgets what the previous person fetched, so the next one never sees it', async () => {
+  it('forgets what the previous person fetched and where they were, so the next one never sees it', async () => {
     const fake = api();
     const { queryClient } = renderAt('/findings', { api: fake, session: ADMIN_B });
     await screen.findByLabelText('About the version in force');
@@ -96,6 +105,8 @@ describe('development sign-in', () => {
     expect(queryClient.getQueryCache().findAll({ queryKey: ['taxonomies'] })).toEqual([]);
     await userEvent.click(await screen.findByRole('radio', { name: /M\. Okafor/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Sign in as M. Okafor' }));
+    await screen.findByRole('heading', { level: 1, name: /M\. Okafor/ });
+    await userEvent.click(screen.getByRole('link', { name: 'Findings list' }));
     await screen.findByLabelText('About the version in force');
     const reads = fake.requests.filter((item) => item.url.endsWith('/v1/taxonomies/active'));
     expect(reads.map((item) => item.headers.get('Authorization'))).toEqual(['Bearer token-admin-b', 'Bearer signed-token']);
@@ -103,13 +114,40 @@ describe('development sign-in', () => {
   });
 });
 
+describe('after a session ends', () => {
+  it('brings a person whose session expired back to the page they were on', async () => {
+    const byToken = (request: Request) =>
+      request.headers.get('Authorization') === 'Bearer token-admin-b'
+        ? failure(401, 'unauthenticated')()
+        : ok([summary()])();
+    const fake = fakeApi({ ...DEV_SIGN_IN, 'POST /v1/dev/sign-in': ok(signedIn), 'GET /v1/taxonomies': byToken });
+    const { router } = renderAt('/versions', { api: fake, session: ADMIN_B });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in as A. Novak' }));
+
+    await screen.findByRole('heading', { level: 1, name: 'Versions of the findings list' });
+    expect(router.state.location.pathname).toBe('/versions');
+  });
+
+  it('starts the next person at their own home after a sign-out', async () => {
+    const { router } = renderAt('/versions', { api: api(), session: ADMIN_B });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await userEvent.click(await screen.findByRole('radio', { name: /M\. Okafor/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in as M. Okafor' }));
+
+    await screen.findByRole('heading', { level: 1, name: /M\. Okafor/ });
+    expect(router.state.location.pathname).toBe('/');
+  });
+});
+
 describe('where sign-in returns to', () => {
   it('returns to a page of the console, and nowhere else', () => {
     expect(destination({ from: '/versions/2?type=VAL.001' })).toBe('/versions/2?type=VAL.001');
-    expect(destination({ from: '//evil.example/x' })).toBe('/findings');
-    expect(destination({ from: '/\\evil.example' })).toBe('/findings');
-    expect(destination({ from: 'https://evil.example' })).toBe('/findings');
-    expect(destination({ from: '/sign-in' })).toBe('/findings');
-    expect(destination(null)).toBe('/findings');
+    expect(destination({ from: '//evil.example/x' })).toBe('/');
+    expect(destination({ from: '/\\evil.example' })).toBe('/');
+    expect(destination({ from: 'https://evil.example' })).toBe('/');
+    expect(destination({ from: '/sign-in' })).toBe('/');
+    expect(destination(null)).toBe('/');
   });
 });

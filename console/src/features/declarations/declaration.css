@@ -1,0 +1,757 @@
+/* The declaration page: the instruction first, then the declaration and what to check beside it. */
+.declaration-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-5);
+}
+
+.declaration-head__kind {
+  color: var(--color-ink-2);
+  font-weight: 500;
+}
+
+.declaration-head__id {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.version-chip {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-rule-strong);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* The instruction: what to do, in the colour of the channel's rank */
+.instruction {
+  --tone: var(--color-channel-calm);
+  --tone-soft: var(--color-channel-calm-soft);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-6);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-rule);
+  border-left: 6px solid var(--tone);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.instruction--raised {
+  --tone: var(--color-channel-raised);
+  --tone-soft: var(--color-channel-raised-soft);
+}
+
+.instruction--alert {
+  --tone: var(--color-channel-alert);
+  --tone-soft: var(--color-channel-alert-soft);
+}
+
+.instruction__icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  background: var(--tone-soft);
+  color: var(--color-ink);
+}
+
+.instruction__icon .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.instruction__text {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.instruction__do {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.02em;
+}
+
+.instruction__how {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+}
+
+.instruction__how > * + *::before {
+  content: '·';
+  margin-right: var(--space-2);
+  color: var(--color-mute);
+}
+
+.instruction__how .channel {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.instruction__action:empty {
+  display: none;
+}
+
+.instruction__resume {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: end;
+}
+
+/* Two columns from 1024 pixels: the declaration on the left, what to check on the right. The
+   reading order stays the instruction, what to check, then the declaration. */
+.declaration-layout {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.declaration-layout__main,
+.declaration-layout__side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .declaration-layout {
+    grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr);
+    align-items: start;
+  }
+
+  .declaration-layout__main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .declaration-layout__side {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.card-title + * {
+  margin-top: var(--space-1);
+}
+
+/* The declaration, like the form */
+.form {
+  overflow: hidden;
+}
+
+.form__title {
+  padding: var(--space-5) var(--space-6) var(--space-4);
+}
+
+.form__boxes,
+.form__figures {
+  display: grid;
+  margin: 0;
+}
+
+.form__boxes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 2px solid var(--color-ink);
+}
+
+.form__figures {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.box {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-5) var(--space-4);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.form__boxes .box:nth-child(odd),
+.form__figures .box:not(:last-child) {
+  border-right: 1px solid var(--color-rule);
+}
+
+.box--marked {
+  background: var(--color-highlight);
+  box-shadow: inset 0 0 0 1px var(--color-highlight-edge);
+}
+
+.box__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-mute);
+  font-weight: 600;
+}
+
+.box--marked .box__label {
+  color: var(--color-todo-ink);
+}
+
+.box__value {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.box__main {
+  font-size: var(--text-base);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.box__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.box__figure {
+  font-size: var(--text-lg);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.box__unit {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.country__name {
+  color: var(--color-ink-2);
+}
+
+/* The numbers of the points to check, on the parts they are about */
+.marks {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: auto;
+  vertical-align: middle;
+}
+
+.box__more .marks,
+td .marks {
+  margin-left: var(--space-2);
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* The lines */
+.lines-wrap {
+  border: 0;
+  border-top: 1px solid var(--color-rule);
+}
+
+.lines__caption {
+  padding: var(--space-4) var(--space-5) var(--space-2);
+  caption-side: top;
+  text-align: left;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.lines th,
+.lines td {
+  padding: var(--space-3);
+}
+
+.lines th:first-child,
+.lines td:first-child {
+  padding-left: var(--space-5);
+}
+
+.lines th:last-child,
+.lines td:last-child {
+  padding-right: var(--space-5);
+}
+
+.lines__no {
+  width: 3rem;
+  color: var(--color-ink-2);
+}
+
+.lines .lines__number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lines tbody td {
+  font-size: var(--text-md);
+}
+
+.lines tbody tr:hover {
+  background: none;
+}
+
+.lines .cell--marked {
+  background: var(--color-highlight);
+}
+
+.lines tfoot th,
+.lines tfoot td {
+  border-top: 1px solid var(--color-ink);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.lines tfoot th {
+  text-align: right;
+}
+
+/* On a tablet held sideways, the lines keep to the column: tighter cells, and the country's
+   code alone (its name is on the form above). */
+@media (max-width: 1279px) {
+  .lines th,
+  .lines td {
+    padding: var(--space-2);
+  }
+
+  .lines .country__name {
+    display: none;
+  }
+}
+
+/* Documents */
+.documents {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-top: 1px solid var(--color-rule);
+}
+
+.documents__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+}
+
+.documents__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  font-size: var(--text-xs);
+}
+
+.documents__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.document {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-rule);
+  border-left: 3px solid var(--color-ink-2);
+  background: var(--color-surface-3);
+}
+
+.document__kind {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.document__number {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.document__more {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+/* What to check */
+.check,
+.inspection,
+.timeline,
+.details {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+}
+
+.check__none {
+  color: var(--color-ink-2);
+}
+
+.check__points {
+  display: grid;
+  margin: 0;
+}
+
+.point {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-rule);
+}
+
+.point:first-child {
+  border-top: 2px solid var(--color-ink);
+}
+
+.point__number {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: #fff;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.point__body {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.point__title {
+  font-size: var(--text-base);
+  line-height: 1.35;
+}
+
+.point__conditions {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.1em;
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+}
+
+p.point__conditions {
+  padding-left: 0;
+}
+
+.condition__code {
+  font-size: var(--text-xs);
+  color: var(--color-mute);
+  overflow-wrap: anywhere;
+}
+
+.point__source {
+  font-size: var(--text-sm);
+  color: var(--color-mute);
+}
+
+.point__source code {
+  font-size: var(--text-xs);
+}
+
+.check__note {
+  font-size: var(--text-sm);
+}
+
+/* The inspection */
+.inspection__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.inspection__report {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.inspection__hint {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-rule);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+/* The versions */
+.timeline__list {
+  display: grid;
+  margin: 0;
+}
+
+.timeline__item {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) 0 var(--space-3) var(--space-6);
+  border-left: 2px solid var(--color-rule);
+  margin-left: 6px;
+}
+
+.timeline__item::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 1.05rem;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-ink-2);
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+
+.timeline__item--latest::before {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+}
+
+.timeline__when {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-mute);
+}
+
+.timeline__what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.timeline__latest {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-mute);
+}
+
+.timeline__outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-md);
+  color: var(--color-ink-2);
+}
+
+/* How the decision was made: analysts and auditors only */
+.details {
+  border-top: 2px solid var(--color-accent);
+}
+
+.details__lede {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.details__version {
+  border-top: 1px solid var(--color-rule);
+}
+
+.details__version summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.details__version summary::-webkit-details-marker {
+  display: none;
+}
+
+.details__version summary .icon {
+  transition: transform var(--duration-fast) ease;
+}
+
+.details__version[open] > summary .icon {
+  transform: rotate(90deg);
+}
+
+.details__recorded {
+  font-size: var(--text-sm);
+}
+
+.details__facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+
+.details__facts > div {
+  display: grid;
+  gap: 2px;
+}
+
+.details__facts dt {
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-mute);
+  font-weight: 600;
+}
+
+.details__facts dd {
+  margin: 0;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.details__more {
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.details__codes {
+  font-size: var(--text-xs);
+  color: var(--color-mute);
+}
+
+.details__list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+/* The opening dialog */
+.open-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.open-form__lede {
+  color: var(--color-ink-2);
+}
+
+.open-form__reasons {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.open-form__reasons legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--space-3);
+  min-height: var(--touch);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.choice:has(input:checked) {
+  border-color: var(--color-ink);
+  box-shadow: inset 3px 0 0 var(--color-ink);
+  background: var(--color-surface-3);
+}
+
+.choice input {
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: var(--color-ink);
+}
+
+.choice__text {
+  display: grid;
+  gap: 2px;
+}
+
+.choice__label {
+  font-weight: 600;
+}
+
+.choice__help {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+@media (max-width: 860px) {
+  .instruction {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .instruction__action {
+    grid-column: 1 / -1;
+  }
+
+  .instruction__resume {
+    justify-items: start;
+  }
+
+  .instruction__do {
+    font-size: var(--text-xl);
+  }
+
+  .form__figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form__figures .box:nth-child(2) {
+    border-right: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .form__boxes,
+  .form__figures {
+    grid-template-columns: 1fr;
+  }
+
+  .form__boxes .box,
+  .form__figures .box {
+    border-right: 0;
+  }
+}
+
+.lines .cell--marked {
+  white-space: nowrap;
+}

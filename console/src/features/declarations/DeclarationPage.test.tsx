@@ -1,0 +1,293 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { Session } from '../../auth/session';
+import {
+  activeSettings,
+  declarationOut,
+  instruction,
+  line,
+  plugin,
+  RANKS,
+  ruleReason,
+  snapshot,
+  type DeclarationOut,
+} from '../../test/declarations';
+import { fakeApi, failure, ok, OFFICER, renderAt, session, type Handler } from '../../test/render-fixtures';
+
+const AUDITOR = session('auditor-e', 'auditor', 'E. Dubois');
+const PATH = '/declarations/DEV-2026-000302';
+
+const NEW_IMPORTER = ruleReason({
+  rule_id: 'R-CARS',
+  title: 'Passenger cars imported by a new importer',
+  triggers: [
+    { field: 'hs.chapter', op: 'equals', expected: '87', actual: '87' },
+    { field: 'importer.age_months', op: 'less_than', expected: 6, actual: 3 },
+  ],
+});
+
+function api(read: DeclarationOut, handlers: Record<string, Handler> = {}) {
+  return fakeApi({
+    'GET /v1/declarations/DEV-2026-000302': ok(read),
+    'GET /v1/settings/active': ok(activeSettings()),
+    'GET /v1/plugins': ok([plugin('dev-valuation', 'Valuation check')]),
+    ...handlers,
+  });
+}
+
+function render(read: DeclarationOut, who: Session = OFFICER, handlers: Record<string, Handler> = {}) {
+  const fake = api(read, handlers);
+  return { fake, ...renderAt(PATH, { api: fake, session: who }) };
+}
+
+describe('the declaration page, for an officer', () => {
+  it('leads with what to do, in the deployment words, with the channel named beside its colour', async () => {
+    render(declarationOut());
+
+    const banner = await screen.findByRole('region', { name: 'Check the declaration against its supporting documents' });
+    expect(banner).toHaveTextContent('Orange channel');
+    expect(banner).toHaveTextContent('Documentary control');
+    expect(banner).toHaveTextContent('1 point to check');
+    expect(banner).toHaveClass('instruction--raised');
+  });
+
+  it('says each point to check in plain words, codes second, and marks it where the declaration says it', async () => {
+    const read = declarationOut({
+      instruction: instruction({
+        channel: 'red',
+        control_type: 'physical',
+        channel_rank: RANKS.red,
+        reasons: [NEW_IMPORTER, { kind: 'signal', signal: 'dev-valuation.score', plugin_id: 'dev-valuation', score: 0.82 }],
+      }),
+      declaration: snapshot({ line_items: [line(1, { hs_code: '87032319', customs_value: '18000' }), line(2)] }) as never,
+    });
+    render(read);
+
+    const check = await screen.findByRole('region', { name: 'What to check' });
+    const points = within(check).getAllByRole('listitem').filter((item) => item.classList.contains('point'));
+    expect(points).toHaveLength(2);
+    expect(points[0]).toHaveTextContent('Point 1');
+    expect(points[0]).toHaveTextContent('Passenger cars imported by a new importer');
+    expect(points[0]).toHaveTextContent('Months since the importer was registered: 3. The rule looks for less than 6.');
+    expect(points[0]).toHaveTextContent('importer.age_months');
+    expect(points[1]).toHaveTextContent('Valuation check flags this declaration');
+    expect(points[1]).toHaveTextContent('It gives it a score of 82 out of 100.');
+
+    const form = screen.getByRole('region', { name: 'The declaration' });
+    expect(within(form).getByText('Importer').closest('.box')).toHaveClass('box--marked');
+    expect(within(form).getByText('(points to check: 1)', { selector: '.box__label *' })).toBeInTheDocument();
+    const mainLine = within(form).getByRole('row', { name: /^1 / });
+    expect(within(mainLine).getByText('87032319').closest('td')).toHaveClass('cell--marked');
+    expect(within(form).getByRole('row', { name: /^2 / }).querySelector('.cell--marked')).toBeNull();
+  });
+
+  it('never shows how the decision was made: no outcome before selection and no draw', async () => {
+    render(declarationOut());
+
+    await screen.findByRole('region', { name: 'What to check' });
+    expect(screen.queryByRole('region', { name: 'How the decision was made' })).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/random|draw|baseline|without random selection/i);
+  });
+
+  it('says to inspect as usual when no point is given, and nothing more', async () => {
+    render(declarationOut({ instruction: instruction({ reasons: [] }) }));
+
+    const check = await screen.findByRole('region', { name: 'What to check' });
+    expect(check).toHaveTextContent('No particular point to check. Inspect as usual');
+    expect(within(check).queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('says a control stands since an earlier version, and which services did not answer', async () => {
+    const read = declarationOut({
+      instruction: instruction({ reasons: [ruleReason(), { kind: 'standing', since_version: 1 }], services_unavailable: ['dev-valuation'] }),
+    });
+    render(read);
+
+    const check = await screen.findByRole('region', { name: 'What to check' });
+    expect(check).toHaveTextContent('Control stands since version 1.');
+    expect(check).toHaveTextContent('Valuation check did not answer. The decision was made without it.');
+    expect(within(check).getAllByRole('listitem').filter((item) => item.classList.contains('point'))).toHaveLength(1);
+  });
+
+  it('shows the declaration like the form: parties, totals worked out, lines and documents', async () => {
+    render(declarationOut());
+
+    const form = await screen.findByRole('region', { name: 'The declaration' });
+    expect(form).toHaveTextContent('Harbour Trading Ltd');
+    expect(form).toHaveTextContent('Quayside Customs Brokers');
+    expect(form).toHaveTextContent('12,000.00 USD');
+    expect(form).toHaveTextContent('25.00 USD');
+    expect(within(form).getByRole('table', { name: 'Goods, line by line' })).toBeInTheDocument();
+    expect(form).toHaveTextContent('Commercial invoice');
+    expect(form).toHaveTextContent('INV-302');
+  });
+
+  it('opens the declaration directly only with a reason, and lands on the inspection', async () => {
+    const opened = { id: 'inspection-9' };
+    const { fake, router } = render(declarationOut(), OFFICER, {
+      'POST /v1/decisions/decision-302/inspection': ok(opened, 201),
+      'GET /v1/inspections/inspection-9': failure(404, 'not_found'),
+    });
+
+    const trigger = await screen.findByRole('button', { name: 'Inspect this declaration' });
+    await userEvent.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Inspect DEV-2026-000302 now?' });
+    expect(within(dialog).getByRole('radio', { name: 'The declarant is here' })).toHaveFocus();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: /Start the inspection/ }));
+    expect(within(dialog).getByText('Choose a reason.')).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Another reason' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /Start the inspection/ }));
+    expect(within(dialog).getByText('Write the reason in a few words.')).toBeInTheDocument();
+
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Say why' }), 'Seal broken on arrival');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Start the inspection/ }));
+
+    await screen.findByRole('heading', { level: 1, name: 'Inspection' });
+    const sent = fake.requests.find((request) => request.method === 'POST');
+    expect(await sent?.json()).toEqual({ reason: 'other', note: 'Seal broken on arrival' });
+    expect(router.state.location.pathname).toBe('/inspections/inspection-9');
+  });
+
+  it('closes the dialog on cancel and gives the focus back to the button', async () => {
+    render(declarationOut());
+
+    const trigger = await screen.findByRole('button', { name: 'Inspect this declaration' });
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('says plainly when someone else opened it first', async () => {
+    render(declarationOut(), OFFICER, { 'POST /v1/decisions/decision-302/inspection': failure(409, 'inspection_exists') });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Inspect this declaration' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'The declarant is here' }));
+    await userEvent.click(screen.getByRole('button', { name: /Start the inspection/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Someone has just started inspecting this declaration.');
+  });
+
+  it("resumes the officer's own paused inspection", async () => {
+    const read = declarationOut({
+      inspection: { status: 'paused', waiting_since: null, inspection_id: 'inspection-5', owner: 'officer-m', report_id: null },
+    });
+    const { fake, router } = render(read, OFFICER, {
+      'GET /v1/inspections/inspection-5': ok({ id: 'inspection-5', sequence: 7 }),
+      'POST /v1/inspections/inspection-5/resume': ok({ id: 'inspection-5', sequence: 8 }),
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resume the inspection' }));
+
+    await screen.findByRole('heading', { level: 1 });
+    const resumed = fake.requests.find((request) => request.method === 'POST');
+    expect(await resumed?.json()).toEqual({ expected_sequence: 7 });
+    expect(router.state.location.pathname).toBe('/inspections/inspection-5');
+  });
+
+  it("offers nothing on another officer's inspection, and says whose it is", async () => {
+    const read = declarationOut({
+      inspection: { status: 'open', waiting_since: null, inspection_id: 'inspection-5', owner: 'officer-n', report_id: null },
+    });
+    render(read);
+
+    const panel = await screen.findByRole('region', { name: 'Inspection' });
+    expect(panel).toHaveTextContent('Being inspected by N. Petrov.');
+    expect(screen.queryByRole('button', { name: /Inspect|Resume/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Continue the inspection' })).not.toBeInTheDocument();
+  });
+
+  it('says plainly when the number is unknown, or at another office', async () => {
+    renderAt('/declarations/NOPE-1', {
+      api: fakeApi({ 'GET /v1/declarations/NOPE-1': failure(404, 'not_found') }),
+      session: OFFICER,
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No declaration has this number');
+  });
+
+  it('reads a number with slashes', async () => {
+    const fake = fakeApi({ 'GET /v1/declarations/NBO%2F2026%2F17': ok(declarationOut({ declaration_id: 'NBO/2026/17' })) });
+    renderAt('/declarations/NBO/2026/17', { api: fake, session: OFFICER });
+
+    expect(await screen.findByRole('heading', { level: 1, name: /NBO\/2026\/17/ })).toBeInTheDocument();
+  });
+
+  it('is in French, with customs words, for a French reader', async () => {
+    renderAt(PATH, { api: api(declarationOut()), session: OFFICER, lang: 'fr' });
+
+    expect(await screen.findByRole('region', { name: 'Points à vérifier' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: "Contrôlez la déclaration au regard des documents d'accompagnement" })).toHaveTextContent(
+      'Circuit orange',
+    );
+    expect(screen.getByRole('table', { name: 'Marchandises, article par article' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Contrôler cette déclaration' })).toBeInTheDocument();
+  });
+});
+
+describe('the declaration page, for an auditor', () => {
+  const full = {
+    id: 'decision-302',
+    declaration_id: 'DEV-2026-000302',
+    declaration_version: 1,
+    declaration: snapshot(),
+    policy_version: 1,
+    channel: 'orange',
+    control_type: 'documentary',
+    baseline_channel: 'green',
+    baseline_control_type: 'none',
+    result: {
+      outcome: { channel: 'orange', control_type: 'documentary' },
+      baseline: { channel: 'green', control_type: 'none' },
+      basis: { layer: 'default', rule_ids: [], signals: [] },
+      random: { selected: true, seed_id: 'dev-seed', segment: 'OFF-01:import', rate: 0.02, draw: 0.0113 },
+      rule_hits: [],
+      signals: {},
+      unavailable_signals: [],
+      warnings: [],
+    },
+    evaluated_rules: [],
+    plugin_calls: [{ plugin_id: 'dev-valuation', plugin_version: '0.1.0', status: 'timeout', duration_ms: 500 }],
+    seed_id: 'dev-seed',
+    engine_version: '0.2.0.dev0',
+    decided_at: '2026-12-10T09:02:00Z',
+    requested_by: 'connector-1',
+  };
+
+  it('shows how the decision was made, the draw included, honestly', async () => {
+    const read = declarationOut({
+      view: 'full',
+      instruction: instruction({ reasons: [] }),
+      versions: [{ version: 1, decided_at: '2026-12-10T09:02:00Z', channel_rank: RANKS.orange, decision: full }],
+      inspection: { status: 'waiting', waiting_since: '2026-12-10T09:02:00Z', inspection_id: null, owner: null, report_id: null },
+    });
+    render(read, AUDITOR);
+
+    const details = await screen.findByRole('region', { name: 'How the decision was made' });
+    expect(details).toHaveTextContent('Picked for a random checkYes');
+    expect(details).toHaveTextContent('What it would have got without random selectionGreen channel · No control');
+    expect(details).toHaveTextContent('against a rate of 2% in segment OFF-01:import');
+    expect(details).toHaveTextContent('Valuation check');
+    expect(details).toHaveTextContent('no answer (timeout)');
+    expect(screen.queryByRole('button', { name: 'Inspect this declaration' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the declaration page, when the words cannot be read', () => {
+  it('shows the codes, and asks for the words once only', async () => {
+    const fake = fakeApi({
+      'GET /v1/declarations/DEV-2026-000302': ok(declarationOut()),
+      'GET /v1/settings/active': failure(503, 'unavailable'),
+      'GET /v1/plugins': failure(503, 'unavailable'),
+    });
+    renderAt(PATH, { api: fake, session: OFFICER });
+
+    expect(await screen.findByRole('region', { name: 'orange · documentary' })).toBeInTheDocument();
+    const asked = fake.requests.filter((request) => /settings|plugins/.test(request.url));
+    expect(asked).toHaveLength(2);
+  });
+});

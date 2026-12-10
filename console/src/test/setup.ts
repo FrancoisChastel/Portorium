@@ -37,6 +37,26 @@ if (typeof Blob.prototype.text !== 'function') {
   };
 }
 
+/**
+ * jsdom has the dialog element but not its methods. These play the parts the console relies on:
+ * opening shows it, and closing hides it and fires `close`, as Escape does in a browser.
+ */
+if (typeof HTMLDialogElement.prototype.showModal !== 'function') {
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement, returnValue?: string) {
+    if (!this.open) {
+      return;
+    }
+    this.open = false;
+    if (returnValue !== undefined) {
+      this.returnValue = returnValue;
+    }
+    this.dispatchEvent(new Event('close'));
+  };
+}
+
 afterEach(() => {
   cleanup();
   window.sessionStorage.clear();

@@ -14,7 +14,8 @@ import { initialsOf, ROLE_LABELS } from '../roles';
 import { useConsoleConfig } from '../taxonomy/queries';
 import './sign-in.css';
 
-const HOME = '/findings';
+/** Each role's home: officers' own work, the findings list for the others (see HomePage). */
+const HOME = '/';
 
 /** A path within the console to return to after sign-in; anything else goes home. */
 export function destination(state: unknown): string {
@@ -33,9 +34,11 @@ export function SignInPage() {
   const { t } = useI18n();
   const { session, ended } = useSession();
   const config = useConsoleConfig();
+  const location = useLocation();
 
   if (session !== null) {
-    return <Navigate to={HOME} replace />;
+    // Where signing in goes too, so that the two never send the person to different pages.
+    return <Navigate to={destination(location.state)} replace />;
   }
   const offered = config.data?.dev_sign_in === true;
 
