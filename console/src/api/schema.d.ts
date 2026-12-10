@@ -67,6 +67,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/.well-known/report-keys.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Keys
+         * @description The keys signed reports are checked with: the current platform key and the retired keys
+         *     the deployment lists, each with its ``retired_at`` (``null`` for the current one).
+         *
+         *     Apart from the token JWKS on purpose: a JOSE library ignores a retirement mark, so a plugin
+         *     reading retired keys there would keep accepting tokens signed with them.
+         */
+        get: operations["report_keys__well_known_report_keys_json_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/console/config": {
         parameters: {
             query?: never;
@@ -460,6 +484,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Settings
+         * @description Newest first, without documents; read one version for its document.
+         */
+        get: operations["list_settings_v1_settings_get"];
+        put?: never;
+        /** Create Settings */
+        post: operations["create_settings_v1_settings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Active Settings
+         * @description With the gaps between these settings and the active policy, as warnings.
+         */
+        get: operations["get_active_settings_v1_settings_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings */
+        get: operations["get_settings_v1_settings__version__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/{version}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Settings */
+        post: operations["approve_settings_v1_settings__version__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/{version}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Settings */
+        post: operations["reject_settings_v1_settings__version__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/plugins": {
         parameters: {
             query?: never;
@@ -625,6 +741,496 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/decisions/{decision_id}/inspection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Inspection
+         * @description Open an inspection of the declaration this decision is about, on its latest version,
+         *     rather than the next one waiting. It needs a reason, which the audit log records.
+         */
+        post: operations["open_inspection_v1_decisions__decision_id__inspection_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inspections/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Next
+         * @description Open an inspection of the oldest declaration waiting at the caller's office.
+         */
+        post: operations["start_next_v1_inspections_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inspections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Inspections
+         * @description ``waiting``: declarations to inspect, oldest first, without reasons. Otherwise the
+         *     inspections in that status, oldest opened first.
+         */
+        get: operations["list_inspections_v1_inspections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inspections/{inspection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Inspection */
+        get: operations["get_inspection_v1_inspections__inspection_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inspections/{inspection_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Events
+         * @description The inspection's chain, in order, with whether it verifies and ends at the inspection's
+         *     head.
+         */
+        get: operations["list_events_v1_inspections__inspection_id__events_get"];
+        put?: never;
+        /**
+         * Write Event
+         * @description Record a change to the draft; see ``docs/inspections.md`` for the kinds of event.
+         */
+        post: operations["write_event_v1_inspections__inspection_id__events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inspections/{inspection_id}/take-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take Over */
+        post: operations["take_over_v1_inspections__inspection_id__take_over_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inspections/{inspection_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause */
+        post: operations["pause_v1_inspections__inspection_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inspections/{inspection_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume
+         * @description Back to ``open``, from ``paused`` or from ``pending_external``.
+         */
+        post: operations["resume_v1_inspections__inspection_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inspections/{inspection_id}/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pending
+         * @description Wait for something outside the inspection: a laboratory, an origin verification, a
+         *     valuation query.
+         */
+        post: operations["pending_v1_inspections__inspection_id__pending_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inspections/{inspection_id}/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest
+         * @description Ask the text-to-finding plugin what the officer's sentence describes. The exchange is
+         *     recorded in the inspection, a failed call too, and its candidates are returned; none becomes
+         *     a finding until the officer adds it (``findings_added`` with ``suggestion``).
+         */
+        post: operations["suggest_v1_inspections__inspection_id__suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inspections/{inspection_id}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign
+         * @description Sign the inspection into its report: only its owner, only when it is open and nothing
+         *     blocks it (``409 inspection_blocked`` lists what does).
+         */
+        post: operations["sign_v1_inspections__inspection_id__sign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/{report_id}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revise
+         * @description Open the next revision of the report: a new draft of its inspection, seeded from it.
+         */
+        post: operations["revise_v1_reports__report_id__revise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/{report_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify
+         * @description Build the report again from its frozen inputs and check its hashes, its signature, its
+         *     audit entry and its inspection's chain.
+         */
+        post: operations["verify_v1_reports__report_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Report
+         * @description The report, rendered in ``lang`` (by default the official report language).
+         */
+        get: operations["get_report_v1_reports__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reports
+         * @description Every revision of a declaration's report, the first first.
+         */
+        get: operations["list_reports_v1_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/decisions/{decision_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reports Of Decision
+         * @description The reports of the declaration this decision is about, whatever its version.
+         */
+        get: operations["reports_of_decision_v1_decisions__decision_id__reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/intelligence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Intelligence
+         * @description The intelligence signals of each declaration's latest report as of ``as_of`` (now by
+         *     default), oldest signed first.
+         */
+        get: operations["list_intelligence_v1_intelligence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/performance/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rules Performance
+         * @description Every rule version evaluated by ``as_of``, with its figures.
+         */
+        get: operations["rules_performance_v1_performance_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{rule_id}/versions/{version}/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rule Version Performance
+         * @description One rule version's figures.
+         */
+        get: operations["rule_version_performance_v1_rules__rule_id__versions__version__performance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/performance/thresholds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thresholds Performance
+         * @description Every signal threshold of a policy that decided something by ``as_of``, with its
+         *     figures.
+         */
+        get: operations["thresholds_performance_v1_performance_thresholds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/performance/control-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Control Group
+         * @description The control group per segment and overall, with response rates, base rates and an alert
+         *     for each segment below the minimum.
+         */
+        get: operations["control_group_v1_performance_control_group_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/performance/control-group/power": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Power
+         * @description How many random inspections measure ``base_rate`` to within ``half_width``, or how
+         *     precisely ``inspections`` measure it: give exactly one of the two.
+         */
+        get: operations["power_v1_performance_control_group_power_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/performance/random-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Random Quality
+         * @description Random checks against targeted inspections, within each control type, for the network
+         *     and for each office that can be shown, from the first reports signed in ``month`` (UTC),
+         *     a month that has ended. Each month is answered on its own, so that no two answers differ by
+         *     a few inspections.
+         */
+        get: operations["random_quality_v1_performance_random_quality_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/performance/amendments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Amendments
+         * @description The declarations amended after a control channel, by declaration id.
+         */
+        get: operations["amendments_v1_performance_amendments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/audit": {
         parameters: {
             query?: never;
@@ -679,6 +1285,9 @@ export interface paths {
         /**
          * Sign In
          * @description Sign a development token for ``subject`` with ``roles``. Development only.
+         *
+         *     Roles that may not be held together are refused with ``403 role_conflict``, the refusal the
+         *     API would give the token on every route.
          */
         post: operations["sign_in_v1_dev_sign_in_post"];
         delete?: never;
@@ -691,6 +1300,114 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActiveSettingsOut */
+        ActiveSettingsOut: {
+            /** Version */
+            version: number;
+            /** Status */
+            status: string;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Reviewed By */
+            reviewed_by: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Review Comment */
+            review_comment: string | null;
+            /** Document Sha256 */
+            document_sha256: string;
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /** Policy Version */
+            policy_version: number | null;
+            /** Warnings */
+            warnings: components["schemas"]["CoverageWarning"][];
+        };
+        /** AddFindings */
+        AddFindings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "findings_added";
+            /** Findings */
+            findings: components["schemas"]["NewFinding"][];
+        };
+        /** AddTimeNote */
+        AddTimeNote: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "time_note_added";
+            /** Note */
+            note: string;
+        };
+        /** AiConfirmed */
+        AiConfirmed: {
+            /** Proposal */
+            proposal: string;
+            /** Type */
+            type: string;
+            /** Finding Id */
+            finding_id: string | null;
+        };
+        /**
+         * AiContribution
+         * @description What one signal provider proposed, and what the officer made of it.
+         */
+        AiContribution: {
+            /** Plugin Id */
+            plugin_id: string;
+            /** Plugin Version */
+            plugin_version: string | null;
+            /** Model Version */
+            model_version: string | null;
+            /** Proposed */
+            proposed: components["schemas"]["AiProposal"][];
+            /** Confirmed */
+            confirmed: components["schemas"]["AiConfirmed"][];
+            /** Rejected */
+            rejected: components["schemas"]["AiRejected"][];
+            /** Dropped */
+            dropped: components["schemas"]["AiDropped"][];
+        };
+        /** AiDropped */
+        AiDropped: {
+            /** Index */
+            index: number;
+            /** Type */
+            type: string;
+            /** Field */
+            field: string | null;
+            /** Reason */
+            reason: string;
+        };
+        /** AiProposal */
+        AiProposal: {
+            /** Proposal */
+            proposal: string;
+            /** Type */
+            type: string;
+            /** Line No */
+            line_no: number | null;
+        };
+        /** AiRejected */
+        AiRejected: {
+            /** Proposal */
+            proposal: string;
+            /** Type */
+            type: string;
+            /** Reason */
+            reason: string | null;
+        };
         /** AllOf */
         AllOf: {
             /**
@@ -702,6 +1419,42 @@ export interface components {
             children: (components["schemas"]["Comparison"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"] | components["schemas"]["Not"] | components["schemas"]["RuleRef"])[];
             /** Label */
             label?: string | null;
+        };
+        /** AmendedVersionOut */
+        AmendedVersionOut: {
+            /** Version */
+            version: number;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /** Channel */
+            channel: string;
+            /** Segment */
+            segment: string;
+            /** Selected */
+            selected: boolean;
+        };
+        /** AmendmentOut */
+        AmendmentOut: {
+            /** Declaration Id */
+            declaration_id: string;
+            earlier: components["schemas"]["AmendedVersionOut"];
+            later: components["schemas"]["AmendedVersionOut"];
+        };
+        /** AmendmentsOut */
+        AmendmentsOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Confidence */
+            confidence: number;
+            settings: components["schemas"]["SettingsOut"];
+            /** Amendments */
+            amendments: components["schemas"]["AmendmentOut"][];
         };
         /** AnyOf */
         AnyOf: {
@@ -741,6 +1494,60 @@ export interface components {
             /** Hash */
             hash: string;
         };
+        /** AutomaticSource */
+        AutomaticSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "automatic";
+            /** Proposal Id */
+            proposal_id: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Plugin Version */
+            plugin_version: string;
+            /** Model Version */
+            model_version?: string | null;
+        };
+        /** BaseRatesOut */
+        BaseRatesOut: {
+            /** Control Type */
+            control_type: string;
+            all: components["schemas"]["FigureOut"];
+            material_irregularity: components["schemas"]["FigureOut"];
+        };
+        /**
+         * Candidate
+         * @description A finding type a correction proposes, with what the correction fills in.
+         */
+        Candidate: {
+            /** Type */
+            type: string;
+            /** Rank */
+            rank: number;
+            /** Line No */
+            line_no?: number | null;
+            /** Prefill */
+            prefill?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * CandidateUsed
+         * @description The candidate of a suggestion a finding is drafted from.
+         */
+        CandidateUsed: {
+            /** Suggestion Id */
+            suggestion_id: string;
+            /** Candidate */
+            candidate: number;
+        };
+        /**
+         * Capability
+         * @enum {string}
+         */
+        Capability: "text_to_findings";
         /** Category */
         Category: {
             /** Code */
@@ -754,6 +1561,13 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** ChainHead */
+        ChainHead: {
+            /** Last Sequence */
+            last_sequence: number;
+            /** Last Hash */
+            last_hash: string;
+        };
         /** ChainStatusOut */
         ChainStatusOut: {
             /** Valid */
@@ -762,6 +1576,35 @@ export interface components {
             entries: number;
             /** First Invalid Seq */
             first_invalid_seq: number | null;
+        };
+        /** CheckReason */
+        CheckReason: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "reason_checked";
+            /** Reason */
+            reason: string;
+            /** Answer */
+            answer: ("confirmed" | "not_confirmed" | "not_checked") | null;
+        };
+        /** ChecklistLine */
+        ChecklistLine: {
+            /** Item */
+            item: string;
+            /** Ticked */
+            ticked: boolean;
+        };
+        /** ChecklistTick */
+        ChecklistTick: {
+            /** Item */
+            item: string;
+            /**
+             * Ticked
+             * @default false
+             */
+            ticked: boolean;
         };
         /** Comment */
         Comment: {
@@ -786,10 +1629,118 @@ export interface components {
          * @enum {string}
          */
         ComparisonOp: "equals" | "not_equals" | "less_than" | "less_than_or_equals" | "greater_than" | "greater_than_or_equals" | "in" | "not_in" | "contains" | "starts_with";
+        /** ComparisonOut */
+        ComparisonOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "shown" | "not_enough_inspections" | "too_few_officers";
+            /** Method */
+            method: string;
+            random: components["schemas"]["GroupValueOut"] | null;
+            targeted: components["schemas"]["GroupValueOut"] | null;
+            difference: components["schemas"]["DifferenceOut"] | null;
+            /** Missing */
+            missing: components["schemas"]["MissingOut"][];
+            /** Withheld */
+            withheld: string[];
+        };
+        /** ConfirmProposal */
+        ConfirmProposal: {
+            /** Fields */
+            fields?: {
+                [key: string]: string | number;
+            };
+            /** Left For Risk Office */
+            left_for_risk_office?: string[];
+            /** Severity */
+            severity?: ("none" | "low" | "medium" | "high") | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "proposal_confirmed";
+            /** Proposal Id */
+            proposal_id: string;
+        };
         /** ConsoleConfigOut */
         ConsoleConfigOut: {
             /** Dev Sign In */
             dev_sign_in: boolean;
+        };
+        /** ControlGroupOut */
+        ControlGroupOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Confidence */
+            confidence: number;
+            settings: components["schemas"]["SettingsOut"];
+            /** Segment */
+            segment: string | null;
+            overall: components["schemas"]["GroupOut"];
+            /** Unrepresented */
+            unrepresented: string[];
+            /** Segments */
+            segments: components["schemas"]["SegmentOut"][];
+        };
+        /** ControlQualityOut */
+        ControlQualityOut: {
+            /** Control Type */
+            control_type: string;
+            /** Random Inspections */
+            random_inspections: number | null;
+            /** Targeted Inspections */
+            targeted_inspections: number | null;
+            waiting_seconds: components["schemas"]["ComparisonOut"];
+            active_seconds: components["schemas"]["ComparisonOut"];
+            complete: components["schemas"]["ComparisonOut"];
+            checklist_coverage: components["schemas"]["ComparisonOut"];
+            outcome_captured: components["schemas"]["ComparisonOut"];
+            direct_openings: components["schemas"]["ComparisonOut"];
+        };
+        /** ControlTypeOut */
+        ControlTypeOut: {
+            /** Control Type */
+            control_type: string;
+            all: components["schemas"]["FiguresOut"];
+            material_irregularity: components["schemas"]["FiguresOut"];
+        };
+        /**
+         * ControlTypeSettings
+         * @description What an inspection of one control type shows.
+         */
+        ControlTypeSettings: {
+            /** Sections */
+            sections?: ("documents" | "scanner_result" | "physical_examination" | "declarant_presence" | "seals" | "samples")[];
+            /** Physical Scopes */
+            physical_scopes?: components["schemas"]["Item"][];
+            /** Checklist */
+            checklist?: components["schemas"]["Item"][];
+        };
+        /** Correction */
+        Correction: {
+            /** Id */
+            id: string;
+            /**
+             * Path
+             * @enum {string}
+             */
+            path: "line.customs_value" | "line.hs_code" | "line.origin_country" | "line.quantity" | "line.unit" | "line.description" | "line.gross_weight_kg" | "line.added" | "line.removed" | "declaration.origin_country" | "declaration.regime_code" | "declaration.importer" | "declaration.exporter" | "declaration.declarant" | "declaration.fob_value" | "declaration.cif_value";
+            /** Line No */
+            line_no?: number | null;
+            /** Declared */
+            declared?: string | null;
+            /** Found */
+            found?: string | null;
+            /** Justification */
+            justification?: string | null;
+            /** Candidates */
+            candidates?: components["schemas"]["Candidate"][];
+            resolution?: components["schemas"]["Resolution"] | null;
         };
         /**
          * CorrectionMapping
@@ -810,6 +1761,75 @@ export interface components {
             prefill?: {
                 [key: string]: "$declared" | "$found" | "$line_no";
             };
+        };
+        /** CorrectionSource */
+        CorrectionSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "correction";
+            /** Correction Id */
+            correction_id: string;
+        };
+        /** CountOut */
+        CountOut: {
+            /** Name */
+            name: string;
+            /** Events */
+            events: number;
+            /** N */
+            n: number;
+            /** Effective N */
+            effective_n: number | null;
+            response: components["schemas"]["RateOut"] | null;
+            inconclusive: components["schemas"]["RateOut"] | null;
+        };
+        /** CoverageWarning */
+        CoverageWarning: {
+            /**
+             * Problem
+             * @enum {string}
+             */
+            problem: "no_label" | "label_not_in_policy" | "no_configuration" | "configuration_not_in_policy";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "channel" | "control_type";
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * DecisionInstruction
+         * @description The officer view: the outcome as an instruction, why, and which services failed.
+         *
+         *     It holds nothing that depends on the random draw: no baseline, no basis, no draw, no reason's
+         *     recommendation (ADR 0013), and neither what a standing holds nor the outcome it raised
+         *     (ADR 0015).
+         */
+        DecisionInstruction: {
+            /** Id */
+            id: string;
+            /** Declaration Id */
+            declaration_id: string;
+            /** Declaration Version */
+            declaration_version: number;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /** Channel */
+            channel: string;
+            /** Control Type */
+            control_type: string;
+            /** Reasons */
+            reasons: (components["schemas"]["RuleReason"] | components["schemas"]["SignalReason"] | components["schemas"]["StandingReason"])[];
+            /** Services Unavailable */
+            services_unavailable: string[];
         };
         /**
          * DecisionOut
@@ -924,6 +1944,86 @@ export interface components {
             container_ids?: string[];
             /** Line Items */
             line_items: components["schemas"]["LineItem"][];
+            /** Documents */
+            documents?: components["schemas"]["DeclarationDocument"][];
+        };
+        /**
+         * DeclarationDocument
+         * @description A document lodged with the declaration, as the declaration system lists it.
+         *
+         *     The core keeps what identifies the document, not the file: ``reference``
+         *     says where the declaration system keeps it, and ``sha256`` lets whoever
+         *     fetches it check that it is the same file.
+         */
+        DeclarationDocument: {
+            kind: components["schemas"]["DocumentKind"];
+            /** Number */
+            number: string;
+            /** Date */
+            date?: string | null;
+            /** Issuer */
+            issuer?: string | null;
+            /** Reference */
+            reference?: string | null;
+            /** Sha256 */
+            sha256?: string | null;
+        };
+        /**
+         * DeclareOutcome
+         * @description Record the result as inconclusive or not performed, with a reason and a note; ``null``
+         *     lets the findings give the result again.
+         */
+        DeclareOutcome: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "outcome_declared";
+            outcome: components["schemas"]["DeclaredOutcome"] | null;
+        };
+        /**
+         * DeclaredOutcome
+         * @description The result the officer records instead of the one the findings give, with why.
+         */
+        DeclaredOutcome: {
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "inconclusive" | "not_performed";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "insufficient_evidence" | "analysis_inconclusive" | "goods_unavailable" | "declaration_cancelled" | "unsafe_conditions" | "other";
+            /** Note */
+            note: string;
+        };
+        /**
+         * Details
+         * @description What the officer reports about how the inspection went. Unset until written.
+         */
+        Details: {
+            /** Control Performed */
+            control_performed?: string | null;
+            /** Scope */
+            scope?: string | null;
+            scan?: components["schemas"]["Scan"] | null;
+            /** Declarant Present */
+            declarant_present?: boolean | null;
+            /** Declarant Acknowledged */
+            declarant_acknowledged?: boolean | null;
+            /** Seals Broken */
+            seals_broken?: string[];
+            /** Seals Applied */
+            seals_applied?: string[];
+            /** Samples */
+            samples?: components["schemas"]["Sample"][];
+            /** Documents Checked */
+            documents_checked?: number[];
+            /** Observations */
+            observations?: string | null;
+            intelligence?: components["schemas"]["Intelligence"] | null;
         };
         /** DevSignIn */
         DevSignIn: {
@@ -955,6 +2055,105 @@ export interface components {
             /** Recomputed */
             recomputed: unknown;
         };
+        /**
+         * DifferenceOut
+         * @description Random minus targeted.
+         */
+        DifferenceOut: {
+            /** Value */
+            value: number;
+            /** Lower */
+            lower: number;
+            /** Upper */
+            upper: number;
+        };
+        /** DocumentChecked */
+        DocumentChecked: {
+            /** Position */
+            position: number;
+            /** Kind */
+            kind: string;
+            /** Number */
+            number: string;
+            /** Date */
+            date: string | null;
+            /** Issuer */
+            issuer: string | null;
+            /** Reference */
+            reference: string | null;
+            /** Sha256 */
+            sha256: string | null;
+        };
+        /**
+         * DocumentKind
+         * @description International kinds of document, closed: a national form is ``other``.
+         * @enum {string}
+         */
+        DocumentKind: "invoice" | "packing_list" | "transport_document" | "certificate_of_origin" | "licence" | "other";
+        /**
+         * DraftOut
+         * @description The content of the draft: the fold of its events.
+         */
+        DraftOut: {
+            /** Corrections */
+            corrections: components["schemas"]["Correction"][];
+            /** Findings */
+            findings: components["schemas"]["Finding"][];
+            /** Proposals */
+            proposals: components["schemas"]["Proposal"][];
+            /** Dropped */
+            dropped: components["schemas"]["Dropped"][];
+            /** Suggestions */
+            suggestions: components["schemas"]["Suggestion"][];
+            /** Reason Checks */
+            reason_checks: components["schemas"]["ReasonCheck"][];
+            /** Checklist */
+            checklist: components["schemas"]["ChecklistTick"][];
+            details: components["schemas"]["Details"];
+            outcome: components["schemas"]["DeclaredOutcome"] | null;
+            pending: components["schemas"]["Pending"] | null;
+            /** Time Notes */
+            time_notes: components["schemas"]["TimeNote"][];
+        };
+        /**
+         * Dropped
+         * @description Something a plugin proposed that the taxonomy in force did not accept.
+         */
+        Dropped: {
+            /** Plugin Id */
+            plugin_id: string;
+            /** Index */
+            index: number;
+            /** Type */
+            type: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "unknown_type" | "undeclared_field" | "invalid_value" | "no_such_line" | "not_line_level";
+        };
+        /** Envelope[ActiveSettingsOut] */
+        Envelope_ActiveSettingsOut_: {
+            data: components["schemas"]["ActiveSettingsOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[AmendmentsOut] */
+        Envelope_AmendmentsOut_: {
+            data: components["schemas"]["AmendmentsOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** Envelope[ChainStatusOut] */
         Envelope_ChainStatusOut_: {
             data: components["schemas"]["ChainStatusOut"];
@@ -968,6 +2167,16 @@ export interface components {
         /** Envelope[ConsoleConfigOut] */
         Envelope_ConsoleConfigOut_: {
             data: components["schemas"]["ConsoleConfigOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[ControlGroupOut] */
+        Envelope_ControlGroupOut_: {
+            data: components["schemas"]["ControlGroupOut"];
             /** Error */
             error?: null;
             /** Meta */
@@ -995,6 +2204,16 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** Envelope[InspectionOut] */
+        Envelope_InspectionOut_: {
+            data: components["schemas"]["InspectionOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** Envelope[PluginOut] */
         Envelope_PluginOut_: {
             data: components["schemas"]["PluginOut"];
@@ -1015,9 +2234,89 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** Envelope[PowerOut] */
+        Envelope_PowerOut_: {
+            data: components["schemas"]["PowerOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[RandomQualityOut] */
+        Envelope_RandomQualityOut_: {
+            data: components["schemas"]["RandomQualityOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[ReportOut] */
+        Envelope_ReportOut_: {
+            data: components["schemas"]["ReportOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[ReportVerificationOut] */
+        Envelope_ReportVerificationOut_: {
+            data: components["schemas"]["ReportVerificationOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** Envelope[RuleVersionOut] */
         Envelope_RuleVersionOut_: {
             data: components["schemas"]["RuleVersionOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[RuleVersionPerformanceOut] */
+        Envelope_RuleVersionPerformanceOut_: {
+            data: components["schemas"]["RuleVersionPerformanceOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[RulesOut] */
+        Envelope_RulesOut_: {
+            data: components["schemas"]["RulesOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[SettingsVersionOut] */
+        Envelope_SettingsVersionOut_: {
+            data: components["schemas"]["SettingsVersionOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[SuggestionOut] */
+        Envelope_SuggestionOut_: {
+            data: components["schemas"]["SuggestionOut"];
             /** Error */
             error?: null;
             /** Meta */
@@ -1035,6 +2334,16 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** Envelope[ThresholdsOut] */
+        Envelope_ThresholdsOut_: {
+            data: components["schemas"]["ThresholdsOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** Envelope[TokenOut] */
         Envelope_TokenOut_: {
             data: components["schemas"]["TokenOut"];
@@ -1045,10 +2354,10 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
-        /** Envelope[Union[DecisionOut, DecisionSummary]] */
-        Envelope_Union_DecisionOut__DecisionSummary__: {
+        /** Envelope[Union[DecisionInstruction, DecisionOut, DecisionSummary]] */
+        Envelope_Union_DecisionInstruction__DecisionOut__DecisionSummary__: {
             /** Data */
-            data: components["schemas"]["DecisionOut"] | components["schemas"]["DecisionSummary"];
+            data: components["schemas"]["DecisionInstruction"] | components["schemas"]["DecisionOut"] | components["schemas"]["DecisionSummary"];
             /** Error */
             error?: null;
             /** Meta */
@@ -1090,10 +2399,32 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** Envelope[list[EventOut]] */
+        Envelope_list_EventOut__: {
+            /** Data */
+            data: components["schemas"]["EventOut"][];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** Envelope[list[FeatureOut]] */
         Envelope_list_FeatureOut__: {
             /** Data */
             data: components["schemas"]["FeatureOut"][];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[list[IntelligenceItem]] */
+        Envelope_list_IntelligenceItem__: {
+            /** Data */
+            data: components["schemas"]["IntelligenceItem"][];
             /** Error */
             error?: null;
             /** Meta */
@@ -1123,10 +2454,32 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** Envelope[list[ReportSummary]] */
+        Envelope_list_ReportSummary__: {
+            /** Data */
+            data: components["schemas"]["ReportSummary"][];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** Envelope[list[RuleVersionOut]] */
         Envelope_list_RuleVersionOut__: {
             /** Data */
             data: components["schemas"]["RuleVersionOut"][];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[list[SettingsSummaryOut]] */
+        Envelope_list_SettingsSummaryOut__: {
+            /** Data */
+            data: components["schemas"]["SettingsSummaryOut"][];
             /** Error */
             error?: null;
             /** Meta */
@@ -1145,16 +2498,56 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
-        /** Envelope[list[Union[DecisionOut, DecisionSummary]]] */
-        Envelope_list_Union_DecisionOut__DecisionSummary___: {
+        /** Envelope[list[Union[DecisionInstruction, DecisionOut, DecisionSummary]]] */
+        Envelope_list_Union_DecisionInstruction__DecisionOut__DecisionSummary___: {
             /** Data */
-            data: (components["schemas"]["DecisionOut"] | components["schemas"]["DecisionSummary"])[];
+            data: (components["schemas"]["DecisionInstruction"] | components["schemas"]["DecisionOut"] | components["schemas"]["DecisionSummary"])[];
             /** Error */
             error?: null;
             /** Meta */
             meta?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** Envelope[list[WorkItem]] */
+        Envelope_list_WorkItem__: {
+            /** Data */
+            data: components["schemas"]["WorkItem"][];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** EventIn */
+        EventIn: {
+            /** Expected Sequence */
+            expected_sequence: number;
+            /** Event */
+            event: components["schemas"]["AddTimeNote"] | components["schemas"]["RecordCorrection"] | components["schemas"]["ResolveCorrection"] | components["schemas"]["RemoveCorrection"] | components["schemas"]["ConfirmProposal"] | components["schemas"]["RejectProposal"] | components["schemas"]["ReopenProposal"] | components["schemas"]["AddFindings"] | components["schemas"]["UpdateFinding"] | components["schemas"]["RemoveFinding"] | components["schemas"]["CheckReason"] | components["schemas"]["TickChecklist"] | components["schemas"]["DeclareOutcome"] | components["schemas"]["UpdateDetails"];
+        };
+        /** EventOut */
+        EventOut: {
+            /** Sequence */
+            sequence: number;
+            /** Kind */
+            kind: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Actor */
+            actor: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Previous Hash */
+            previous_hash: string;
+            /** Hash */
+            hash: string;
         };
         /** FeatureOut */
         FeatureOut: {
@@ -1175,6 +2568,62 @@ export interface components {
             label: {
                 [key: string]: string;
             };
+        };
+        /** FigureOut */
+        FigureOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "shown" | "not_enough_inspections" | "no_random_reference";
+            /** Method */
+            method: string;
+            /** Value */
+            value: number | null;
+            /** Lower */
+            lower: number | null;
+            /** Upper */
+            upper: number | null;
+            /** Counts */
+            counts: components["schemas"]["CountOut"][];
+            /** Missing */
+            missing: components["schemas"]["MissingOut"][];
+        };
+        /** FiguresOut */
+        FiguresOut: {
+            precision: components["schemas"]["FigureOut"];
+            base_rate: components["schemas"]["FigureOut"];
+            lift: components["schemas"]["FigureOut"];
+            recall: components["schemas"]["FigureOut"];
+        };
+        /** Finding */
+        Finding: {
+            /** Id */
+            id: string;
+            /** Type */
+            type: string;
+            /** Line No */
+            line_no?: number | null;
+            /** Fields */
+            fields?: {
+                [key: string]: string;
+            };
+            /** Left For Risk Office */
+            left_for_risk_office?: string[];
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "none" | "low" | "medium" | "high";
+            /** Locked */
+            locked?: string[];
+            /** Provenance */
+            provenance: components["schemas"]["CorrectionSource"] | components["schemas"]["AutomaticSource"] | components["schemas"]["TextToFindingSource"] | components["schemas"]["OfficerSource"];
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "confirmed" | "other_type" | "added";
         };
         /**
          * FindingField
@@ -1243,10 +2692,59 @@ export interface components {
          * @enum {string}
          */
         Flow: "import" | "export" | "transit";
+        /** GroupOut */
+        GroupOut: {
+            /** Members */
+            members: number;
+            response: components["schemas"]["RateOut"];
+            /** By Control Type */
+            by_control_type: components["schemas"]["BaseRatesOut"][];
+            /** Alert */
+            alert: components["schemas"]["MissingOut"][];
+        };
+        /** GroupValueOut */
+        GroupValueOut: {
+            /** Value */
+            value: number;
+            /** Lower */
+            lower: number;
+            /** Upper */
+            upper: number;
+            /** N */
+            n: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Header */
+        Header: {
+            /** Declaration Id */
+            declaration_id: string;
+            /** Declaration Version */
+            declaration_version: number;
+            /** Decision Id */
+            decision_id: string;
+            /** Controlling Decision Id */
+            controlling_decision_id: string;
+            /** Office */
+            office: string;
+            /** Control Instructed */
+            control_instructed: string;
+            /** Control Performed */
+            control_performed: string | null;
+            /** Officer */
+            officer: string | null;
+            /** Opened At */
+            opened_at: string;
+            /** Signed At */
+            signed_at: string;
+            /** Active Seconds */
+            active_seconds: number;
+            versions: components["schemas"]["Versions"];
+            /** Official Language */
+            official_language: string;
         };
         /** HealthOut */
         HealthOut: {
@@ -1257,6 +2755,156 @@ export interface components {
             status: "up" | "down";
             /** Detail */
             detail: string;
+        };
+        /** InspectionOut */
+        InspectionOut: {
+            /** Id */
+            id: string;
+            /** Decision Id */
+            decision_id: string;
+            /** Controlling Decision Id */
+            controlling_decision_id: string;
+            /** Declaration Id */
+            declaration_id: string;
+            /** Declaration Version */
+            declaration_version: number;
+            /** Office */
+            office: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "paused" | "pending_external" | "signed";
+            /** Owner */
+            owner: string | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Closed At */
+            closed_at: string | null;
+            /** Taxonomy Version */
+            taxonomy_version: number;
+            /** Settings Version */
+            settings_version: number;
+            /** Policy Version */
+            policy_version: number;
+            /** Sequence */
+            sequence: number;
+            /** Hash */
+            hash: string;
+            /** Revision */
+            revision: number;
+            revises: components["schemas"]["Revises"] | null;
+            /** Report Id */
+            report_id: string | null;
+            /** Active Seconds */
+            active_seconds: number;
+            opening: components["schemas"]["Opening"];
+            decision: components["schemas"]["DecisionInstruction"];
+            draft: components["schemas"]["DraftOut"];
+            /** Problems */
+            problems: components["schemas"]["Problem"][];
+            /** Blockers */
+            blockers: components["schemas"]["Problem"][];
+        };
+        /** InspectionSummary */
+        InspectionSummary: {
+            /** Id */
+            id: string;
+            /** Status */
+            status: string;
+            /** Owner */
+            owner: string | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Sequence */
+            sequence: number;
+        };
+        /** Intelligence */
+        Intelligence: {
+            /** Category */
+            category: string;
+            /** Note */
+            note: string;
+        };
+        /** IntelligenceItem */
+        IntelligenceItem: {
+            /** Report Id */
+            report_id: string;
+            /** Declaration Id */
+            declaration_id: string;
+            /** Declaration Version */
+            declaration_version: number;
+            /** Office */
+            office: string;
+            /**
+             * Signed At
+             * Format: date-time
+             */
+            signed_at: string;
+            /** Category */
+            category: string;
+            /** Note */
+            note: string;
+        };
+        /** IntelligenceSignal */
+        IntelligenceSignal: {
+            /** Category */
+            category: string;
+            /** Note */
+            note: string;
+        };
+        /**
+         * Item
+         * @description A checklist item, a scope of physical examination or an intelligence category.
+         */
+        Item: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: {
+                [key: string]: string;
+            };
+        };
+        /** Labelled */
+        Labelled: {
+            /** Code */
+            code: string;
+            /** Text */
+            text: string;
+        };
+        /** Labels */
+        Labels: {
+            /** Channels */
+            channels?: {
+                [key: string]: components["schemas"]["Wording"];
+            };
+            /** Control Types */
+            control_types?: {
+                [key: string]: components["schemas"]["Wording"];
+            };
+        };
+        /** Languages */
+        Languages: {
+            /** Enabled */
+            enabled: string[];
+            /** Default */
+            default: string;
         };
         /** LineItem */
         LineItem: {
@@ -1277,6 +2925,31 @@ export interface components {
             /** Unit */
             unit?: string | null;
         };
+        /** MissingOut */
+        MissingOut: {
+            /** Cell */
+            cell: string;
+            /** Irregularities */
+            irregularities: number;
+            /** Inspections */
+            inspections: number;
+        };
+        /** NewFinding */
+        NewFinding: {
+            /** Fields */
+            fields?: {
+                [key: string]: string | number;
+            };
+            /** Left For Risk Office */
+            left_for_risk_office?: string[];
+            /** Severity */
+            severity?: ("none" | "low" | "medium" | "high") | null;
+            /** Type */
+            type: string;
+            /** Line No */
+            line_no?: number | null;
+            suggestion?: components["schemas"]["CandidateUsed"] | null;
+        };
         /** Not */
         Not: {
             /**
@@ -1286,6 +2959,56 @@ export interface components {
             type: "not";
             /** Child */
             child: components["schemas"]["Comparison"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"] | components["schemas"]["Not"] | components["schemas"]["RuleRef"];
+        };
+        /** OfficeQualityOut */
+        OfficeQualityOut: {
+            /** Officers */
+            officers: number;
+            /** By Control Type */
+            by_control_type: components["schemas"]["ControlQualityOut"][];
+            /** Office */
+            office: string;
+        };
+        /** OfficerSource */
+        OfficerSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "officer";
+        };
+        /**
+         * OpenIn
+         * @description Why the officer opens this declaration rather than the next one waiting (ADR 0013).
+         */
+        OpenIn: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "declarant_present" | "urgent_cargo" | "supervisor_instruction" | "other";
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * Opening
+         * @description How the inspection was opened. A direct opening has a reason, and ``other`` a note.
+         */
+        Opening: {
+            /**
+             * Via
+             * @enum {string}
+             */
+            via: "next" | "direct" | "newer_controlled_version";
+            /** Reason */
+            reason?: ("declarant_present" | "urgent_cargo" | "supervisor_instruction" | "other") | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Officer Initiated
+             * @default false
+             */
+            officer_initiated: boolean;
         };
         /** OptionalComment */
         OptionalComment: {
@@ -1303,6 +3026,43 @@ export interface components {
             id?: string | null;
             /** Registered On */
             registered_on?: string | null;
+        };
+        /** Pending */
+        Pending: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "laboratory_analysis" | "origin_verification" | "valuation_query" | "other";
+            /** Note */
+            note?: string | null;
+            /**
+             * Expected On
+             * Format: date
+             */
+            expected_on: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
+        /** PendingIn */
+        PendingIn: {
+            /** Expected Sequence */
+            expected_sequence: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "laboratory_analysis" | "origin_verification" | "valuation_query" | "other";
+            /** Note */
+            note?: string | null;
+            /**
+             * Expected On
+             * Format: date
+             */
+            expected_on: string;
         };
         /**
          * PluginKind
@@ -1348,6 +3108,8 @@ export interface components {
              * @default /health
              */
             health_path: string;
+            /** Capabilities */
+            capabilities?: components["schemas"]["Capability"][];
         };
         /** PluginOut */
         PluginOut: {
@@ -1406,6 +3168,83 @@ export interface components {
             /** Review Comment */
             review_comment: string | null;
         };
+        /** PowerOut */
+        PowerOut: {
+            /**
+             * Method
+             * @default wilson
+             * @constant
+             */
+            method: "wilson";
+            /** Confidence */
+            confidence: number;
+            settings: components["schemas"]["SettingsOut"];
+            /** Base Rate */
+            base_rate: number;
+            /** Half Width */
+            half_width: number;
+            /** Inspections */
+            inspections: number;
+        };
+        /** Problem */
+        Problem: {
+            /** Code */
+            code: string;
+            /** Blocking */
+            blocking: boolean;
+            /** Message */
+            message: string;
+            /** About */
+            about?: string[];
+            /** Field */
+            field?: string | null;
+        };
+        /**
+         * Proposal
+         * @description A finding a signal provider proposed, as copied into the inspection when it opened.
+         */
+        Proposal: {
+            /** Id */
+            id: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Plugin Version */
+            plugin_version: string;
+            /** Model Version */
+            model_version?: string | null;
+            /** Type */
+            type: string;
+            /** Line No */
+            line_no?: number | null;
+            /** Prefill */
+            prefill?: {
+                [key: string]: string;
+            };
+            /** Confidence */
+            confidence?: number | null;
+            /**
+             * Rationale
+             * @default
+             */
+            rationale: string;
+            /**
+             * Status
+             * @default proposed
+             * @enum {string}
+             */
+            status: "proposed" | "confirmed" | "rejected";
+            /** Finding Id */
+            finding_id?: string | null;
+            /** Rejection */
+            rejection?: string | null;
+        };
+        /** QualityGroupOut */
+        QualityGroupOut: {
+            /** Officers */
+            officers: number;
+            /** By Control Type */
+            by_control_type: components["schemas"]["ControlQualityOut"][];
+        };
         /**
          * RandomPolicy
          * @description The random control group.
@@ -1427,10 +3266,77 @@ export interface components {
             /** Control Type */
             control_type: string;
         };
+        /** RandomQualityOut */
+        RandomQualityOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Confidence */
+            confidence: number;
+            settings: components["schemas"]["SettingsOut"];
+            /** Month */
+            month: string;
+            /** Min Officers */
+            min_officers: number;
+            /** Officers */
+            officers: number;
+            network: components["schemas"]["QualityGroupOut"] | null;
+            /** Offices */
+            offices: components["schemas"]["OfficeQualityOut"][];
+            /** Folded Offices */
+            folded_offices: string[];
+        };
+        /** RateOut */
+        RateOut: {
+            /** Events */
+            events: number;
+            /** N */
+            n: number;
+            /** Value */
+            value: number | null;
+            /** Lower */
+            lower: number | null;
+            /** Upper */
+            upper: number | null;
+            /**
+             * Method
+             * @default wilson
+             * @constant
+             */
+            method: "wilson";
+        };
         /** Reason */
         Reason: {
             /** Reason */
             reason: string;
+        };
+        /** ReasonCheck */
+        ReasonCheck: {
+            /** Reason */
+            reason: string;
+            /** Answer */
+            answer?: ("confirmed" | "not_confirmed" | "not_checked") | null;
+        };
+        /** RecordCorrection */
+        RecordCorrection: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "correction_recorded";
+            /**
+             * Path
+             * @enum {string}
+             */
+            path: "line.customs_value" | "line.hs_code" | "line.origin_country" | "line.quantity" | "line.unit" | "line.description" | "line.gross_weight_kg" | "line.added" | "line.removed" | "declaration.origin_country" | "declaration.regime_code" | "declaration.importer" | "declaration.exporter" | "declaration.declarant" | "declaration.fob_value" | "declaration.cif_value";
+            /** Line No */
+            line_no?: number | null;
+            /** Found */
+            found?: string | null;
+            /** Justification */
+            justification?: string | null;
         };
         /**
          * Reference
@@ -1443,6 +3349,378 @@ export interface components {
             text: string;
             /** Verified */
             verified: boolean;
+        };
+        /** RejectProposal */
+        RejectProposal: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "proposal_rejected";
+            /** Proposal Id */
+            proposal_id: string;
+            /** Reason */
+            reason: string;
+        };
+        /** RemoveCorrection */
+        RemoveCorrection: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "correction_removed";
+            /** Correction Id */
+            correction_id: string;
+        };
+        /** RemoveFinding */
+        RemoveFinding: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "finding_removed";
+            /** Finding Id */
+            finding_id: string;
+        };
+        /** RenderedCheck */
+        RenderedCheck: {
+            /** Item */
+            item: string;
+            /** Label */
+            label: string;
+            /** Ticked */
+            ticked: boolean;
+        };
+        /** RenderedField */
+        RenderedField: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string | null;
+            /** Text */
+            text: string | null;
+            /** Left For Risk Office */
+            left_for_risk_office: boolean;
+        };
+        /** RenderedFinding */
+        RenderedFinding: {
+            /** Id */
+            id: string;
+            type: components["schemas"]["Labelled"];
+            category: components["schemas"]["Labelled"];
+            /** Sentence */
+            sentence: string;
+            /** Fields */
+            fields: components["schemas"]["RenderedField"][];
+        };
+        /** RenderedIntelligence */
+        RenderedIntelligence: {
+            category: components["schemas"]["Labelled"];
+            /** Note */
+            note: string;
+        };
+        /** RenderedReport */
+        RenderedReport: {
+            /** Renderer Version */
+            renderer_version: number;
+            /** Language */
+            language: string;
+            /** Official */
+            official: boolean;
+            control_instructed: components["schemas"]["Labelled"];
+            control_performed: components["schemas"]["Labelled"] | null;
+            scope: components["schemas"]["Labelled"] | null;
+            /** Findings */
+            findings: components["schemas"]["RenderedFinding"][];
+            /** Checklist */
+            checklist: components["schemas"]["RenderedCheck"][];
+            intelligence: components["schemas"]["RenderedIntelligence"] | null;
+        };
+        /** ReopenProposal */
+        ReopenProposal: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "proposal_reopened";
+            /** Proposal Id */
+            proposal_id: string;
+        };
+        /** Report */
+        Report: {
+            /** Report Builder Version */
+            report_builder_version: number;
+            /** Inspection Id */
+            inspection_id: string;
+            /** Revision */
+            revision: number;
+            supersedes: components["schemas"]["Supersedes"] | null;
+            header: components["schemas"]["Header"];
+            result: components["schemas"]["ResultOut"];
+            /** Findings */
+            findings: components["schemas"]["ReportFinding"][];
+            /** Corrections */
+            corrections: components["schemas"]["ReportCorrection"][];
+            /** Reason Checks */
+            reason_checks: {
+                [key: string]: string | null;
+            };
+            /** Checklist */
+            checklist: components["schemas"]["ChecklistLine"][];
+            details: components["schemas"]["ReportDetails"];
+            /** Documents Checked */
+            documents_checked: components["schemas"]["DocumentChecked"][];
+            /** Observations */
+            observations: string | null;
+            intelligence: components["schemas"]["IntelligenceSignal"] | null;
+            /** Ai Contributions */
+            ai_contributions: (components["schemas"]["AiContribution"] | components["schemas"]["TextToFindingContribution"])[];
+            /** Time Notes */
+            time_notes: components["schemas"]["TimeNoteLine"][];
+            chain: components["schemas"]["ChainHead"];
+            /** Frozen Inputs Sha256 */
+            frozen_inputs_sha256: string;
+        };
+        /** ReportCorrection */
+        ReportCorrection: {
+            /** Id */
+            id: string;
+            /** Path */
+            path: string;
+            /** Line No */
+            line_no: number | null;
+            /** Declared */
+            declared: string | null;
+            /** Found */
+            found: string | null;
+            /** Justification */
+            justification: string | null;
+            /** Proposed Types */
+            proposed_types: string[];
+            resolution: components["schemas"]["ReportResolution"] | null;
+            /** Administrative */
+            administrative: boolean;
+        };
+        /** ReportDetails */
+        ReportDetails: {
+            /** Scope */
+            scope: string | null;
+            /** Scan */
+            scan: {
+                [key: string]: string | null;
+            } | null;
+            /** Declarant Present */
+            declarant_present: boolean | null;
+            /** Declarant Acknowledged */
+            declarant_acknowledged: boolean | null;
+            /** Seals Broken */
+            seals_broken: string[];
+            /** Seals Applied */
+            seals_applied: string[];
+            /** Samples */
+            samples: {
+                [key: string]: string | null;
+            }[];
+        };
+        /** ReportFinding */
+        ReportFinding: {
+            /** Id */
+            id: string;
+            /** Type */
+            type: string;
+            /** Category */
+            category: string;
+            /** Line No */
+            line_no: number | null;
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Left For Risk Office */
+            left_for_risk_office: string[];
+            /** Severity */
+            severity: string;
+            /** Infraction */
+            infraction: boolean;
+            /** Material */
+            material: boolean;
+            /** Provenance */
+            provenance: {
+                [key: string]: string | number | null;
+            };
+            /** Decision */
+            decision: string;
+        };
+        /** ReportOut */
+        ReportOut: {
+            /** Id */
+            id: string;
+            /** Inspection Id */
+            inspection_id: string;
+            /** Revision */
+            revision: number;
+            /** Supersedes */
+            supersedes: string | null;
+            /** Superseded By */
+            superseded_by: string | null;
+            /** Declaration Id */
+            declaration_id: string;
+            /** Declaration Version */
+            declaration_version: number;
+            /** Office */
+            office: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "compliant" | "irregularity" | "inconclusive" | "not_performed";
+            /**
+             * Signed At
+             * Format: date-time
+             */
+            signed_at: string;
+            /** Signed By */
+            signed_by: string | null;
+            /** Report Sha256 */
+            report_sha256: string;
+            /** Frozen Inputs Sha256 */
+            frozen_inputs_sha256: string;
+            /** Report Builder Version */
+            report_builder_version: number;
+            report: components["schemas"]["Report"];
+            rendering: components["schemas"]["RenderedReport"];
+            /** Official */
+            official: boolean;
+            signature: components["schemas"]["SignatureOut"];
+        };
+        /** ReportResolution */
+        ReportResolution: {
+            /** Kind */
+            kind: string;
+            /** Finding Id */
+            finding_id: string | null;
+            /** Justification */
+            justification: string | null;
+        };
+        /** ReportSummary */
+        ReportSummary: {
+            /** Id */
+            id: string;
+            /** Inspection Id */
+            inspection_id: string;
+            /** Revision */
+            revision: number;
+            /** Supersedes */
+            supersedes: string | null;
+            /** Superseded By */
+            superseded_by: string | null;
+            /** Declaration Id */
+            declaration_id: string;
+            /** Declaration Version */
+            declaration_version: number;
+            /** Office */
+            office: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "compliant" | "irregularity" | "inconclusive" | "not_performed";
+            /**
+             * Signed At
+             * Format: date-time
+             */
+            signed_at: string;
+            /** Signed By */
+            signed_by: string | null;
+            /** Report Sha256 */
+            report_sha256: string;
+        };
+        /** ReportVerificationOut */
+        ReportVerificationOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "reproduced" | "mismatch" | "key_unavailable";
+            /** Differences */
+            differences: components["schemas"]["Difference"][];
+        };
+        /** Resolution */
+        Resolution: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "confirmed" | "other_type" | "administrative";
+            /** Finding Id */
+            finding_id?: string | null;
+            /** Justification */
+            justification?: string | null;
+        };
+        /** ResolveCorrection */
+        ResolveCorrection: {
+            /** Fields */
+            fields?: {
+                [key: string]: string | number;
+            };
+            /** Left For Risk Office */
+            left_for_risk_office?: string[];
+            /** Severity */
+            severity?: ("none" | "low" | "medium" | "high") | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "correction_resolved";
+            /** Correction Id */
+            correction_id: string;
+            /**
+             * Resolution
+             * @enum {string}
+             */
+            resolution: "confirmed" | "other_type" | "administrative";
+            /** Type */
+            type?: string | null;
+            /** Justification */
+            justification?: string | null;
+        };
+        /** ResultOut */
+        ResultOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "compliant" | "irregularity" | "inconclusive" | "not_performed";
+            /** Declared */
+            declared: boolean;
+            /** Reason */
+            reason: string | null;
+            /** Note */
+            note: string | null;
+            /** Infractions */
+            infractions: string[];
+            /** Material */
+            material: string[];
+        };
+        /** ReviseIn */
+        ReviseIn: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * Revises
+         * @description The signed report a revision supersedes, and the officer's reason for correcting it;
+         *     ``None`` when the revision inspects a newer controlled version instead (see ``Opening``).
+         */
+        Revises: {
+            /** Report Id */
+            report_id: string;
+            /** Report Sha256 */
+            report_sha256: string;
+            /** Reason */
+            reason?: string | null;
         };
         /**
          * RuleContent
@@ -1480,6 +3758,55 @@ export interface components {
             legal_basis?: string | null;
             /** Tags */
             tags?: string[];
+        };
+        /**
+         * RulePerformanceOut
+         * @description A rule version: what it is, then its figures.
+         */
+        RulePerformanceOut: {
+            /** Rule Id */
+            rule_id: string;
+            /** Version */
+            version: number;
+            /** Title */
+            title: string | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "hybrid" | "control_group";
+            /** Channel */
+            channel: string;
+            /** Control Type */
+            control_type: string;
+            /** Flagged */
+            flagged: number;
+            selectivity: components["schemas"]["FigureOut"] | null;
+            census_response: components["schemas"]["RateOut"] | null;
+            control_group_response: components["schemas"]["RateOut"];
+            /** Unrepresented */
+            unrepresented: string[];
+            /** By Control Type */
+            by_control_type: components["schemas"]["ControlTypeOut"][];
+        };
+        /**
+         * RuleReason
+         * @description A rule that fired, with the conditions that matched.
+         */
+        RuleReason: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "rule";
+            /** Rule Id */
+            rule_id: string;
+            /** Version */
+            version: number;
+            /** Title */
+            title: string;
+            /** Triggers */
+            triggers: components["schemas"]["Trigger"][];
         };
         /**
          * RuleRef
@@ -1558,6 +3885,177 @@ export interface components {
             /** Review Comment */
             review_comment: string | null;
         };
+        /** RuleVersionPerformanceOut */
+        RuleVersionPerformanceOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Confidence */
+            confidence: number;
+            settings: components["schemas"]["SettingsOut"];
+            /** Segment */
+            segment: string | null;
+            rule: components["schemas"]["RulePerformanceOut"];
+        };
+        /** RulesOut */
+        RulesOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Confidence */
+            confidence: number;
+            settings: components["schemas"]["SettingsOut"];
+            /** Segment */
+            segment: string | null;
+            /** Rules */
+            rules: components["schemas"]["RulePerformanceOut"][];
+        };
+        /** Sample */
+        Sample: {
+            /** Reference */
+            reference: string;
+            /** Description */
+            description?: string | null;
+        };
+        /** Scan */
+        Scan: {
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "clear" | "anomaly" | "not_conclusive";
+            /** Note */
+            note?: string | null;
+        };
+        /** Seen */
+        Seen: {
+            /** Expected Sequence */
+            expected_sequence: number;
+        };
+        /** SegmentOut */
+        SegmentOut: {
+            /** Members */
+            members: number;
+            response: components["schemas"]["RateOut"];
+            /** By Control Type */
+            by_control_type: components["schemas"]["BaseRatesOut"][];
+            /** Alert */
+            alert: components["schemas"]["MissingOut"][];
+            /** Segment */
+            segment: string;
+            /** Rates */
+            rates: number[];
+        };
+        /** SettingsDocument */
+        SettingsDocument: {
+            languages: components["schemas"]["Languages"];
+            /** Report Language */
+            report_language: string;
+            labels?: components["schemas"]["Labels"];
+            /** Control Types */
+            control_types?: {
+                [key: string]: components["schemas"]["ControlTypeSettings"];
+            };
+            /** Intelligence Categories */
+            intelligence_categories?: components["schemas"]["Item"][];
+        };
+        /** SettingsOut */
+        SettingsOut: {
+            /**
+             * Weighting
+             * @enum {string}
+             */
+            weighting: "inverse_rate" | "unweighted";
+            /** Confidence */
+            confidence: number;
+            /** Min Irregularities */
+            min_irregularities: number;
+            /** Min Inspections */
+            min_inspections: number;
+        };
+        /**
+         * SettingsSummaryOut
+         * @description A version without its document: what a listing needs.
+         */
+        SettingsSummaryOut: {
+            /** Version */
+            version: number;
+            /** Status */
+            status: string;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Reviewed By */
+            reviewed_by: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Review Comment */
+            review_comment: string | null;
+            /** Document Sha256 */
+            document_sha256: string;
+            /** Enabled Languages */
+            enabled_languages: string[];
+            /** Default Language */
+            default_language: string;
+            /** Report Language */
+            report_language: string;
+        };
+        /** SettingsVersionOut */
+        SettingsVersionOut: {
+            /** Version */
+            version: number;
+            /** Status */
+            status: string;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Reviewed By */
+            reviewed_by: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Review Comment */
+            review_comment: string | null;
+            /** Document Sha256 */
+            document_sha256: string;
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+        };
+        /** SignIn */
+        SignIn: {
+            /** Expected Sequence */
+            expected_sequence: number;
+        };
+        /**
+         * SignalReason
+         * @description A service's signal that met at least one of the policy's thresholds.
+         */
+        SignalReason: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "signal";
+            /** Signal */
+            signal: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Score */
+            score: number;
+        };
         /**
          * SignalThreshold
          * @description When ``signal`` reaches ``at_least``, the declaration warrants this outcome.
@@ -1571,6 +4069,142 @@ export interface components {
             channel: string;
             /** Control Type */
             control_type: string;
+        };
+        /**
+         * SignatureOut
+         * @description How to check the report: see ``docs/reports.md``.
+         */
+        SignatureOut: {
+            /** Algorithm */
+            algorithm: string;
+            /** Key Id */
+            key_id: string;
+            /** Jws */
+            jws: string;
+            /** Report Sha256 */
+            report_sha256: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "valid" | "key_unavailable";
+        };
+        /**
+         * StandingReason
+         * @description A lower version of the declaration was given a control, which this version keeps.
+         */
+        StandingReason: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "standing";
+            /** Since Version */
+            since_version: number;
+        };
+        /** SuggestIn */
+        SuggestIn: {
+            /** Expected Sequence */
+            expected_sequence: number;
+            /** Text */
+            text: string;
+            /** Locale */
+            locale: string;
+        };
+        /**
+         * SuggestedCandidate
+         * @description A finding type the text-to-finding plugin proposed, as the findings list accepted it.
+         */
+        SuggestedCandidate: {
+            /** Type */
+            type: string;
+            /** Confidence */
+            confidence: number;
+            /** Matched Terms */
+            matched_terms?: string[];
+            /** Prefill */
+            prefill?: {
+                [key: string]: string;
+            };
+            /** Line No */
+            line_no?: number | null;
+        };
+        /**
+         * Suggestion
+         * @description One exchange with the text-to-finding plugin: what the officer wrote, who answered, how,
+         *     and what the findings list kept of the answer. A failed call is recorded too.
+         */
+        Suggestion: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /** Locale */
+            locale: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Plugin Version */
+            plugin_version: string;
+            /** Source */
+            source?: ("model" | "heuristic") | null;
+            /** Model Version */
+            model_version?: string | null;
+            /** Fallback Reason */
+            fallback_reason?: ("no_model_configured" | "timeout" | "refusal" | "model_error" | "invalid_model_output" | "busy") | "other" | null;
+            /** Fallback Detail */
+            fallback_detail?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "timeout" | "error" | "invalid_response";
+            /** Duration Ms */
+            duration_ms: number;
+            /** Error */
+            error?: string | null;
+            /** Candidates */
+            candidates?: components["schemas"]["SuggestedCandidate"][];
+            /** Dropped */
+            dropped?: components["schemas"]["SuggestionDrop"][];
+        };
+        /**
+         * SuggestionDrop
+         * @description Something a suggestion's answer held that the findings list did not accept.
+         */
+        SuggestionDrop: {
+            /** Index */
+            index: number;
+            /** Type */
+            type?: string | null;
+            /** Field */
+            field?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "unknown_type" | "undeclared_field" | "invalid_value" | "no_such_line" | "not_line_level" | "invalid_candidate";
+        };
+        /** SuggestionOut */
+        SuggestionOut: {
+            /** Sequence */
+            sequence: number;
+            suggestion: components["schemas"]["Suggestion"];
+        };
+        /** Supersedes */
+        Supersedes: {
+            /** Report Id */
+            report_id: string;
+            /** Report Sha256 */
+            report_sha256: string;
+            /** Reason */
+            reason: string | null;
+        };
+        /** TakeOverIn */
+        TakeOverIn: {
+            /** Expected Sequence */
+            expected_sequence: number;
+            /** Reason */
+            reason: string;
         };
         /** TaxonomyDocument */
         TaxonomyDocument: {
@@ -1637,6 +4271,124 @@ export interface components {
             /** Review Comment */
             review_comment: string | null;
         };
+        /**
+         * TextToFindingContribution
+         * @description What one text-to-finding plugin proposed during the inspection, and what was used
+         *     (report builder 2). Counts only: the officer's sentences stay in the frozen inputs.
+         */
+        TextToFindingContribution: {
+            /** Plugin Id */
+            plugin_id: string;
+            /**
+             * Capability
+             * @constant
+             */
+            capability: "text_to_findings";
+            /** Plugin Versions */
+            plugin_versions: string[];
+            /** Model Versions */
+            model_versions: string[];
+            /** Suggestions */
+            suggestions: number;
+            /** Failed */
+            failed: number;
+            /** Candidates Offered */
+            candidates_offered: number;
+            /** Candidates Used */
+            candidates_used: number;
+            /** Fallback Reasons */
+            fallback_reasons: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * TextToFindingSource
+         * @description A finding drafted from the officer's own sentence by the text-to-finding plugin (P9):
+         *     candidate ``candidate`` (from 0) of suggestion ``suggestion_id``.
+         */
+        TextToFindingSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "text_to_finding";
+            /** Suggestion Id */
+            suggestion_id: string;
+            /** Candidate */
+            candidate: number;
+        };
+        /**
+         * ThresholdPerformanceOut
+         * @description A threshold: its signal and score, then its figures.
+         */
+        ThresholdPerformanceOut: {
+            /** Signal */
+            signal: string;
+            /** At Least */
+            at_least: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "hybrid" | "control_group";
+            /** Channel */
+            channel: string;
+            /** Control Type */
+            control_type: string;
+            /** Flagged */
+            flagged: number;
+            selectivity: components["schemas"]["FigureOut"] | null;
+            census_response: components["schemas"]["RateOut"] | null;
+            control_group_response: components["schemas"]["RateOut"];
+            /** Unrepresented */
+            unrepresented: string[];
+            /** By Control Type */
+            by_control_type: components["schemas"]["ControlTypeOut"][];
+        };
+        /** ThresholdsOut */
+        ThresholdsOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Confidence */
+            confidence: number;
+            settings: components["schemas"]["SettingsOut"];
+            /** Segment */
+            segment: string | null;
+            /** Thresholds */
+            thresholds: components["schemas"]["ThresholdPerformanceOut"][];
+        };
+        /** TickChecklist */
+        TickChecklist: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "checklist_ticked";
+            /** Item */
+            item: string;
+            /** Ticked */
+            ticked: boolean;
+        };
+        /** TimeNote */
+        TimeNote: {
+            /** Note */
+            note: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** TimeNoteLine */
+        TimeNoteLine: {
+            /** Note */
+            note: string;
+            /** At */
+            at: string;
+        };
         /** TokenOut */
         TokenOut: {
             /** Token */
@@ -1646,6 +4398,74 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /**
+         * Trigger
+         * @description One condition that matched, with the value that made it match.
+         */
+        Trigger: {
+            /** Field */
+            field: string;
+            /** Op */
+            op: string;
+            /** Expected */
+            expected: boolean | number | string | (number | string)[];
+            /** Actual */
+            actual: number | string | string[];
+        };
+        /**
+         * UpdateDetails
+         * @description Only the details given change; give ``null`` to clear one.
+         */
+        UpdateDetails: {
+            /** Control Performed */
+            control_performed?: string | null;
+            /** Scope */
+            scope?: string | null;
+            scan?: components["schemas"]["Scan"] | null;
+            /** Declarant Present */
+            declarant_present?: boolean | null;
+            /** Declarant Acknowledged */
+            declarant_acknowledged?: boolean | null;
+            /** Seals Broken */
+            seals_broken?: string[];
+            /** Seals Applied */
+            seals_applied?: string[];
+            /** Samples */
+            samples?: components["schemas"]["Sample"][];
+            /** Documents Checked */
+            documents_checked?: number[];
+            /** Observations */
+            observations?: string | null;
+            intelligence?: components["schemas"]["Intelligence"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "details_updated";
+        };
+        /**
+         * UpdateFinding
+         * @description The finding as the officer now fills it in; what its source filled in stays.
+         */
+        UpdateFinding: {
+            /** Fields */
+            fields?: {
+                [key: string]: string | number;
+            };
+            /** Left For Risk Office */
+            left_for_risk_office?: string[];
+            /** Severity */
+            severity?: ("none" | "low" | "medium" | "high") | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "finding_updated";
+            /** Finding Id */
+            finding_id: string;
+            /** Line No */
+            line_no?: number | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1669,6 +4489,65 @@ export interface components {
             status: "reproduced" | "mismatch" | "seed_unavailable";
             /** Differences */
             differences: components["schemas"]["Difference"][];
+        };
+        /**
+         * Versions
+         * @description The documents and the renderer the report is worded with, under its signature.
+         */
+        Versions: {
+            /** Taxonomy */
+            taxonomy: number;
+            /** Taxonomy Sha256 */
+            taxonomy_sha256: string;
+            /** Settings */
+            settings: number;
+            /** Settings Sha256 */
+            settings_sha256: string;
+            /** Policy */
+            policy: number;
+            /** Renderer */
+            renderer: number;
+        };
+        /**
+         * Wording
+         * @description How a channel or a control type is named and what it tells the officer to do.
+         */
+        Wording: {
+            /** Name */
+            name: {
+                [key: string]: string;
+            };
+            /** Instruction */
+            instruction: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * WorkItem
+         * @description A declaration to inspect, with its inspection if it has one. No reasons, and no count of
+         *     them: nothing in a list tells one declaration to inspect from another (ADR 0013).
+         */
+        WorkItem: {
+            /** Declaration Id */
+            declaration_id: string;
+            /** Declaration Version */
+            declaration_version: number;
+            /** Decision Id */
+            decision_id: string;
+            /** Office */
+            office: string;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /** Waiting Since */
+            waiting_since: string | null;
+            /** Channel */
+            channel: string;
+            /** Control Type */
+            control_type: string;
+            inspection: components["schemas"]["InspectionSummary"] | null;
         };
     };
     responses: never;
@@ -1720,6 +4599,26 @@ export interface operations {
         };
     };
     jwks__well_known_jwks_json_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    report_keys__well_known_report_keys_json_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -2559,6 +5458,192 @@ export interface operations {
             };
         };
     };
+    list_settings_v1_settings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_SettingsSummaryOut__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_settings_v1_settings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsDocument"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SettingsVersionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_active_settings_v1_settings_active_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ActiveSettingsOut_"];
+                };
+            };
+        };
+    };
+    get_settings_v1_settings__version__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SettingsVersionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_settings_v1_settings__version__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OptionalComment"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SettingsVersionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_settings_v1_settings__version__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Comment"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SettingsVersionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_plugins_v1_plugins_get: {
         parameters: {
             query?: never;
@@ -2828,7 +5913,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_list_Union_DecisionOut__DecisionSummary___"];
+                    "application/json": components["schemas"]["Envelope_list_Union_DecisionInstruction__DecisionOut__DecisionSummary___"];
                 };
             };
             /** @description Validation Error */
@@ -2868,7 +5953,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_Union_DecisionOut__DecisionSummary__"];
+                    "application/json": components["schemas"]["Envelope_Union_DecisionInstruction__DecisionOut__DecisionSummary__"];
                 };
             };
             /** @description Validation Error */
@@ -2899,7 +5984,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_Union_DecisionOut__DecisionSummary__"];
+                    "application/json": components["schemas"]["Envelope_Union_DecisionInstruction__DecisionOut__DecisionSummary__"];
                 };
             };
             /** @description Validation Error */
@@ -2931,6 +6016,842 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_VerificationOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_inspection_v1_decisions__decision_id__inspection_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InspectionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_next_v1_inspections_next_post: {
+        parameters: {
+            query?: {
+                office?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InspectionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_inspections_v1_inspections_get: {
+        parameters: {
+            query?: {
+                status?: "waiting" | "open" | "paused" | "pending_external";
+                office?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_WorkItem__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_inspection_v1_inspections__inspection_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inspection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InspectionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_events_v1_inspections__inspection_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inspection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_EventOut__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_event_v1_inspections__inspection_id__events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inspection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InspectionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_over_v1_inspections__inspection_id__take_over_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inspection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeOverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InspectionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_v1_inspections__inspection_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inspection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Seen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InspectionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_v1_inspections__inspection_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inspection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Seen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InspectionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_v1_inspections__inspection_id__pending_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inspection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PendingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InspectionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_v1_inspections__inspection_id__suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inspection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SuggestionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_v1_inspections__inspection_id__sign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inspection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ReportOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_v1_reports__report_id__revise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InspectionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_v1_reports__report_id__verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ReportVerificationOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_v1_reports__report_id__get: {
+        parameters: {
+            query?: {
+                lang?: string | null;
+            };
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ReportOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reports_v1_reports_get: {
+        parameters: {
+            query: {
+                declaration_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_ReportSummary__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reports_of_decision_v1_decisions__decision_id__reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_ReportSummary__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_intelligence_v1_intelligence_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                office?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_IntelligenceItem__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rules_performance_v1_performance_rules_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                rule_id?: string | null;
+                segment?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_RulesOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rule_version_performance_v1_rules__rule_id__versions__version__performance_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                segment?: string | null;
+            };
+            header?: never;
+            path: {
+                rule_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_RuleVersionPerformanceOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    thresholds_performance_v1_performance_thresholds_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                signal?: string | null;
+                segment?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ThresholdsOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    control_group_v1_performance_control_group_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                segment?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ControlGroupOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    power_v1_performance_control_group_power_get: {
+        parameters: {
+            query: {
+                base_rate: number;
+                half_width?: number | null;
+                inspections?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PowerOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    random_quality_v1_performance_random_quality_get: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_RandomQualityOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    amendments_v1_performance_amendments_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AmendmentsOut_"];
                 };
             };
             /** @description Validation Error */

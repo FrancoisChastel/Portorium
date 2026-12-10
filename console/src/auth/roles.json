@@ -7,7 +7,8 @@
     "outcomes:read",
     "plugins:read",
     "policies:read",
-    "rules:read"
+    "rules:read",
+    "settings:read"
   ],
   "integrator": [
     "decisions:create",
@@ -27,6 +28,9 @@
     "policies:write",
     "rules:pause",
     "rules:read",
+    "settings:approve",
+    "settings:manage",
+    "settings:read",
     "taxonomy:approve",
     "taxonomy:write"
   ],
@@ -39,7 +43,8 @@
     "policies:read",
     "rules:approve",
     "rules:pause",
-    "rules:read"
+    "rules:read",
+    "settings:read"
   ],
   "rule_author": [
     "decisions:inspect",
@@ -49,13 +54,16 @@
     "plugins:use",
     "policies:read",
     "rules:read",
-    "rules:write"
+    "rules:write",
+    "settings:read"
   ],
   "verifier": [
-    "decisions:inspect",
+    "decisions:instruct",
     "decisions:read",
     "outcomes:read",
+    "outcomes:record",
     "plugins:read",
-    "plugins:use"
+    "plugins:use",
+    "settings:read"
   ]
 }
