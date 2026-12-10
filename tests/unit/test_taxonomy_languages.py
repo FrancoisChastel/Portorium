@@ -117,9 +117,20 @@ def test_language_may_carry_a_region_or_have_three_letters(languages: tuple[str,
     assert document.default_language == languages[0]
 
 
-@pytest.mark.parametrize("tag", ["f", "fran", "FR", "fr_CH", "fr-ch", "fr-CHE", "zh-Hans"])
+@pytest.mark.parametrize(
+    "tag", ["f", "fran", "FR", "fr_CH", "fr-ch", "fr-CHE", "zh-hans", "zh-HANS", "RS-sr"]
+)
 def test_malformed_language_tag_is_refused(tag: str) -> None:
     _refused(taxonomy_payload(languages=[tag, "en"]), "pattern")
+
+
+@pytest.mark.parametrize(
+    "languages", [("zh-Hant", "zh-Hans"), ("es-419", "en"), ("sr-Latn-RS", "sr-Cyrl-RS")]
+)
+def test_language_may_carry_a_script_or_a_numeric_region(languages: tuple[str, ...]) -> None:
+    document = TaxonomyDocument.model_validate(_in(*languages))
+
+    assert document.languages == list(languages)
 
 
 # --- characters ----------------------------------------------------------------------
@@ -177,3 +188,16 @@ def test_descriptions_and_hints_may_hold_tabs_and_line_breaks() -> None:
 @pytest.mark.parametrize("path", ["type label", "summary", "keyword"])
 def test_labels_summaries_and_keywords_are_single_lines(path: str) -> None:
     _refused(_set(path, "Under\nvaluation"), "U\\+000A")
+
+
+@pytest.mark.parametrize(
+    "path", ["category label", "type label", "summary", "keyword", "reference"]
+)
+def test_a_text_of_only_invisible_characters_is_refused(path: str) -> None:
+    _refused(_set(path, "\u200b\u00ad"), "has only invisible characters")
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029"], ids=["LS", "PS"])
+@pytest.mark.parametrize("path", ["type label", "type description", "field hint", "summary"])
+def test_line_and_paragraph_separators_are_refused(path: str, separator: str) -> None:
+    _refused(_set(path, f"Under{separator}valuation"), f"U\\+{ord(separator):04X}")

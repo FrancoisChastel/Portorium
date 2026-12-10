@@ -18,7 +18,8 @@ from portorium.audit import service as audit
 from portorium.db import utcnow
 from portorium.decisions.orm import Decision
 from tests.factories import comparison, declaration_payload, policy_payload, taxonomy_payload
-from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, policy_row, rule_row, taxonomy_row
+from tests.review_support import add_rule_versions, add_versions
+from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, policy_row, taxonomy_row
 
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 
@@ -49,16 +50,9 @@ def seeded(engine: Engine) -> Engine:
     """One row in each protected table."""
     with Session(engine) as session:
         audit.append(session, "alice", "rule.created", "rule", "R-1", {})
-        session.add_all(
-            [
-                _decision_row(),
-                rule_row(1, "superseded"),
-                rule_row(2, "active"),
-                rule_row(3, "draft"),
-                policy_row("active"),
-                policy_row("draft"),
-            ]
-        )
+        session.add(_decision_row())
+        add_rule_versions(session, ["superseded", "active", "draft"])
+        add_versions(session, policy_row, ["active", "draft"])
         session.commit()
     return engine
 
@@ -85,7 +79,6 @@ def _accepted(engine: Engine, statement: str, **parameters: Any) -> int:
         "UPDATE decisions SET result = '{}'",
         "UPDATE decisions SET requested_by = 'someone-else'",
         "DELETE FROM decisions",
-        "TRUNCATE decisions",
         "DELETE FROM rule_versions WHERE status = 'draft'",
         "DELETE FROM rule_versions WHERE status = 'superseded'",
         "TRUNCATE rule_versions",
@@ -103,6 +96,15 @@ def test_history_cannot_be_changed_or_removed(seeded: Engine, statement: str) ->
             for table in ("audit_log", "decisions", "rule_versions", "policy_versions")
         ]
     assert counts == [1, 1, 3, 2]
+
+
+def test_decisions_cannot_be_truncated(seeded: Engine) -> None:
+    # Refused by the foreign key from the decision index before the trigger is reached; which of
+    # the two refuses does not matter. TRUNCATE ... CASCADE is refused by the index's triggers.
+    _refused(seeded, "TRUNCATE decisions")
+
+    with seeded.connect() as connection:
+        assert connection.execute(text("SELECT count(*) FROM decisions")).scalar_one() == 1
 
 
 @pytest.mark.parametrize(
@@ -210,7 +212,7 @@ def _taxonomy_version(status: str) -> int:
 @pytest.fixture
 def taxonomies(engine: Engine) -> Engine:
     with Session(engine) as session:
-        session.add_all([taxonomy_row(status) for status in _TAXONOMY_STATUSES])
+        add_versions(session, taxonomy_row, _TAXONOMY_STATUSES)
         session.commit()
     return engine
 

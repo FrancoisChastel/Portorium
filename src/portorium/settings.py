@@ -9,17 +9,27 @@ instead of serving requests.
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic import (
+    Field,
+    SecretStr,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from portorium.decisions.sampler import MIN_SEED_BYTES
 
 ENV_PREFIX = "PORTORIUM_"
 MIN_DEV_SECRET_CHARS = 32
+_URI_SCHEME = re.compile(r"[a-z][a-z0-9+.-]*")
+"""A URI scheme name (RFC 3986), in the lowercase form a parsed URI reports."""
 
 
 def _env(field: str) -> str:
@@ -36,10 +46,16 @@ class Settings(BaseSettings):
     oidc_audience: str | None = None
     oidc_jwks_url: str | None = None
     oidc_roles_claim: str = Field(default="roles", min_length=1)
+    oidc_office_claim: str = Field(default="office", min_length=1)
     dev_auth_secret: SecretStr | None = None
     sampling_seed: SecretStr
     sampling_seed_id: str = Field(min_length=1, max_length=64)
     signing_key_pem: SecretStr | None = None
+    report_retired_keys: str | None = None
+    """Retired keys that still check the reports they signed: a JWKS document, inline JSON or the
+    path of a file holding it, each key with its ``retired_at``."""
+    report_lost_key_ids: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    """Key ids whose public key is gone: their reports verify as ``key_unavailable``."""
     public_url: str = "http://localhost:8000"
     plugin_allowed_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
     plugin_token_ttl_seconds: int = Field(default=900, ge=1, le=86_400)
@@ -49,17 +65,31 @@ class Settings(BaseSettings):
     dev_sign_in: bool = False
     """Offer ``POST /v1/dev/sign-in``: a token for any role, without a password. Development
     only; it also needs ``env=development`` and ``auth_mode=dev``. ``scripts/dev.sh`` sets it."""
+    suggest_per_minute: int = Field(default=20, ge=1, le=10_000)
+    """Suggestions an officer may ask for in any minute, counted in each process."""
+    document_reference_schemes: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["https", "urn"]
+    )
+    statistics_weighting: Literal["inverse_rate", "unweighted"] = "inverse_rate"
+    """How random checks are weighted across segments; see ``docs/statistics.md``."""
+    statistics_confidence: float = Field(default=0.95, ge=0.80, le=0.99)
+    statistics_min_irregularities: int = Field(default=10, ge=5, le=1000)
+    """The fewest irregularities a cell needs for a figure to be shown. No request lowers it."""
+    statistics_min_inspections: int = Field(default=30, ge=20, le=100_000)
+    """The fewest inspections a cell needs, at least as many as the irregularities."""
 
-    @field_validator("plugin_allowed_hosts", mode="before")
+    @field_validator(
+        "plugin_allowed_hosts", "document_reference_schemes", "report_lost_key_ids", mode="before"
+    )
     @classmethod
-    def _parse_hosts(cls, value: object) -> object:
+    def _parse_list(cls, value: object) -> object:
         """Accept ``a.example,b.example`` as well as a JSON list in the environment."""
         if not isinstance(value, str):
             return value
         text = value.strip()
         if text.startswith("["):
             return json.loads(text)
-        return [host for part in text.split(",") if (host := part.strip())]
+        return [item for part in text.split(",") if (item := part.strip())]
 
     @field_validator("plugin_allowed_hosts")
     @classmethod
@@ -71,6 +101,21 @@ class Settings(BaseSettings):
     def _console_is_built(cls, value: Path | None) -> Path | None:
         if value is not None and not (value / "index.html").is_file():
             raise ValueError("must be a directory holding the built console, with its index.html")
+        return value
+
+    @field_validator("document_reference_schemes")
+    @classmethod
+    def _scheme_names(cls, value: list[str]) -> list[str]:
+        if not all(_URI_SCHEME.fullmatch(scheme) for scheme in value):
+            raise ValueError("must list lowercase URI scheme names, for example https,urn")
+        return value
+
+    @field_validator("statistics_min_inspections")
+    @classmethod
+    def _inspections_cover_irregularities(cls, value: int, info: ValidationInfo) -> int:
+        irregularities = info.data.get("statistics_min_irregularities")
+        if irregularities is not None and value < irregularities:
+            raise ValueError("must be at least PORTORIUM_STATISTICS_MIN_IRREGULARITIES")
         return value
 
     @field_validator("public_url")

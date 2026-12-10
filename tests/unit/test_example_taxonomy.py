@@ -236,3 +236,42 @@ def test_french_summaries_put_no_elidable_word_before_a_value(example: TaxonomyD
     offending = [kind.code for kind in example.types if elidable.search(kind.summary["fr"])]
 
     assert offending == []
+
+
+E_ACUTE = chr(0xE9)
+GENERIC = {
+    "documents",
+    "other",
+    "autre",
+    "trop bas",
+    "manque",
+    "hidden",
+    "cach" + E_ACUTE,
+    "not declared",
+    "non d" + E_ACUTE + "clar" + E_ACUTE,
+}
+"""Words or phrases that say nothing of a finding on their own, and drew unrelated sentences."""
+
+
+def test_no_search_word_is_a_single_generic_word(example: TaxonomyDocument) -> None:
+    generic = GENERIC
+
+    found = [
+        (kind.code, word)
+        for kind in example.types
+        for words in kind.keywords.values()
+        for word in words
+        if word.casefold() in generic
+    ]
+
+    assert found == []
+
+
+def test_everyday_words_find_their_type(example: TaxonomyDocument) -> None:
+    words = {kind.code: {w for ws in kind.keywords.values() for w in ws} for kind in example.types}
+
+    assert {"undervalued", "too cheap"} <= words["VAL.001"]
+    assert {"hidden goods", "goods not declared", "smuggled", "compartment"} <= words["QTY.003"]
+    assert {"cash not declared", "currency not declared"} <= words["SEC.005"]
+    assert {"unsigned", "non sign\u00e9"} <= words["PRC.003"]
+    assert {"do not match", "ne concordent pas"} <= words["PRC.002"]

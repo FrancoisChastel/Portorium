@@ -6,6 +6,10 @@ take precedence over plugin signal thresholds. The random control group is
 drawn independently of every other layer and applied last, with the outcome
 that would otherwise have been reached kept as the ``baseline``.
 
+A version of a declaration is then held at its standing (``hold``, ADR 0015):
+an amendment never lowers what a lower version was given. ``decide`` does not
+know about it; the standing is a stored input, applied after.
+
 This module is pure: the same inputs always produce the same result.
 """
 
@@ -18,11 +22,18 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from portorium.decisions.policy import Outcome, PolicyDocument
 from portorium.decisions.sampler import RandomDraw, sample
+from portorium.decisions.standing import Standing
 from portorium.declarations.models import Declaration
 from portorium.rules.evaluator import evaluate_rules
 from portorium.rules.models import EffectiveRule, RuleHit
 
 Layer = Literal["rules", "signals", "default"]
+
+
+def _absent(value: object) -> bool:
+    """A result no standing held is stored without ``unheld`` and ``standing``, exactly as before
+    ADR 0015, so that decisions stored by 0.1 replay byte for byte."""
+    return value is None
 
 
 class _Frozen(BaseModel):
@@ -48,6 +59,10 @@ class DecisionResult(_Frozen):
     unavailable_signals: list[str]
     """Signals the policy relies on that no plugin supplied for this decision."""
     warnings: list[str]
+    unheld: Outcome | None = Field(default=None, exclude_if=_absent)
+    """The outcome before the standing held it; ``None`` when there is no standing."""
+    standing: Standing | None = Field(default=None, exclude_if=_absent)
+    """What the lower versions gave, which the outcome may not go below (ADR 0015)."""
 
 
 def _strictest_control(policy: PolicyDocument, control_types: Sequence[str]) -> str:
@@ -66,9 +81,7 @@ def _baseline(
         met = [
             threshold
             for threshold in policy.signal_thresholds
-            if threshold.channel == channel
-            and (score := signals.get(threshold.signal)) is not None
-            and score >= threshold.at_least
+            if threshold.channel == channel and threshold.met_by(signals)
         ]
         if met:
             control = _strictest_control(policy, [threshold.control_type for threshold in met])
@@ -127,4 +140,28 @@ def decide(
         signals=dict(signals),
         unavailable_signals=sorted(expected - signals.keys()),
         warnings=warnings,
+    )
+
+
+def hold(
+    result: DecisionResult, standing: Standing | None, policy: PolicyDocument
+) -> DecisionResult:
+    """``result`` with its channel and its control type each raised to at least ``standing``'s,
+    in ``policy``'s order (ADR 0015).
+
+    The outcome it raised is kept as ``unheld`` and the standing with it, whether or not it raised
+    anything. The baseline, the basis and the draw are not changed. Without a standing, ``result``
+    is returned as it is.
+    """
+    if standing is None:
+        return result
+    unheld = result.outcome
+    channel = max(unheld.channel, standing.channel, key=policy.channel_rank)
+    control_type = _strictest_control(policy, [unheld.control_type, standing.control_type])
+    return result.model_copy(
+        update={
+            "outcome": Outcome(channel=channel, control_type=control_type),
+            "unheld": unheld,
+            "standing": standing,
+        }
     )

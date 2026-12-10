@@ -15,10 +15,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from portorium.audit.orm import AuditEntry, AuditHead
+from portorium.canonical import canonical_json as canonical_json
+from portorium.canonical import digest as digest
 from portorium.db import utcnow
 
 GENESIS_HASH = "0" * 64
@@ -31,19 +33,6 @@ class ChainStatus:
     valid: bool
     entries: int
     first_invalid_seq: int | None
-
-
-def canonical_json(value: object) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"))
-
-
-def digest(value: object) -> str:
-    """SHA-256 of a JSON value in canonical form.
-
-    Recorded in audit details to tie an entry to the exact content it was
-    about, without copying that content into the log.
-    """
-    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
 
 def entry_hash(
@@ -79,6 +68,24 @@ def _locked_head(session: Session) -> AuditHead:
         session.add(head)
         session.flush()
     return head
+
+
+def lock(session: Session) -> None:
+    """Take the chain's lock until the caller's transaction ends, before reading what an entry
+    it appends will depend on (a decision reads its declaration's lower versions, ADR 0015).
+
+    ``append`` takes the same lock, so every audited write waits for the caller to commit. On
+    PostgreSQL it is the head row's lock. SQLite has no row locks and begins a transaction at the
+    first write, so the head is written first, unchanged: that takes SQLite's single write lock.
+    """
+    if session.get_bind().dialect.name == "sqlite":
+        session.execute(
+            update(AuditHead)
+            .where(AuditHead.id == _HEAD_ID)
+            .values(last_seq=AuditHead.last_seq)
+            .execution_options(synchronize_session=False)
+        )
+    _locked_head(session)
 
 
 def append(
@@ -124,6 +131,27 @@ def recomputed_hash(entry: AuditEntry) -> str:
         entry.entity_id,
         entry.details,
     )
+
+
+def linked(session: Session, entry: AuditEntry) -> bool:
+    """Whether ``entry`` is intact and in its place in the chain: its hash matches its content, it
+    names the hash of the entry before it, and the entry after it (or the head, for the last one)
+    names its hash. Cheaper than ``verify``, which walks the whole chain."""
+    if entry.hash != recomputed_hash(entry):
+        return False
+    previous = session.get(AuditEntry, entry.seq - 1)
+    expected_previous = GENESIS_HASH if entry.seq == 1 else (previous and previous.hash)
+    if entry.prev_hash != expected_previous:
+        return False
+    # The head first: an entry appended between the two reads then shows as the next entry,
+    # whereas read the other way round it would leave the last entry looking unlinked.
+    head = session.get(AuditHead, _HEAD_ID, populate_existing=True)
+    if head is None or head.last_seq < entry.seq:
+        return False
+    if head.last_seq == entry.seq:
+        return head.last_hash == entry.hash
+    following = session.get(AuditEntry, entry.seq + 1, populate_existing=True)
+    return following is not None and following.prev_hash == entry.hash
 
 
 def verify(session: Session) -> ChainStatus:

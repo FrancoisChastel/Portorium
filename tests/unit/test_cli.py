@@ -5,13 +5,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import inspect
+from sqlalchemy import func, inspect, select
+from sqlalchemy.orm import Session
 
 from portorium import cli
 from portorium.auth.keys import PlatformKeys
-from portorium.auth.tokens import TokenVerifier
+from portorium.auth.tokens import TokenVerifier, issue_dev_token
 from portorium.db import create_db_engine
+from portorium.errors import RoleConflict
+from portorium.index.orm import DecisionFact
+from portorium.migrate import UpgradeStopped
 from portorium.settings import get_settings
+from tests.decision_variants import store_policies, variants
 from tests.support import make_settings, settings_values
 
 
@@ -49,6 +54,21 @@ def test_dev_token_prints_a_token_the_api_accepts(
     )
     assert exit_code == 0
     assert (principal.subject, principal.roles) == ("alice", frozenset({"risk_admin", "auditor"}))
+
+
+def test_dev_token_refuses_roles_the_api_would_refuse_with_the_same_message(
+    environment: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings = make_settings()
+    token = issue_dev_token(settings, "flo", ["verifier", "auditor"], 120)
+    with pytest.raises(RoleConflict) as refused:
+        TokenVerifier(settings, PlatformKeys.load(settings)).authenticate(token, lambda _: False)
+
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["dev-token", "--sub", "flo", "--roles", "verifier, auditor"])
+
+    assert str(stopped.value) == refused.value.message
+    assert capsys.readouterr().out == ""
 
 
 def test_dev_token_is_refused_outside_development_sign_in(
@@ -98,6 +118,33 @@ def test_db_upgrade_creates_the_schema(environment: dict[str, Any]) -> None:
     assert {"rule_versions", "policy_versions", "decisions", "plugins", "audit_log"} <= set(tables)
 
 
+def test_db_upgrade_that_a_migration_stops_prints_why_and_fails(
+    environment: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def stop(database_url: str) -> None:
+        raise UpgradeStopped("Migration 9999 stopped: nothing was changed.")
+
+    monkeypatch.setattr(cli, "upgrade_to_head", stop)
+
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["db", "upgrade"])
+
+    # A message as the exit code: printed to stderr without a traceback, exit status 1.
+    assert stopped.value.code == "Migration 9999 stopped: nothing was changed."
+
+
+def test_db_upgrade_lets_an_unexpected_failure_raise(
+    environment: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(database_url: str) -> None:
+        raise RuntimeError("not a stop")
+
+    monkeypatch.setattr(cli, "upgrade_to_head", fail)
+
+    with pytest.raises(RuntimeError, match="not a stop"):
+        cli.main(["db", "upgrade"])
+
+
 def test_serve_starts_the_application_on_the_requested_address(
     environment: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -113,3 +160,42 @@ def test_serve_starts_the_application_on_the_requested_address(
     assert exit_code == 0
     assert (started["title"], started["host"], started["port"]) == ("Portorium", "0.0.0.0", 9000)  # noqa: S104
     assert started["access_log"] is False
+
+
+def test_index_backfill_indexes_decisions_stored_without_an_index_once(
+    environment: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cli.main(["db", "upgrade"])
+    engine = create_db_engine(environment["values"]["database_url"])
+    with Session(engine) as session:
+        store_policies(session)
+        session.add_all(variants())
+        session.commit()
+    capsys.readouterr()
+
+    first = cli.main(["index", "backfill"])
+    indexed = capsys.readouterr().out
+    second = cli.main(["index", "backfill"])
+    again = capsys.readouterr().out
+
+    with Session(engine) as session:
+        facts = session.execute(select(func.count()).select_from(DecisionFact)).scalar_one()
+    engine.dispose()
+    assert (first, second) == (0, 0)
+    assert indexed == f"Indexed {len(variants())} decision(s).\n"
+    assert again == "Indexed 0 decision(s).\n"
+    assert facts == len(variants())
+
+
+def test_dev_token_can_carry_an_office(
+    environment: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    exit_code = cli.main(["dev-token", "--sub", "flo", "--roles", "verifier", "--office", "NBO"])
+
+    token = capsys.readouterr().out.strip()
+    settings = make_settings()
+    principal = TokenVerifier(settings, PlatformKeys.load(settings)).authenticate(
+        token, lambda _: False
+    )
+    assert exit_code == 0
+    assert (principal.subject, principal.office) == ("flo", "NBO")

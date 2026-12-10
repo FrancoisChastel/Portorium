@@ -55,7 +55,7 @@ def _parse_private_key(pem: str) -> rsa.RSAPrivateKey:
     return key
 
 
-def _thumbprint(n: str, e: str) -> str:
+def thumbprint(n: str, e: str) -> str:
     """RFC 7638 JWK thumbprint, used as the key id."""
     canonical = json.dumps({"e": e, "kty": "RSA", "n": n}, sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(canonical.encode("ascii")).digest()
@@ -75,7 +75,7 @@ class PlatformKeys:
             "e": e,
             "alg": SIGNING_ALGORITHM,
             "use": "sig",
-            "kid": _thumbprint(n, e),
+            "kid": thumbprint(n, e),
         }
 
     @classmethod
@@ -109,8 +109,11 @@ class PlatformKeys:
     def jwks(self) -> dict[str, list[dict[str, str]]]:
         return {"keys": [dict(self._jwk)]}
 
-    def issue_token(self, sub: str, aud: str, roles: Sequence[str], ttl: int) -> IssuedToken:
-        """Sign a token for one plugin (``aud``), valid for ``ttl`` seconds."""
+    def issue_token(
+        self, sub: str, aud: str, roles: Sequence[str], ttl: int, office: str | None = None
+    ) -> IssuedToken:
+        """Sign a token for one plugin (``aud``), valid for ``ttl`` seconds. A delegated token
+        carries the office of its user, if any, so it reaches no more than the user."""
         issued_at = datetime.now(UTC).replace(microsecond=0)
         expires_at = issued_at + timedelta(seconds=ttl)
         jti = str(uuid.uuid4())
@@ -123,6 +126,8 @@ class PlatformKeys:
             "exp": expires_at,
             "jti": jti,
         }
+        if office is not None:
+            claims["office"] = office
         token = jwt.encode(
             claims, self._private_key, algorithm=SIGNING_ALGORITHM, headers={"kid": self.kid}
         )

@@ -70,6 +70,21 @@ def test_production_configuration_is_accepted() -> None:
         ({"max_request_bytes": 0}, "PORTORIUM_MAX_REQUEST_BYTES"),
         ({"plugin_token_ttl_seconds": 0}, "PORTORIUM_PLUGIN_TOKEN_TTL_SECONDS"),
         ({"sampling_seed_id": ""}, "PORTORIUM_SAMPLING_SEED_ID"),
+        ({"document_reference_schemes": "HTTPS"}, "PORTORIUM_DOCUMENT_REFERENCE_SCHEMES"),
+        ({"document_reference_schemes": "https://"}, "PORTORIUM_DOCUMENT_REFERENCE_SCHEMES"),
+        ({"document_reference_schemes": "https,1x"}, "PORTORIUM_DOCUMENT_REFERENCE_SCHEMES"),
+        ({"document_reference_schemes": "ht tp"}, "PORTORIUM_DOCUMENT_REFERENCE_SCHEMES"),
+        ({"statistics_weighting": "by_value"}, "PORTORIUM_STATISTICS_WEIGHTING"),
+        ({"statistics_confidence": 0.79}, "PORTORIUM_STATISTICS_CONFIDENCE"),
+        ({"statistics_confidence": 0.995}, "PORTORIUM_STATISTICS_CONFIDENCE"),
+        ({"statistics_min_irregularities": 4}, "PORTORIUM_STATISTICS_MIN_IRREGULARITIES"),
+        ({"statistics_min_irregularities": 1001}, "PORTORIUM_STATISTICS_MIN_IRREGULARITIES"),
+        ({"statistics_min_inspections": 19}, "PORTORIUM_STATISTICS_MIN_INSPECTIONS"),
+        ({"statistics_min_inspections": 100_001}, "PORTORIUM_STATISTICS_MIN_INSPECTIONS"),
+        (
+            {"statistics_min_irregularities": 50, "statistics_min_inspections": 40},
+            "PORTORIUM_STATISTICS_MIN_INSPECTIONS",
+        ),
     ],
 )
 def test_invalid_configuration_is_refused_with_a_message_naming_the_setting(
@@ -91,6 +106,23 @@ def test_error_description_never_contains_secret_values() -> None:
     assert DEV_SECRET not in str(raised.value)
 
 
+def test_statistics_default_to_inverse_rate_weights_95_percent_and_10_in_30() -> None:
+    defaults = Settings(
+        **{
+            key: value
+            for key, value in settings_values().items()
+            if not key.startswith("statistics_")
+        }
+    )
+
+    assert (
+        defaults.statistics_weighting,
+        defaults.statistics_confidence,
+        defaults.statistics_min_irregularities,
+        defaults.statistics_min_inspections,
+    ) == ("inverse_rate", 0.95, 10, 30)
+
+
 def test_public_url_is_normalised_without_a_trailing_slash() -> None:
     assert make_settings(public_url="http://core.test/").public_url == "http://core.test"
 
@@ -105,10 +137,36 @@ def test_allowed_hosts_accept_comma_separated_or_json_text(raw: str) -> None:
     assert settings.plugin_allowed_hosts == ["plugins.test", "ml.internal"]
 
 
+def test_document_references_accept_https_and_urn_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PORTORIUM_DOCUMENT_REFERENCE_SCHEMES", raising=False)
+    values = settings_values()
+    del values["document_reference_schemes"]
+
+    assert Settings(**values).document_reference_schemes == ["https", "urn"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("https, urn, s3", ["https", "urn", "s3"]),
+        ('["https", "x-files+v1.2"]', ["https", "x-files+v1.2"]),
+        ("", []),
+    ],
+    ids=["comma-separated", "json", "none"],
+)
+def test_document_reference_schemes_are_lowercase_scheme_names(
+    raw: str, expected: list[str]
+) -> None:
+    assert make_settings(document_reference_schemes=raw).document_reference_schemes == expected
+
+
 def test_settings_are_read_from_prefixed_environment_variables(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    for name, value in settings_values(plugin_allowed_hosts="a.test,b.test").items():
+    values = settings_values(plugin_allowed_hosts="a.test,b.test", document_reference_schemes="s3")
+    for name, value in values.items():
         if value is not None:
             monkeypatch.setenv(f"PORTORIUM_{name.upper()}", str(value))
     get_settings.cache_clear()
@@ -117,6 +175,7 @@ def test_settings_are_read_from_prefixed_environment_variables(
 
     assert isinstance(settings, Settings)
     assert settings.plugin_allowed_hosts == ["a.test", "b.test"]
+    assert settings.document_reference_schemes == ["s3"]
     assert get_settings() is settings
     get_settings.cache_clear()
 

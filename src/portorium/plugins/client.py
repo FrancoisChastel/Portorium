@@ -13,18 +13,27 @@ import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    ValidationError,
+    model_serializer,
+)
 
 from portorium.declarations.models import Declaration
 from portorium.plugins.contract import (
     SIGNALS_PATH,
     PluginKind,
     PluginManifest,
+    ProposedFinding,
     SignalRequest,
     SignalResponse,
+    checked_proposals,
 )
 
 logger = logging.getLogger(__name__)
@@ -50,9 +59,34 @@ class PluginCall(BaseModel):
     error: str | None = None
     dropped_signals: list[str] = Field(default_factory=list)
     """Signals the plugin returned without having declared them in its manifest."""
+    proposed_findings: list[ProposedFinding] = Field(default_factory=list)
+    """Findings the plugin proposed with its answer, for the inspection. Outside the decision
+    result, so they play no part in replay; ``plugin_calls_sha256`` in the audit entry covers
+    them. A record stored before they existed has none."""
+    proposals_dropped: int = 0
+    """Proposals that did not match the contract; the answer was kept without them."""
+    proposals_problem: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _without_empty_proposals(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A call without proposals is stored exactly as before proposals existed."""
+        stored: dict[str, Any] = handler(self)
+        for key, empty in _PROPOSAL_KEYS.items():
+            if stored.get(key) == empty:
+                stored.pop(key, None)
+        return stored
 
 
-class _Failure(Exception):
+_PROPOSAL_KEYS: dict[str, object] = {
+    "proposed_findings": [],
+    "proposals_dropped": 0,
+    "proposals_problem": None,
+}
+
+
+class CallFailure(Exception):
+    """A call that ended without a usable answer, with its status and what to record."""
+
     def __init__(self, status: CallStatus, error: str) -> None:
         super().__init__(error)
         self.status = status
@@ -72,20 +106,21 @@ def _read_capped(response: httpx.Response, deadline: float) -> bytes:
     sends one.
     """
     if "content-encoding" in response.headers:
-        raise _Failure("invalid_response", "The response is compressed.")
+        raise CallFailure("invalid_response", "The response is compressed.")
     chunks: list[bytes] = []
     size = 0
     for chunk in response.iter_bytes():
         size += len(chunk)
         if size > MAX_RESPONSE_BYTES:
-            raise _Failure("invalid_response", "The response is too large.")
+            raise CallFailure("invalid_response", "The response is too large.")
         if time.monotonic() > deadline:
-            raise _Failure("timeout", "The response took too long.")
+            raise CallFailure("timeout", "The response took too long.")
         chunks.append(chunk)
     return b"".join(chunks)
 
 
-def _post(http: httpx.Client, manifest: PluginManifest, body: bytes, token: str) -> bytes:
+def post(http: httpx.Client, manifest: PluginManifest, path: str, body: bytes, token: str) -> bytes:
+    """POST ``body`` to ``path`` with ``token``, and the answer's body, or ``CallFailure``."""
     timeout = manifest.timeout_ms / 1000
     deadline = time.monotonic() + timeout
     headers = {
@@ -94,29 +129,29 @@ def _post(http: httpx.Client, manifest: PluginManifest, body: bytes, token: str)
         "Accept": "application/json",
         "Accept-Encoding": "identity",
     }
-    url = plugin_url(manifest, SIGNALS_PATH)
+    url = plugin_url(manifest, path)
     try:
         # Redirects are refused: the token is meant for this plugin's address only.
         with http.stream(
             "POST", url, content=body, headers=headers, timeout=timeout, follow_redirects=False
         ) as response:
             if response.status_code != httpx.codes.OK:
-                raise _Failure("error", f"http_{response.status_code}")
+                raise CallFailure("error", f"http_{response.status_code}")
             return _read_capped(response, deadline)
     except httpx.TimeoutException:
-        raise _Failure("timeout", "The plugin did not answer in time.") from None
+        raise CallFailure("timeout", "The plugin did not answer in time.") from None
     except httpx.HTTPError as error:
-        raise _Failure("error", type(error).__name__) from None
+        raise CallFailure("error", type(error).__name__) from None
 
 
 def _parse(manifest: PluginManifest, body: bytes) -> tuple[SignalResponse, list[str]]:
     try:
         answer = SignalResponse.model_validate_json(body)
     except ValidationError:
-        raise _Failure("invalid_response", _CONTRACT_ERROR) from None
+        raise CallFailure("invalid_response", _CONTRACT_ERROR) from None
     names = [signal.name for signal in answer.signals]
     if len(names) != len(set(names)):
-        raise _Failure("invalid_response", "The response repeats a signal name.")
+        raise CallFailure("invalid_response", "The response repeats a signal name.")
     return answer, sorted(set(names) - set(manifest.signals))
 
 
@@ -137,8 +172,8 @@ def _call(
         )
 
     try:
-        answer, dropped = _parse(manifest, _post(http, manifest, body, token))
-    except _Failure as failure:
+        answer, dropped = _parse(manifest, post(http, manifest, SIGNALS_PATH, body, token))
+    except CallFailure as failure:
         return {}, record(failure.status, error=failure.error)
     except Exception as error:
         # Whatever went wrong belongs to this plugin's call, not to the decision.
@@ -151,7 +186,15 @@ def _call(
         for signal in answer.signals
         if signal.name in manifest.signals
     }
-    return signals, record("ok", model_version=answer.model_version, dropped_signals=dropped)
+    proposals = checked_proposals(answer.proposed_findings)
+    return signals, record(
+        "ok",
+        model_version=answer.model_version,
+        dropped_signals=dropped,
+        proposed_findings=proposals.kept,
+        proposals_dropped=proposals.dropped,
+        proposals_problem=proposals.problem,
+    )
 
 
 def _timed_out(manifest: PluginManifest, started: float) -> tuple[dict[str, float], PluginCall]:

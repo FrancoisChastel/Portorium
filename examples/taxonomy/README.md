@@ -51,7 +51,17 @@ What changed from the prototype:
 - **Yes/no questions are choices**, such as whether a genuine invoice was obtained (`VAL.007`).
 - **Fields that a correction fills are never lists of options.** The declared and correct units of
   `QTY.005` are text, since a declaration's unit need not be one of a fixed list.
-- **Keywords were written for this file** from each type's label and description.
+- **Keywords were written for this file** from each type's label and description, then
+  extended with the words officers actually write, in English and French: "undervalued", "too
+  cheap", "overvalued", "inflated", "proforma", "misclassified", "wrong tariff", "wrong origin",
+  "transshipment", "shortage", "fewer than declared", "extra units", "hidden goods", "concealed",
+  "goods not declared", "smuggled", "compartment", "knock-off", "pirated", drug and weapon names,
+  "antique", "artefact", "inconsistent", "do not match" ("ne concordent pas"), "unsigned"
+  ("non signé")... Words that say nothing of a finding on their own and drew unrelated
+  sentences to a type ("documents" alone, "other", "autre", "hidden", "not declared", "trop bas",
+  "manque") were removed or replaced with phrases tied to the finding ("hidden goods", "goods not
+  declared", "prix trop bas", "colis manquants"). These are the words the text-to-finding
+  plugin's heuristic searches by.
 
 ## The references are unverified
 
@@ -84,8 +94,12 @@ curl "$CORE/v1/taxonomies/active" -H "Authorization: Bearer $APPROVER"
 
 In production, the tokens come from the administration's identity provider instead.
 
+Changing a search word changes the document, so loading this file where an earlier copy is in
+force makes a new findings-list version, with its own `document_sha256`.
+
 The file is checked in the core's tests: it must validate, have its 10 categories and 69 types, be
-complete in French, and keep its correction mappings
+complete in French, keep its correction mappings and its everyday search words, and have no single
+generic search word
 ([`tests/unit/test_example_taxonomy.py`](../../tests/unit/test_example_taxonomy.py)). It is also
 loaded and approved through the API
 ([`tests/api/test_taxonomies.py`](../../tests/api/test_taxonomies.py)).

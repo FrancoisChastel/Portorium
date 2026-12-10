@@ -1,4 +1,5 @@
-"""The routes that need no token: liveness, readiness and the platform's public key."""
+"""The routes that need no token: liveness, readiness, and the platform's public keys for tokens
+and for signed reports."""
 
 from __future__ import annotations
 
@@ -34,3 +35,15 @@ def jwks(context: ContextDep) -> JSONResponse:
     libraries fetch this URL and expect that exact shape.
     """
     return JSONResponse(context.keys.jwks(), headers={"Cache-Control": "public, max-age=300"})
+
+
+@router.get("/.well-known/report-keys.json")
+def report_keys(context: ContextDep) -> JSONResponse:
+    """The keys signed reports are checked with: the current platform key and the retired keys
+    the deployment lists, each with its ``retired_at`` (``null`` for the current one).
+
+    Apart from the token JWKS on purpose: a JOSE library ignores a retirement mark, so a plugin
+    reading retired keys there would keep accepting tokens signed with them.
+    """
+    document = context.report_keys.document()
+    return JSONResponse(document, headers={"Cache-Control": "public, max-age=300"})

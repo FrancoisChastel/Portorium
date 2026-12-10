@@ -113,3 +113,23 @@ def test_vocabulary_ranks_and_default_outcome() -> None:
     assert document.knows("red", "physical")
     assert not document.knows("red", "xray")
     assert not document.knows("purple", "physical")
+
+
+@pytest.mark.parametrize(
+    ("signals", "met"),
+    [
+        ({"ml-scorer.p_fraud": 0.7}, True),
+        ({"ml-scorer.p_fraud": 0.95}, True),
+        ({"ml-scorer.p_fraud": 0.69}, False),
+        ({"other-plugin.p_fraud": 0.99}, False),
+        ({}, False),
+    ],
+    ids=["at-the-level", "above", "below", "another-signal", "absent"],
+)
+def test_threshold_is_met_from_its_level_up_and_never_by_an_absent_signal(
+    signals: dict[str, float], met: bool
+) -> None:
+    threshold = policy().signal_thresholds[0]
+
+    assert threshold.at_least == 0.7
+    assert threshold.met_by(signals) is met

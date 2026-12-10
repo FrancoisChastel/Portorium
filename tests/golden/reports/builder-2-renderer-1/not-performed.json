@@ -1,0 +1,200 @@
+{
+ "frozen_inputs": {
+  "control_type": "documentary",
+  "controlling_decision_id": "e36266a6-d363-4ad4-bce2-33c3d94736ef",
+  "decision_id": "e36266a6-d363-4ad4-bce2-33c3d94736ef",
+  "declaration_id": "D-GOLD-4",
+  "declaration_version": 1,
+  "documents_checked": [],
+  "draft": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "ticked": false
+    }
+   ],
+   "corrections": [],
+   "corrections_made": 0,
+   "details": {
+    "control_performed": "none",
+    "declarant_acknowledged": null,
+    "declarant_present": null,
+    "documents_checked": [],
+    "intelligence": null,
+    "observations": null,
+    "samples": [],
+    "scan": null,
+    "scope": null,
+    "seals_applied": [],
+    "seals_broken": []
+   },
+   "dropped": [],
+   "findings": [],
+   "findings_made": 0,
+   "outcome": {
+    "note": "Container left.",
+    "reason": "goods_unavailable",
+    "result": "not_performed"
+   },
+   "proposals": [],
+   "reason_checks": [
+    {
+     "answer": "not_checked",
+     "reason": "rule:R-9BE03C0872@1"
+    }
+   ],
+   "suggestions": []
+  },
+  "head": {
+   "last_hash": "cd49369aa7eb896ade5f8519ce8be43f2646725b4b1e6cb330b94df979607cd9",
+   "last_sequence": 5
+  },
+  "inspection_id": "58cecabf-f1c5-4696-8d04-1a42729fa74f",
+  "office": "NBO",
+  "opening": {
+   "note": null,
+   "officer_initiated": false,
+   "reason": "supervisor_instruction",
+   "via": "direct"
+  },
+  "revision": 1,
+  "signer": "officer-flo",
+  "supersedes": null,
+  "times": {
+   "active_seconds": 0,
+   "notes": [],
+   "opened_at": "2026-12-08T17:08:16.898397+00:00",
+   "signed_at": "2026-12-08T17:08:16.910571+00:00"
+  },
+  "versions": {
+   "policy": 1,
+   "renderer": 1,
+   "report_builder": 2,
+   "settings": 1,
+   "settings_sha256": "d7ebd0fe1ba98cddfb6935d52fdd9acc2953f75f536067b597fe4d1cbd8ff028",
+   "taxonomy": 1,
+   "taxonomy_sha256": "61064fb7aa222f6753ce003d459a41f23088452c58217b2ac9feaa32015d8336"
+  }
+ },
+ "renderings": {
+  "en": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "label": "Check the invoice",
+     "ticked": false
+    }
+   ],
+   "control_instructed": {
+    "code": "documentary",
+    "text": "Documentary control"
+   },
+   "control_performed": {
+    "code": "none",
+    "text": "No control"
+   },
+   "findings": [],
+   "intelligence": null,
+   "language": "en",
+   "official": true,
+   "renderer_version": 1,
+   "scope": null
+  },
+  "fr": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "label": "V\u00e9rifiez la facture",
+     "ticked": false
+    }
+   ],
+   "control_instructed": {
+    "code": "documentary",
+    "text": "Contr\u00f4le documentaire"
+   },
+   "control_performed": {
+    "code": "none",
+    "text": "Aucun contr\u00f4le"
+   },
+   "findings": [],
+   "intelligence": null,
+   "language": "fr",
+   "official": false,
+   "renderer_version": 1,
+   "scope": null
+  }
+ },
+ "report": {
+  "ai_contributions": [],
+  "chain": {
+   "last_hash": "cd49369aa7eb896ade5f8519ce8be43f2646725b4b1e6cb330b94df979607cd9",
+   "last_sequence": 5
+  },
+  "checklist": [
+   {
+    "item": "invoice",
+    "ticked": false
+   }
+  ],
+  "corrections": [],
+  "details": {
+   "declarant_acknowledged": null,
+   "declarant_present": null,
+   "samples": [],
+   "scan": null,
+   "scope": null,
+   "seals_applied": [],
+   "seals_broken": []
+  },
+  "documents_checked": [],
+  "findings": [],
+  "frozen_inputs_sha256": "270d1b71dbeb452cc38288316a123d263ac69f62a67b307af892f72e816a49af",
+  "header": {
+   "active_seconds": 0,
+   "control_instructed": "documentary",
+   "control_performed": "none",
+   "controlling_decision_id": "e36266a6-d363-4ad4-bce2-33c3d94736ef",
+   "decision_id": "e36266a6-d363-4ad4-bce2-33c3d94736ef",
+   "declaration_id": "D-GOLD-4",
+   "declaration_version": 1,
+   "office": "NBO",
+   "officer": "officer-flo",
+   "official_language": "en",
+   "opened_at": "2026-12-08T17:08:16.898397+00:00",
+   "signed_at": "2026-12-08T17:08:16.910571+00:00",
+   "versions": {
+    "policy": 1,
+    "renderer": 1,
+    "settings": 1,
+    "settings_sha256": "d7ebd0fe1ba98cddfb6935d52fdd9acc2953f75f536067b597fe4d1cbd8ff028",
+    "taxonomy": 1,
+    "taxonomy_sha256": "61064fb7aa222f6753ce003d459a41f23088452c58217b2ac9feaa32015d8336"
+   }
+  },
+  "inspection_id": "58cecabf-f1c5-4696-8d04-1a42729fa74f",
+  "intelligence": null,
+  "observations": null,
+  "reason_checks": {
+   "rule:R-9BE03C0872@1": "not_checked"
+  },
+  "report_builder_version": 2,
+  "result": {
+   "code": "not_performed",
+   "declared": true,
+   "infractions": [],
+   "material": [],
+   "note": "Container left.",
+   "reason": "goods_unavailable"
+  },
+  "revision": 1,
+  "supersedes": null,
+  "time_notes": []
+ },
+ "report_id": "2e498f1f-3fa6-4cbc-ab51-ab12f4acee63",
+ "report_sha256": "77583fd0063597e9e94b76ba4b69ce3704265b31ce0cbd97f92792fd9649aa39",
+ "scenario": "not-performed",
+ "signature": {
+  "jws": "eyJhbGciOiJSUzI1NiIsImtpZCI6Ik95cXQ5emZVb3dpODYwc0dGZ2NSVGk3b2VtZU5xaF9aZlpYMG1FcERIZVEiLCJ0eXAiOiJ2bmQucG9ydG9yaXVtLnJlcG9ydCtqd3MifQ.eyJpc3MiOiJodHRwOi8vY29yZS50ZXN0IiwicmVwb3J0X2lkIjoiMmU0OThmMWYtM2ZhNi00Y2JjLWFiNTEtYWIxMmY0YWNlZTYzIiwicmVwb3J0X3NoYTI1NiI6Ijc3NTgzZmQwMDYzNTk3ZTllOTRiNzZiYTRiNjljZTM3MDQyNjViMzFjZTBjYmQ5N2Y5Mjc5MmZkOTY0OWFhMzkifQ.eftWJnjsiQq0XEadHjkBSwpn9hLzNLFIU0IE_pIjHeuCKX_STHPuZ39H5q8puQE2Wd45Q97c96W3Ew9gE7lF-QUqHEKHaWzwKgRure4hDeLLWkxvfuU9t_FC3YtGaLlOZrahox2JR9-Iq9TOcd8rZKShPK6hKQvdb95ogngbtcvANtRc4IREBs8MtH6qbCxL7LL57EEiVLocTCtTcmXZkKRBk_RPgH8cDSiswtrosaruwn3cNssUp8tZsYhU6j3-QGIg32qycB69To7FnGqdndEoGbsf2GjcyVVk_oGbWO0zocrp36Z9WbCzexjZZrcbU6OhibacMbvnhOtWzKxqsA",
+  "key_id": "Oyqt9zfUowi860sGFgcRTi7oemeNqh_ZfZX0mEpDHeQ"
+ }
+}

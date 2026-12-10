@@ -13,6 +13,7 @@ from tests.support import (
     ADMIN,
     INSPECTING_CONNECTOR,
     PUBLIC_URL,
+    VERIFIER,
     active_policy,
     data,
     enabled_plugin,
@@ -141,3 +142,33 @@ def test_disabled_plugins_and_assistants_are_not_called(
     assert plugin_hosts.requests == []
     assert decision["plugin_calls"] == []
     assert decision["result"]["unavailable_signals"] == ["ml-scorer.p_fraud"]
+
+
+def test_proposed_findings_are_stored_with_the_call_and_the_decision_still_verifies(
+    client: TestClient, plugin_hosts: FakePluginHosts
+) -> None:
+    """Proposals live in the plugin-call record, outside the result: replay, the binding (which
+    hashes the calls), the index and the officer view all accept a decision that has some."""
+    active_policy(client)
+    enabled_plugin(client)
+    proposal = {"type": "VAL.001", "prefill": {"found_value": "15000"}, "line_no": 1}
+    answer = {
+        "model_version": "xgb-7",
+        "signals": [{"name": "p_fraud", "score": 0.5}],
+        "proposed_findings": [proposal],
+    }
+    plugin_hosts.handlers["ml-scorer.test"] = lambda request: httpx.Response(200, json=answer)
+
+    decision = data(_decide(client))
+
+    (call,) = decision["plugin_calls"]
+    assert call["proposed_findings"] == [
+        proposal | {"confidence": None, "rationale": ""},
+    ]
+    assert decision["result"] == decision["result"] | {"signals": {"ml-scorer.p_fraud": 0.5}}
+    assert "proposed_findings" not in str(decision["result"])
+    verified = client.post(f"/v1/decisions/{decision['id']}/verify", headers=ADMIN)
+    assert data(verified) == {"status": "reproduced", "differences": []}
+    officer = client.get(f"/v1/decisions/{decision['id']}", headers=VERIFIER)
+    assert officer.status_code == 200, officer.text
+    assert "proposed_findings" not in officer.text

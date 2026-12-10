@@ -16,11 +16,19 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import jwt
+from pydantic import TypeAdapter, ValidationError
 
 from portorium.auth.jwks import ThrottledJwks
 from portorium.auth.keys import SERVICE_SUBJECT, SIGNING_ALGORITHM, PlatformKeys
+from portorium.auth.permissions import (
+    Permission,
+    conflicting_permissions,
+    conflicting_roles,
+    permissions_for,
+)
 from portorium.auth.principal import Principal
-from portorium.errors import Unauthenticated
+from portorium.declarations.models import Identifier
+from portorium.errors import RoleConflict, Unauthenticated
 from portorium.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -55,12 +63,50 @@ def _claim_at(claims: dict[str, Any], dotted_path: str) -> object:
     return current
 
 
+_OFFICE = TypeAdapter(Identifier)
+OFFICE_CLAIM = "office"
+"""The claim a development or platform-issued token carries its office in."""
+
+
+def _office(value: object) -> str | None:
+    """The office a token is scoped to. Absent means no restriction, so a claim that is present
+    but cannot be read refuses the token rather than lifting the restriction."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise Unauthenticated()
+    try:
+        return _OFFICE.validate_python(value)
+    except ValidationError:
+        raise Unauthenticated() from None
+
+
 def _subject(claims: dict[str, Any]) -> str:
     """The identity separation of duties compares; it must fit where it is stored."""
     subject = claims.get("sub")
     if not isinstance(subject, str) or not 0 < len(subject) <= MAX_SUBJECT_LENGTH:
         raise Unauthenticated()
     return subject
+
+
+def refuse_conflicting_roles(principal: Principal) -> None:
+    """Refuse a caller whose roles may not be held together (ADR 0014), whatever issued the
+    token. No role is dropped instead: an operator has to split the account, and would not
+    notice a role quietly ignored. The access log records the refusal."""
+    roles = sorted(conflicting_roles(principal.roles))
+    if not roles:
+        return
+    held = conflicting_permissions(permissions_for(principal.roles))
+    revealing = ", ".join(sorted(held - {Permission.DECISIONS_INSTRUCT}))
+    raise RoleConflict(
+        f"This account holds {Permission.DECISIONS_INSTRUCT.value} together with {revealing}, "
+        "which reveal or shape the random draw that officers must not see. Ask an "
+        "administrator to give these roles to separate accounts.",
+        subject=principal.subject,
+        roles=roles,
+        permissions=sorted(permission.value for permission in held),
+        delegated_plugin=principal.delegated_plugin,
+    )
 
 
 class _DevCheck:
@@ -77,18 +123,22 @@ class _DevCheck:
             issuer=DEV_ISSUER,
             options={"require": ["exp", "iss", "sub"]},
         )
-        return Principal(_subject(claims), _string_list(claims.get("roles")))
+        return Principal(
+            _subject(claims),
+            _string_list(claims.get("roles")),
+            office=_office(claims.get(OFFICE_CLAIM)),
+        )
 
 
 class _OidcCheck:
     """The administration's identity provider: RS256 or ES256 against its JWKS."""
 
     def __init__(
-        self, issuer: str, audience: str, roles_claim: str, keys: SigningKeySource
+        self, issuer: str, audience: str, claims: tuple[str, str], keys: SigningKeySource
     ) -> None:
         self._issuer = issuer
         self._audience = audience
-        self._roles_claim = roles_claim
+        self._roles_claim, self._office_claim = claims
         self._keys = keys
 
     def __call__(self, token: str) -> Principal:
@@ -105,7 +155,11 @@ class _OidcCheck:
             audience=self._audience,
             options={"require": ["exp", "iss", "aud", "sub"]},
         )
-        return Principal(_subject(claims), _string_list(_claim_at(claims, self._roles_claim)))
+        return Principal(
+            _subject(claims),
+            _string_list(_claim_at(claims, self._roles_claim)),
+            office=_office(_claim_at(claims, self._office_claim)),
+        )
 
 
 def _user_check(
@@ -130,9 +184,8 @@ def _user_check(
             raise ValueError("PORTORIUM_OIDC_JWKS_URL is required when PORTORIUM_AUTH_MODE=oidc")
         provider = jwt.PyJWKClient(settings.oidc_jwks_url, timeout=_JWKS_TIMEOUT_SECONDS)
         jwks_client = ThrottledJwks(provider)
-    return _OidcCheck(
-        settings.oidc_issuer, settings.oidc_audience, settings.oidc_roles_claim, jwks_client
-    )
+    claims = (settings.oidc_roles_claim, settings.oidc_office_claim)
+    return _OidcCheck(settings.oidc_issuer, settings.oidc_audience, claims, jwks_client)
 
 
 class TokenVerifier:
@@ -146,15 +199,22 @@ class TokenVerifier:
         self._user_check = _user_check(settings, jwks_client)
 
     def authenticate(self, token: str, is_enabled_plugin: PluginLookup) -> Principal:
-        """Return the caller, or raise ``Unauthenticated`` whatever the reason."""
+        """Return the caller. Raise ``Unauthenticated`` when the token cannot be accepted,
+        whatever the reason, and ``RoleConflict`` when it can but its roles may not be held
+        together, which is said only of a token that verifies."""
         try:
-            issuer = jwt.decode(token, options={"verify_signature": False}).get("iss")
-            if issuer == self._keys.issuer:
-                return self._platform_issued(token, is_enabled_plugin)
-            return self._user_check(token)
+            principal = self._verified(token, is_enabled_plugin)
         except jwt.PyJWTError as error:
             logger.info("token_rejected", extra={"reason": type(error).__name__})
             raise Unauthenticated() from None
+        refuse_conflicting_roles(principal)
+        return principal
+
+    def _verified(self, token: str, is_enabled_plugin: PluginLookup) -> Principal:
+        issuer = jwt.decode(token, options={"verify_signature": False}).get("iss")
+        if issuer == self._keys.issuer:
+            return self._platform_issued(token, is_enabled_plugin)
+        return self._user_check(token)
 
     def _platform_issued(self, token: str, is_enabled_plugin: PluginLookup) -> Principal:
         claims = jwt.decode(
@@ -171,11 +231,23 @@ class TokenVerifier:
         if subject == SERVICE_SUBJECT:
             # Service tokens identify the core to a plugin; they open nothing here.
             raise Unauthenticated()
-        return Principal(subject, _string_list(claims.get("roles")), delegated_plugin=audience)
+        return Principal(
+            subject,
+            _string_list(claims.get("roles")),
+            delegated_plugin=audience,
+            office=_office(claims.get(OFFICE_CLAIM)),
+        )
 
 
-def issue_dev_token(settings: Settings, subject: str, roles: Sequence[str], ttl: int) -> str:
-    """Sign a development token. Refused unless development sign-in is configured."""
+def issue_dev_token(
+    settings: Settings,
+    subject: str,
+    roles: Sequence[str],
+    ttl: int,
+    office: str | None = None,
+) -> str:
+    """Sign a development token, scoped to ``office`` when given. Refused unless development
+    sign-in is configured."""
     secret = settings.dev_auth_secret
     if settings.auth_mode != "dev" or secret is None:
         raise ValueError("Development tokens are only available when PORTORIUM_AUTH_MODE=dev")
@@ -187,4 +259,6 @@ def issue_dev_token(settings: Settings, subject: str, roles: Sequence[str], ttl:
         "iat": issued_at,
         "exp": issued_at + timedelta(seconds=ttl),
     }
+    if office is not None:
+        claims[OFFICE_CLAIM] = office
     return jwt.encode(claims, secret.get_secret_value(), algorithm=DEV_ALGORITHM)

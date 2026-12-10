@@ -1,0 +1,279 @@
+{
+ "frozen_inputs": {
+  "control_type": "documentary",
+  "controlling_decision_id": "9f90d503-9718-4793-9283-fdead1d3beb1",
+  "decision_id": "9f90d503-9718-4793-9283-fdead1d3beb1",
+  "declaration_id": "D-GOLD-3",
+  "declaration_version": 1,
+  "documents_checked": [],
+  "draft": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "ticked": false
+    }
+   ],
+   "corrections": [],
+   "corrections_made": 0,
+   "details": {
+    "control_performed": "documentary",
+    "declarant_acknowledged": null,
+    "declarant_present": null,
+    "documents_checked": [],
+    "intelligence": null,
+    "observations": null,
+    "samples": [],
+    "scan": null,
+    "scope": null,
+    "seals_applied": [],
+    "seals_broken": []
+   },
+   "dropped": [],
+   "findings": [
+    {
+     "decision": "added",
+     "fields": {
+      "comment": "Refused to open the container."
+     },
+     "id": "F1",
+     "left_for_risk_office": [],
+     "line_no": null,
+     "locked": [],
+     "provenance": {
+      "source": "officer"
+     },
+     "severity": "medium",
+     "type": "BEH.001"
+    }
+   ],
+   "findings_made": 1,
+   "outcome": {
+    "note": "No answer.",
+    "reason": "analysis_inconclusive",
+    "result": "inconclusive"
+   },
+   "proposals": [],
+   "reason_checks": [
+    {
+     "answer": "confirmed",
+     "reason": "rule:R-69836044F2@1"
+    }
+   ]
+  },
+  "head": {
+   "last_hash": "791a647042bdb571e69b78b185c87cb921c4bd6d0d4057dea3d28842359e72fc",
+   "last_sequence": 6
+  },
+  "inspection_id": "82f8f01b-e180-424b-a1d4-86268a23580c",
+  "office": "NBO",
+  "opening": {
+   "note": null,
+   "officer_initiated": false,
+   "reason": "supervisor_instruction",
+   "via": "direct"
+  },
+  "revision": 1,
+  "signer": "officer-flo",
+  "supersedes": null,
+  "times": {
+   "active_seconds": 0,
+   "notes": [],
+   "opened_at": "2026-12-08T16:17:54.357757+00:00",
+   "signed_at": "2026-12-08T16:17:54.372234+00:00"
+  },
+  "versions": {
+   "policy": 1,
+   "renderer": 1,
+   "report_builder": 1,
+   "settings": 1,
+   "settings_sha256": "d7ebd0fe1ba98cddfb6935d52fdd9acc2953f75f536067b597fe4d1cbd8ff028",
+   "taxonomy": 1,
+   "taxonomy_sha256": "61064fb7aa222f6753ce003d459a41f23088452c58217b2ac9feaa32015d8336"
+  }
+ },
+ "renderings": {
+  "en": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "label": "Check the invoice",
+     "ticked": false
+    }
+   ],
+   "control_instructed": {
+    "code": "documentary",
+    "text": "Documentary control"
+   },
+   "control_performed": {
+    "code": "documentary",
+    "text": "Documentary control"
+   },
+   "findings": [
+    {
+     "category": {
+      "code": "BEH",
+      "text": "Category BEH"
+     },
+     "fields": [
+      {
+       "label": "Comment",
+       "left_for_risk_office": false,
+       "name": "comment",
+       "text": "Refused to open the container.",
+       "value": "Refused to open the container."
+      }
+     ],
+     "id": "F1",
+     "sentence": "Declarant uncooperative: Refused to open the container.",
+     "type": {
+      "code": "BEH.001",
+      "text": "Uncooperative declarant"
+     }
+    }
+   ],
+   "intelligence": null,
+   "language": "en",
+   "official": true,
+   "renderer_version": 1,
+   "scope": null
+  },
+  "fr": {
+   "checklist": [
+    {
+     "item": "invoice",
+     "label": "V\u00e9rifiez la facture",
+     "ticked": false
+    }
+   ],
+   "control_instructed": {
+    "code": "documentary",
+    "text": "Contr\u00f4le documentaire"
+   },
+   "control_performed": {
+    "code": "documentary",
+    "text": "Contr\u00f4le documentaire"
+   },
+   "findings": [
+    {
+     "category": {
+      "code": "BEH",
+      "text": "Cat\u00e9gorie BEH"
+     },
+     "fields": [
+      {
+       "label": "Commentaire",
+       "left_for_risk_office": false,
+       "name": "comment",
+       "text": "Refused to open the container.",
+       "value": "Refused to open the container."
+      }
+     ],
+     "id": "F1",
+     "sentence": "D\u00e9clarant peu coop\u00e9ratif : Refused to open the container.",
+     "type": {
+      "code": "BEH.001",
+      "text": "D\u00e9clarant peu coop\u00e9ratif"
+     }
+    }
+   ],
+   "intelligence": null,
+   "language": "fr",
+   "official": false,
+   "renderer_version": 1,
+   "scope": null
+  }
+ },
+ "report": {
+  "ai_contributions": [],
+  "chain": {
+   "last_hash": "791a647042bdb571e69b78b185c87cb921c4bd6d0d4057dea3d28842359e72fc",
+   "last_sequence": 6
+  },
+  "checklist": [
+   {
+    "item": "invoice",
+    "ticked": false
+   }
+  ],
+  "corrections": [],
+  "details": {
+   "declarant_acknowledged": null,
+   "declarant_present": null,
+   "samples": [],
+   "scan": null,
+   "scope": null,
+   "seals_applied": [],
+   "seals_broken": []
+  },
+  "documents_checked": [],
+  "findings": [
+   {
+    "category": "BEH",
+    "decision": "added",
+    "fields": {
+     "comment": "Refused to open the container."
+    },
+    "id": "F1",
+    "infraction": false,
+    "left_for_risk_office": [],
+    "line_no": null,
+    "material": true,
+    "provenance": {
+     "source": "officer"
+    },
+    "severity": "medium",
+    "type": "BEH.001"
+   }
+  ],
+  "frozen_inputs_sha256": "36fd6e03ab5e4abe7c17bab3d612d64b83bea148edf50af39bd214d44d424f8d",
+  "header": {
+   "active_seconds": 0,
+   "control_instructed": "documentary",
+   "control_performed": "documentary",
+   "controlling_decision_id": "9f90d503-9718-4793-9283-fdead1d3beb1",
+   "decision_id": "9f90d503-9718-4793-9283-fdead1d3beb1",
+   "declaration_id": "D-GOLD-3",
+   "declaration_version": 1,
+   "office": "NBO",
+   "officer": "officer-flo",
+   "official_language": "en",
+   "opened_at": "2026-12-08T16:17:54.357757+00:00",
+   "signed_at": "2026-12-08T16:17:54.372234+00:00",
+   "versions": {
+    "policy": 1,
+    "renderer": 1,
+    "settings": 1,
+    "settings_sha256": "d7ebd0fe1ba98cddfb6935d52fdd9acc2953f75f536067b597fe4d1cbd8ff028",
+    "taxonomy": 1,
+    "taxonomy_sha256": "61064fb7aa222f6753ce003d459a41f23088452c58217b2ac9feaa32015d8336"
+   }
+  },
+  "inspection_id": "82f8f01b-e180-424b-a1d4-86268a23580c",
+  "intelligence": null,
+  "observations": null,
+  "reason_checks": {
+   "rule:R-69836044F2@1": "confirmed"
+  },
+  "report_builder_version": 1,
+  "result": {
+   "code": "inconclusive",
+   "declared": true,
+   "infractions": [],
+   "material": [
+    "F1"
+   ],
+   "note": "No answer.",
+   "reason": "analysis_inconclusive"
+  },
+  "revision": 1,
+  "supersedes": null,
+  "time_notes": []
+ },
+ "report_id": "dc479e27-15c1-494c-8e4a-d052de95fdad",
+ "report_sha256": "27914346493802a1788921428795a834b34bf860544323150e2bdf8c765215df",
+ "scenario": "inconclusive",
+ "signature": {
+  "jws": "eyJhbGciOiJSUzI1NiIsImtpZCI6IkNtdkJPaDVvc2VodUZRWmwteWR2UmdhUk9PLXkxOEZXMHA0TWUtNmQ1YXciLCJ0eXAiOiJ2bmQucG9ydG9yaXVtLnJlcG9ydCtqd3MifQ.eyJpc3MiOiJodHRwOi8vY29yZS50ZXN0IiwicmVwb3J0X2lkIjoiZGM0NzllMjctMTVjMS00OTRjLThlNGEtZDA1MmRlOTVmZGFkIiwicmVwb3J0X3NoYTI1NiI6IjI3OTE0MzQ2NDkzODAyYTE3ODg5MjE0Mjg3OTVhODM0YjM0YmY4NjA1NDQzMjMxNTBlMmJkZjhjNzY1MjE1ZGYifQ.b3PcKSafk-v5XzUy8dOOThqYgWkkkwjq3h9tQMl1B_LgeoNycb0latxVY2GvjS_H2dvpgyTqb1golFAFdzoKxn3lulyxBzMPAcunytzKiziE4OLqH9RKwTcdx-oH5AQw_Ip4MaTCUTEBp2pX4swQbdBhJMlwIORLJKN6IVkqGS_8vdGk7LVldWciqSacKoAdNjNrDCxIwfNSV9cQ1y8U5M5JCA1IjgF8V04XaQELE1zi9CK44IknNSH3mXYJNGKD_xZq8qaWD5M3jYQbd2sbCxUzZTlwzMrAmECOPFNM24L3zkYT80-eDUqhtu1lDKYz1-TvVxnrHddvSOk1XKn2Uw",
+  "key_id": "CmvBOh5osehuFQZl-ydvRgaROO-y18FW0p4Me-6d5aw"
+ }
+}

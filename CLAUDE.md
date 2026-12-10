@@ -38,9 +38,14 @@ src/portorium/
 ├── declarations/   canonical declaration model (the only shape the core reasons about)
 ├── rules/          expression language, feature catalogue, evaluator, lifecycle, API
 ├── decisions/      policy document, sampler, pure decision engine, stored decisions, API
+├── index/          decision index: rows per decision, control-group unit, amendment flag
 ├── plugins/        contract (manifest, signal protocol), registry, HTTP client, API
 ├── audit/          hash-chained append-only log
 ├── outcomes/       finding taxonomy: document, validation, versions and API
+├── inspections/    inspection drafts: hash-chained events, pure fold and checks, lists, API
+├── reports/        signed reports: frozen inputs, pure builder and renderer, signature, revisions
+├── statistics/     rule and control-group statistics: pure intervals and figures, reads, API
+├── configuration/  deployment settings: languages, labels, checklists, versions and API
 ├── auth/           token verification, roles and permissions, platform signing keys
 ├── settings.py     every setting, validated at startup
 └── main.py         application factory
@@ -57,8 +62,9 @@ persistence together.
 ## The kernel is pure
 
 `rules/expression.py`, `rules/features.py`, `rules/evaluator.py`, `decisions/policy.py`,
-`decisions/sampler.py` and `decisions/engine.py` take values and return values. They do no I/O, read
-no clock and hold no state. Keep them that way: it is what makes a past decision reproducible.
+`decisions/sampler.py`, `decisions/engine.py`, `decisions/standing.py` and `decisions/reasons.py`
+take values and return values. They do no I/O, read no clock and hold no state. Keep them that way:
+it is what makes a past decision reproducible.
 Anything that needs the database, the network or the time belongs in a `service.py`.
 
 ## Design rules that are not up for negotiation
@@ -68,10 +74,13 @@ A change that breaks one of these needs an ADR and a maintainer's agreement firs
 1. **Compose, never average.** Independent signals are combined by the decision policy in strictness
    order. Do not introduce a blended or weighted score.
 2. **Every decision is reproducible.** A decision stores the declaration snapshot, the rule versions
-   evaluated, the signals received, the policy version and the seed identifier. Do not make the
+   evaluated, the signals received, the policy version, the seed identifier and, when a lower version
+   of the declaration was given a control, the standing it was held at (ADR 0015). Do not make the
    engine depend on anything that is not stored.
-3. **The random control group is independent.** It is drawn for every declaration, from the
-   declaration id and a secret seed only. Nothing may filter, skip or bias it.
+3. **The random control group is independent.** It is drawn for every declaration version, from
+   the declaration id and a secret seed only, against the rate of that version's segment. A
+   declaration selected at any version stays in the control group, counted once at its first
+   selected version. Nothing may filter, skip or bias it.
 4. **Fail closed in rules, fail visibly everywhere.** A rule never fires on missing data. A plugin
    that fails never fails a decision, and the failure is recorded on the decision.
 5. **Whoever writes it cannot approve it.** Rules and policies need a second person. The check is on

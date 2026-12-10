@@ -1,27 +1,21 @@
-"""Checks that look across a whole taxonomy document, and how problems are reported.
+"""Checks that look across a whole taxonomy document.
 
 Each check yields a sentence per problem, naming where it is. The document
 collects every problem, from these and from each finding type's own checks, and
-reports at most ``MAX_REPORTED_PROBLEMS`` of them. Pure: values in, values out.
+reports them with ``portorium.problems.report``. Pure: values in, values out.
 """
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING
 
-from portorium.outcomes.taxonomy_text import language_problem, undeclared_languages
+from portorium.localized import undeclared_languages
+from portorium.outcomes.taxonomy_text import language_problem
+from portorium.problems import repeated
 
 if TYPE_CHECKING:
     from portorium.outcomes.taxonomy import TaxonomyDocument
-
-MAX_REPORTED_PROBLEMS = 20
-
-
-def repeated(values: Iterable[str]) -> list[str]:
-    """The values that appear more than once, in order of first appearance."""
-    return [value for value, count in Counter(values).items() if count > 1]
 
 
 def document_problems(document: TaxonomyDocument) -> Iterator[str]:
@@ -29,15 +23,6 @@ def document_problems(document: TaxonomyDocument) -> Iterator[str]:
     yield from _broken_references(document)
     yield from _one_sided_conflicts(document)
     yield from _language_gaps(document)
-
-
-def report(problems: list[str]) -> str:
-    """Every problem at once, up to a limit, so a long document is not fixed one error
-    per attempt and a broken one does not produce an unreadable answer."""
-    shown = problems[:MAX_REPORTED_PROBLEMS]
-    hidden = len(problems) - len(shown)
-    suffix = f"; and {hidden} more" if hidden else ""
-    return "; ".join(shown) + suffix
 
 
 def _duplicate_codes(document: TaxonomyDocument) -> Iterator[str]:

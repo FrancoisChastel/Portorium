@@ -9,7 +9,12 @@ from fastapi.testclient import TestClient
 
 from portorium.auth.keys import SERVICE_SUBJECT
 from tests.conftest import FakePluginHosts
-from tests.factories import declaration_payload, policy_payload, taxonomy_payload
+from tests.factories import (
+    declaration_payload,
+    policy_payload,
+    settings_payload,
+    taxonomy_payload,
+)
 from tests.support import (
     ADMIN,
     APPROVER,
@@ -55,11 +60,20 @@ REQUESTS: dict[str, tuple[str, str, Any]] = {
     "outcomes:read": ("GET", "/v1/taxonomies", None),
     "taxonomy:write": ("POST", "/v1/taxonomies", taxonomy_payload()),
     "taxonomy:approve": ("POST", "/v1/taxonomies/1/approve", None),
+    "settings:read": ("GET", "/v1/settings", None),
+    "settings:manage": ("POST", "/v1/settings", settings_payload()),
+    "settings:approve": ("POST", "/v1/settings/1/approve", None),
 }
 
 GRANTED = {
     "integrator": {"decisions:create", "decisions:read"},
-    "verifier": {"decisions:read", "plugins:read", "plugins:use", "outcomes:read"},
+    "verifier": {
+        "decisions:read",
+        "plugins:read",
+        "plugins:use",
+        "outcomes:read",
+        "settings:read",
+    },
     "rule_author": {
         "rules:read",
         "rules:write",
@@ -68,6 +82,7 @@ GRANTED = {
         "plugins:read",
         "plugins:use",
         "outcomes:read",
+        "settings:read",
     },
     "rule_approver": {
         "rules:read",
@@ -78,6 +93,7 @@ GRANTED = {
         "plugins:read",
         "plugins:use",
         "outcomes:read",
+        "settings:read",
     },
     "risk_admin": {
         "rules:read",
@@ -94,6 +110,9 @@ GRANTED = {
         "outcomes:read",
         "taxonomy:write",
         "taxonomy:approve",
+        "settings:read",
+        "settings:manage",
+        "settings:approve",
     },
     "auditor": {
         "rules:read",
@@ -103,6 +122,7 @@ GRANTED = {
         "plugins:read",
         "audit:read",
         "outcomes:read",
+        "settings:read",
     },
 }
 
@@ -206,7 +226,8 @@ def test_delegated_token_reads_what_the_user_may_read(client: TestClient) -> Non
 
 def test_delegated_token_is_read_only_whatever_the_users_roles(client: TestClient) -> None:
     enabled_plugin(client, **ASSISTANT)
-    everything = bearer("power-user", *GRANTED)
+    # Every role but the officer's, which no account may hold with the others.
+    everything = bearer("power-user", *(set(GRANTED) - {"verifier"}))
     delegated = _delegated(client, everything)
 
     allowed = {
@@ -215,7 +236,13 @@ def test_delegated_token_is_read_only_whatever_the_users_roles(client: TestClien
         if not _is_forbidden(_send(client, permission, delegated))
     }
 
-    assert allowed == {"decisions:read", "rules:read", "policies:read", "outcomes:read"}
+    assert allowed == {
+        "decisions:read",
+        "rules:read",
+        "policies:read",
+        "outcomes:read",
+        "settings:read",
+    }
 
 
 def test_delegated_token_never_exceeds_the_users_own_roles(client: TestClient) -> None:

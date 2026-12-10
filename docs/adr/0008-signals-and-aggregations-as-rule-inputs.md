@@ -1,6 +1,6 @@
 # 0008. Plugin signals and aggregations over lines as rule inputs
 
-- Status: accepted
+- Status: accepted, implementation deferred to 0.3 (plan revision 6: 0.2 focuses on recording inspections)
 - Date: 2026-12-08
 
 ## Context

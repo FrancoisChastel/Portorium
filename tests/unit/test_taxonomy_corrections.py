@@ -155,6 +155,8 @@ def test_correctable_paths_are_the_canonical_declaration_fields() -> None:
         "currency",
         "container_ids",
         "line_items",
+        # Checked off during an inspection (P2), not corrected through a finding type.
+        "documents",
     }
     line_fields = set(LineItem.model_fields) - {"line_no"}
     header_fields = set(Declaration.model_fields) - not_correctable

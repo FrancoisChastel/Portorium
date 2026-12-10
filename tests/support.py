@@ -16,7 +16,14 @@ from sqlalchemy.orm import Session
 
 from portorium.auth.tokens import issue_dev_token
 from portorium.settings import Settings
-from tests.factories import SEED, SEED_ID, comparison, policy_payload, taxonomy_payload
+from tests.factories import (
+    SEED,
+    SEED_ID,
+    comparison,
+    policy_payload,
+    settings_payload,
+    taxonomy_payload,
+)
 
 TEST_DATABASE_URL = os.environ.get("PORTORIUM_TEST_DATABASE_URL") or None
 """Set it to a PostgreSQL URL to run the database-backed tests there instead of SQLite."""
@@ -49,16 +56,25 @@ def settings_values(**overrides: Any) -> dict[str, Any]:
         "oidc_audience": None,
         "oidc_jwks_url": None,
         "oidc_roles_claim": "roles",
+        "oidc_office_claim": "office",
         "dev_auth_secret": DEV_SECRET,
         "sampling_seed": SEED.decode(),
         "sampling_seed_id": SEED_ID,
         "signing_key_pem": SIGNING_KEY_PEM,
+        "report_retired_keys": None,
+        "report_lost_key_ids": [],
         "public_url": PUBLIC_URL,
         "plugin_allowed_hosts": [],
         "plugin_token_ttl_seconds": 900,
         "max_request_bytes": 1_000_000,
         "console_dir": None,
         "dev_sign_in": False,
+        "suggest_per_minute": 20,
+        "document_reference_schemes": "https,urn",
+        "statistics_weighting": "inverse_rate",
+        "statistics_confidence": 0.95,
+        "statistics_min_irregularities": 10,
+        "statistics_min_inspections": 30,
     }
     return base | overrides
 
@@ -67,9 +83,22 @@ def make_settings(**overrides: Any) -> Settings:
     return Settings(**settings_values(**overrides))
 
 
+TEST_TOKEN_TTL_SECONDS = 86_400
+"""Many tokens are minted when the test modules are imported. On a loaded machine the tests can
+start minutes later, so they must outlive the whole run. Tests of expiry mint their own tokens."""
+
+
 def bearer(subject: str, *roles: str) -> dict[str, str]:
     """Authorization header for a development token."""
-    token = issue_dev_token(make_settings(), subject, list(roles), 300)
+    token = issue_dev_token(make_settings(), subject, list(roles), TEST_TOKEN_TTL_SECONDS)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def bearer_at(office: str, subject: str, *roles: str) -> dict[str, str]:
+    """Authorization header for a development token scoped to ``office``."""
+    token = issue_dev_token(
+        make_settings(), subject, list(roles), TEST_TOKEN_TTL_SECONDS, office=office
+    )
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -194,6 +223,14 @@ PROTECTED_TABLES = (
     "rule_versions",
     "policy_versions",
     "taxonomy_versions",
+    "settings_versions",
+    "rule_sets",
+    "decision_facts",
+    "decision_rule_hits",
+    "decision_signal_scores",
+    "inspections",
+    "inspection_events",
+    "inspection_reports",
 )
 """Tables whose rows PostgreSQL triggers refuse to change or remove."""
 
@@ -264,6 +301,24 @@ def taxonomy_row(status: str) -> Any:
     reviewed = status != "draft"
     return TaxonomyVersion(
         document=taxonomy_payload(),
+        status=status,
+        created_by="admin",
+        created_at=utcnow(),
+        reviewed_by="reviewer" if reviewed else None,
+        reviewed_at=utcnow() if reviewed else None,
+        review_comment="reviewed" if reviewed else None,
+    )
+
+
+def settings_row(status: str) -> Any:
+    """A settings version row; one that has left draft carries its review, as the service
+    writes it."""
+    from portorium.configuration.orm import SettingsVersion
+    from portorium.db import utcnow
+
+    reviewed = status != "draft"
+    return SettingsVersion(
+        document=settings_payload(),
         status=status,
         created_by="admin",
         created_at=utcnow(),
