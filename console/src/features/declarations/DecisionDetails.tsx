@@ -3,6 +3,7 @@ import { formatNumber, isMessageKey, localeOf } from '../../i18n/catalogue';
 import { useI18n } from '../../i18n/I18nProvider';
 import { callsOf, resultOf, type Outcome } from '../../lib/decisionResult';
 import { Icon } from '../../components/ui/Icon';
+import { Said } from '../../components/ui/Said';
 import { useWords } from '../labels/queries';
 import type { DeclarationRead, DeclarationVersion } from './types';
 
@@ -52,7 +53,11 @@ function VersionDetails({ item }: { item: DeclarationVersion }) {
   if (!result) {
     return <p className="muted">{t('details.unreadable')}</p>;
   }
-  const outcome = (value: Outcome) => `${words.channel(value.channel).name} · ${words.controlType(value.control_type).name}`;
+  const outcome = (value: Outcome) => (
+    <>
+      <Said said={words.channel(value.channel)} /> · <Said said={words.controlType(value.control_type)} />
+    </>
+  );
   const layerKey = `details.layer.${result.basis.layer}`;
   const percent = (value: number) =>
     new Intl.NumberFormat(localeOf(lang), { style: 'percent', maximumFractionDigits: 2 }).format(value);
@@ -132,8 +137,8 @@ function VersionDetails({ item }: { item: DeclarationVersion }) {
       {result.warnings.length > 0 ? (
         <Fact label={t('details.warnings')}>
           <ul role="list" className="details__list">
-            {result.warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
+            {result.warnings.map((warning, index) => (
+              <li key={index}>{warning}</li>
             ))}
           </ul>
         </Fact>

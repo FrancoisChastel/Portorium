@@ -4,7 +4,7 @@ import { ApiProblem, unwrap } from '../../api/problems';
 import { useApi, useCan, useSignedIn } from '../../auth/SessionProvider';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { ChannelRank } from '../../lib/channels';
-import { channelNamed, controlTypeNamed, headlineOf, settingsWords, type Named } from '../../lib/wording';
+import { channelNamed, controlTypeNamed, headlineOf, nameOf, settingsWords, type Said } from '../../lib/wording';
 
 /** Words change rarely: the settings and the services are read once in a while, not per page. */
 const WORDS_STALE_MS = 5 * 60_000;
@@ -59,10 +59,10 @@ function useServiceNames() {
 export interface Words {
   /** Whether the words have been read (or could not be): until then, codes would show. */
   readonly ready: boolean;
-  readonly channel: (code: string) => Named;
-  readonly controlType: (code: string) => Named;
+  readonly channel: (code: string) => Said;
+  readonly controlType: (code: string) => Said;
   /** What to do, in one sentence, for an outcome. */
-  readonly headline: (channel: string, controlType: string, rank: ChannelRank | null | undefined) => string;
+  readonly headline: (channel: string, controlType: string, rank: ChannelRank | null | undefined) => Said;
   readonly service: (pluginId: string) => string;
 }
 
@@ -83,8 +83,8 @@ export function useWords(): Words {
   return useMemo(
     () => ({
       ready,
-      channel: (code) => channelNamed(words, code, lang),
-      controlType: (code) => controlTypeNamed(words, code, lang),
+      channel: (code) => nameOf(channelNamed(words, code, lang)),
+      controlType: (code) => nameOf(controlTypeNamed(words, code, lang)),
       headline: (channel, controlType, rank) =>
         headlineOf(channelNamed(words, channel, lang), controlTypeNamed(words, controlType, lang), rank?.rank === 0),
       service: (pluginId) => names?.get(pluginId) ?? pluginId,

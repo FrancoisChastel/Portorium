@@ -6,6 +6,7 @@ import { ChannelMark } from '../../components/ui/ChannelMark';
 import { Icon } from '../../components/ui/Icon';
 import { InspectionStatus } from '../../components/ui/InspectionStatus';
 import { PageHeading } from '../../components/ui/PageHeading';
+import { Said } from '../../components/ui/Said';
 import { Loading, ProblemView } from '../../components/ui/StateViews';
 import { Waited } from '../../components/ui/Waited';
 import type { MessageKey } from '../../i18n/catalogue';
@@ -114,8 +115,10 @@ function WaitingList() {
             <li key={item.declaration_id}>
               <Link className="work-row" to={declarationPath(item.declaration_id)} state={FROM_WAITING_LIST}>
                 <span className="work-row__do">
-                  <span className="work-row__verb">{words.headline(item.channel, item.control_type, item.channel_rank)}</span>
-                  <ChannelMark rank={item.channel_rank} name={words.channel(item.channel).name} />
+                  <span className="work-row__verb">
+                    <Said said={words.headline(item.channel, item.control_type, item.channel_rank)} />
+                  </span>
+                  <ChannelMark rank={item.channel_rank} name={words.channel(item.channel)} />
                 </span>
                 <span className="work-row__id">
                   <span className="mono">{item.declaration_id}</span>

@@ -230,10 +230,11 @@ function Documents({ snapshot }: { snapshot: Snapshot }) {
         <p className="muted">{t('declaration.documents.none')}</p>
       ) : (
         <ul role="list" className="documents__list">
-          {documents.map((document) => {
+          {documents.map((document, index) => {
             const kind = documentKind(document.kind);
             return (
-              <li key={`${document.kind}-${document.number}`} className="document">
+              // Two documents may share a kind and a number (another date, another issuer).
+              <li key={index} className="document">
                 <span className="document__kind">{kind ? t(kind) : document.kind}</span>
                 <span className="document__number mono">{document.number}</span>
                 <span className="document__more">

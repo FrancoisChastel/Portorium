@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ChannelMark } from '../../components/ui/ChannelMark';
 import { Icon } from '../../components/ui/Icon';
+import { Said } from '../../components/ui/Said';
 import type { MessageKey } from '../../i18n/catalogue';
 import { useI18n } from '../../i18n/I18nProvider';
 import { toneOf } from '../../lib/channels';
@@ -34,11 +35,13 @@ export function InstructionBanner({ instruction, points, action, label }: Instru
       <div className="instruction__text">
         <p className="label">{t(label)}</p>
         <h2 className="instruction__do" id="instruction-heading">
-          {words.headline(instruction.channel, instruction.control_type, instruction.channel_rank)}
+          <Said said={words.headline(instruction.channel, instruction.control_type, instruction.channel_rank)} />
         </h2>
         <p className="instruction__how">
-          <ChannelMark rank={instruction.channel_rank} name={words.channel(instruction.channel).name} />
-          <span>{words.controlType(instruction.control_type).name}</span>
+          <ChannelMark rank={instruction.channel_rank} name={words.channel(instruction.channel)} />
+          <span>
+            <Said said={words.controlType(instruction.control_type)} />
+          </span>
           {points > 0 ? <span>{tp('instruction.points', points)}</span> : null}
         </p>
       </div>

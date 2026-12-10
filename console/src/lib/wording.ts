@@ -23,6 +23,16 @@ export interface Named {
   readonly name: string;
   /** What to do, or null when the settings do not say. */
   readonly instruction: string | null;
+  /** The language each text is in, which may be the settings' default rather than the reader's;
+   * null where the code stands in for a missing text. */
+  readonly nameLang: string | null;
+  readonly instructionLang: string | null;
+}
+
+/** A text, and the language it is in (null for a code, which has none). */
+export interface Said {
+  readonly text: string;
+  readonly lang: string | null;
 }
 
 function isWordings(value: unknown): value is Record<string, Wording> {
@@ -46,19 +56,26 @@ export function settingsWords(document: unknown): SettingsWords | null {
   };
 }
 
-function inLanguage(text: LocalizedText, language: string, fallback: string): string | null {
-  return text[language] ?? text[fallback] ?? Object.values(text)[0] ?? null;
+/** The text in the reader's language, else the default, else the first; and which it was. */
+function inLanguage(text: LocalizedText, language: string, fallback: string): Said | null {
+  const found = [language, fallback, ...Object.keys(text)].find((candidate) => text[candidate] !== undefined);
+  return found === undefined ? null : { text: text[found] ?? '', lang: found };
 }
 
 function named(wording: Wording | undefined, code: string, language: string, fallback: string): Named {
-  if (!wording) {
-    return { code, name: code, instruction: null };
-  }
+  const name = wording ? inLanguage(wording.name, language, fallback) : null;
+  const instruction = wording ? inLanguage(wording.instruction, language, fallback) : null;
   return {
     code,
-    name: inLanguage(wording.name, language, fallback) ?? code,
-    instruction: inLanguage(wording.instruction, language, fallback),
+    name: name?.text ?? code,
+    instruction: instruction?.text ?? null,
+    nameLang: name?.lang ?? null,
+    instructionLang: instruction?.lang ?? null,
   };
+}
+
+export function nameOf(named: Named): Said {
+  return { text: named.name, lang: named.nameLang };
 }
 
 export function channelNamed(words: SettingsWords | null, code: string, language: string): Named {
@@ -74,7 +91,9 @@ export function controlTypeNamed(words: SettingsWords | null, code: string, lang
  * channel's instruction for the policy's default channel, which releases the goods, otherwise
  * the control type's; and the names when the settings say neither.
  */
-export function headlineOf(channel: Named, controlType: Named, isDefaultChannel: boolean): string {
-  const first = isDefaultChannel ? channel.instruction : controlType.instruction;
-  return first ?? channel.instruction ?? controlType.instruction ?? `${channel.name} · ${controlType.name}`;
+export function headlineOf(channel: Named, controlType: Named, isDefaultChannel: boolean): Said {
+  const said = (named: Named): Said | null =>
+    named.instruction === null ? null : { text: named.instruction, lang: named.instructionLang };
+  const first = isDefaultChannel ? said(channel) : said(controlType);
+  return first ?? said(channel) ?? said(controlType) ?? { text: `${channel.name} · ${controlType.name}`, lang: null };
 }

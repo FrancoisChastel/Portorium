@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '../../auth/session';
 import {
   activeSettings,
@@ -121,6 +121,41 @@ describe('the declaration page, for an officer', () => {
     const exporter = within(form).getByText('Exporter').closest('.box');
     expect(exporter).not.toHaveTextContent(/origin/i);
     expect(within(form).getByText('Country of origin, declared').closest('.box')).toHaveTextContent('VN');
+  });
+
+  it('shows a rule that tests the same field twice without confusing its conditions', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const reason = ruleReason({
+      triggers: [
+        { field: 'hs.code', op: 'starts_with', expected: '87', actual: '87032390' },
+        { field: 'hs.code', op: 'starts_with', expected: '8703', actual: '87032390' },
+      ],
+    });
+    render(declarationOut({ instruction: instruction({ reasons: [reason] }) }));
+
+    const check = await screen.findByRole('region', { name: 'What to check' });
+    expect(within(check).getAllByText(/The rule looks for a value starting with/)).toHaveLength(2);
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/);
+  });
+
+  it("marks a label the settings give in another language than the reader's", async () => {
+    const settings = activeSettings();
+    const document = {
+      ...settings.document,
+      labels: {
+        ...settings.document.labels,
+        channels: { orange: { name: { en: 'Orange channel' }, instruction: { en: 'Check the documents before release' } } },
+      },
+    };
+    renderAt(PATH, {
+      api: api(declarationOut(), { 'GET /v1/settings/active': ok({ ...settings, document }) }),
+      session: OFFICER,
+      lang: 'fr',
+    });
+
+    const name = await screen.findAllByText('Orange channel');
+    expect(name[0]).toHaveAttribute('lang', 'en');
+    expect(screen.getAllByText('Contrôle documentaire')[0]).not.toHaveAttribute('lang');
   });
 
   it('says which version a point comes from, and marks only the points of the version shown', async () => {
@@ -416,6 +451,8 @@ describe('the declaration page, for an auditor', () => {
     expect(details).toHaveTextContent('Valuation check');
     expect(details).toHaveTextContent('no answer (timeout)');
     expect(screen.queryByRole('button', { name: 'Inspect this declaration' })).not.toBeInTheDocument();
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(crumbs).getByRole('link')).toHaveAttribute('href', '/findings');
     const banner = screen.getByRole('region', { name: 'Check the declaration against its supporting documents' });
     expect(banner).toHaveTextContent('Outcome');
     expect(banner).not.toHaveTextContent('What to do');

@@ -1,6 +1,7 @@
 import { ChannelMark } from '../../components/ui/ChannelMark';
 import { Icon } from '../../components/ui/Icon';
 import { InspectionStatus } from '../../components/ui/InspectionStatus';
+import { Said } from '../../components/ui/Said';
 import { problemKey } from '../../components/ui/problemText';
 import { formatDateTime } from '../../i18n/catalogue';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -42,8 +43,10 @@ export function Peek({ declarationId, onOpen }: { declarationId: string; onOpen:
         </p>
         {shown ? (
           <p className="peek__do">
-            <strong>{words.headline(shown.channel, shown.control_type, shown.channel_rank)}</strong>
-            <ChannelMark rank={shown.channel_rank} name={words.channel(shown.channel).name} />
+            <strong>
+              <Said said={words.headline(shown.channel, shown.control_type, shown.channel_rank)} />
+            </strong>
+            <ChannelMark rank={shown.channel_rank} name={words.channel(shown.channel)} />
           </p>
         ) : null}
         <dl className="peek__facts">

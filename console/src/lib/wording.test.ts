@@ -24,17 +24,21 @@ describe('the words of the settings', () => {
       code: 'orange',
       name: 'Circuit orange',
       instruction: 'Contrôlez les documents avant la mainlevée',
+      nameLang: 'fr',
+      instructionLang: 'fr',
     });
     expect(controlTypeNamed(words, 'scanner', 'en').instruction).toBe('Scan the goods');
   });
 
-  it('fall back to the default language when the reader language has no text', () => {
-    expect(channelNamed(words, 'orange', 'pt').name).toBe('Orange channel');
+  it('fall back to the default language when the reader language has no text, and say so', () => {
+    const fallback = channelNamed(words, 'orange', 'pt');
+    expect([fallback.name, fallback.nameLang]).toEqual(['Orange channel', 'en']);
   });
 
   it('show a code the settings do not label as it is', () => {
-    expect(controlTypeNamed(words, 'drone', 'en')).toEqual({ code: 'drone', name: 'drone', instruction: null });
-    expect(channelNamed(null, 'red', 'en')).toEqual({ code: 'red', name: 'red', instruction: null });
+    const unlabelled = { instruction: null, nameLang: null, instructionLang: null };
+    expect(controlTypeNamed(words, 'drone', 'en')).toEqual({ code: 'drone', name: 'drone', ...unlabelled });
+    expect(channelNamed(null, 'red', 'en')).toEqual({ code: 'red', name: 'red', ...unlabelled });
   });
 
   it('refuse a document of another shape', () => {
@@ -54,13 +58,13 @@ describe('what the officer is told to do', () => {
   const scanner = controlTypeNamed(words, 'scanner', 'en');
 
   it('leads with the control to perform, and with the release for the default channel', () => {
-    expect(headlineOf(orange, scanner, false)).toBe('Scan the goods');
-    expect(headlineOf(orange, scanner, true)).toBe('Check the documents before release');
+    expect(headlineOf(orange, scanner, false)).toEqual({ text: 'Scan the goods', lang: 'en' });
+    expect(headlineOf(orange, scanner, true)).toEqual({ text: 'Check the documents before release', lang: 'en' });
   });
 
   it('falls back to what the settings say, then to the names', () => {
     const unlabelled = controlTypeNamed(words, 'drone', 'en');
-    expect(headlineOf(orange, unlabelled, false)).toBe('Check the documents before release');
-    expect(headlineOf(channelNamed(null, 'red', 'en'), unlabelled, false)).toBe('red · drone');
+    expect(headlineOf(orange, unlabelled, false).text).toBe('Check the documents before release');
+    expect(headlineOf(channelNamed(null, 'red', 'en'), unlabelled, false)).toEqual({ text: 'red · drone', lang: null });
   });
 });

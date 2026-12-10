@@ -1,4 +1,5 @@
 import { ChannelMark } from '../../components/ui/ChannelMark';
+import { Said } from '../../components/ui/Said';
 import { formatDateTime } from '../../i18n/catalogue';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useWords } from '../labels/queries';
@@ -28,8 +29,10 @@ export function VersionTimeline({ read }: { read: DeclarationRead }) {
                 {latest ? <span className="timeline__latest">{t('versions.shown')}</span> : null}
               </p>
               <p className="timeline__outcome">
-                <ChannelMark rank={item.channel_rank} name={words.channel(channel).name} />
-                <span>{words.headline(channel, controlType, item.channel_rank)}</span>
+                <ChannelMark rank={item.channel_rank} name={words.channel(channel)} />
+                <span>
+                  <Said said={words.headline(channel, controlType, item.channel_rank)} />
+                </span>
               </p>
             </li>
           );

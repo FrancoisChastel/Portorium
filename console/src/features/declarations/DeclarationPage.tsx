@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { ApiProblem } from '../../api/problems';
+import { useCan } from '../../auth/SessionProvider';
 import { PageHeading } from '../../components/ui/PageHeading';
 import { Loading, ProblemView } from '../../components/ui/StateViews';
 import { formatDateTime, isMessageKey, type MessageKey } from '../../i18n/catalogue';
@@ -52,14 +53,14 @@ export function DeclarationPage() {
   return <DeclarationView read={declaration.data} snapshot={snapshot} />;
 }
 
+/** Back to the person's own home: an officer's work, the findings list for anyone else. */
 function Crumbs({ id }: { id: string }) {
   const { t } = useI18n();
+  const isOfficer = useCan('outcomes:record');
   return (
     <nav className="crumbs" aria-label={t('crumbs.label')}>
       <ol>
-        <li>
-          <Link to="/">{t('nav.home')}</Link>
-        </li>
+        <li>{isOfficer ? <Link to="/">{t('nav.home')}</Link> : <Link to="/findings">{t('nav.findings')}</Link>}</li>
         <li aria-current="page" className="mono">
           {id}
         </li>

@@ -85,8 +85,9 @@ function PointItem({ point, shownVersion }: { point: NumberedPoint; shownVersion
         <div className="point__body">
           <h3 className="point__title">{reason.title}</h3>
           <ul className="point__conditions">
-            {reason.triggers.map((trigger) => (
-              <Condition key={`${trigger.field}-${trigger.op}`} trigger={trigger} />
+            {reason.triggers.map((trigger, index) => (
+              // A rule may test the same field twice: the condition's place is its identity.
+              <Condition key={index} trigger={trigger} />
             ))}
           </ul>
           <p className="point__source">{t('check.rule', { rule: reason.rule_id, version: reason.version })}</p>

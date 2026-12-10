@@ -4,6 +4,7 @@ import { Dialog } from '../../components/ui/Dialog';
 import { ChannelMark } from '../../components/ui/ChannelMark';
 import { Icon } from '../../components/ui/Icon';
 import { InspectionStatus } from '../../components/ui/InspectionStatus';
+import { Said } from '../../components/ui/Said';
 import { problemKey } from '../../components/ui/problemText';
 import { useI18n } from '../../i18n/I18nProvider';
 import { declarationPath, isIdentifierPrefix } from '../../lib/identifiers';
@@ -185,10 +186,10 @@ function PaletteBody({ initial, go }: { initial: string; go: (declarationId: str
               >
                 <span className="found__id mono">{item.declaration_id}</span>
                 <span className="found__do">
-                  {words.headline(item.channel, item.control_type, item.channel_rank)}
+                  <Said said={words.headline(item.channel, item.control_type, item.channel_rank)} />
                 </span>
                 <span className="found__marks">
-                  <ChannelMark rank={item.channel_rank} name={words.channel(item.channel).name} />
+                  <ChannelMark rank={item.channel_rank} name={words.channel(item.channel)} />
                   {item.inspection_status ? <InspectionStatus status={item.inspection_status} /> : null}
                 </span>
               </div>
