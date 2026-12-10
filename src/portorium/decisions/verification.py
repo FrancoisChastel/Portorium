@@ -1,6 +1,6 @@
 """Verify a stored decision.
 
-Four independent checks:
+Five independent checks:
 
 * **binding** — the row, its policy and its rule versions still match the
   hashes written to the audit log when they were created;
@@ -12,6 +12,8 @@ Four independent checks:
   versions is the one stored, none meaning none. Decisions of 0.1 were not
   held and are not checked; the engine version they record is bound by
   their audit entry;
+* **unheld** — the ``unheld_control_type`` column the waiting list reads
+  repeats the stored result's ``unheld`` control type;
 * **replay** — the pure engine, run again on the stored snapshot, rule
   versions, signals and policy version, and held at the stored standing,
   gives the stored result. Today's rules, plugins and policy play no part.
@@ -160,6 +162,21 @@ def standing_differences(session: Session, decision: Decision) -> list[Differenc
     ]
 
 
+def unheld_differences(decision: Decision) -> list[Difference]:
+    """The column the waiting list reads must repeat the stored result's ``unheld`` control type,
+    which the audit entry binds: ``unheld_control_type``, stored against what the result says."""
+    result = decision.result
+    unheld = result.get("unheld") if isinstance(result, dict) else None
+    expected = unheld.get("control_type") if isinstance(unheld, dict) else None
+    if decision.unheld_control_type == expected:
+        return []
+    return [
+        Difference(
+            field="unheld_control_type", stored=decision.unheld_control_type, recomputed=expected
+        )
+    ]
+
+
 def _index_only(differences: list[Difference]) -> bool:
     return all(difference.field.startswith(f"{INDEX}.") for difference in differences)
 
@@ -179,6 +196,7 @@ def verify_decision(
         *binding_differences(session, decision),
         *index_differences(session, decision),
         *standing_differences(session, decision),
+        *unheld_differences(decision),
     ]
     seed_available = decision.seed_id == seed_id
     if not differences and not seed_available:

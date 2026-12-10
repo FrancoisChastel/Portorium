@@ -439,7 +439,7 @@ inputs.
 | One record per plugin call | Which plugins contributed, their versions and model versions, and which failed |
 | The policy version | An approved policy never changes. |
 | The seed identifier | Which seed the draw was made with |
-| The outcome and the baseline, as separate columns | For querying |
+| The outcome and the baseline, as separate columns, and the control type before the standing (`unheld_control_type`, empty without one) | For querying: the waiting list reads the last |
 | The engine version, the time of the decision and who requested it | Provenance |
 
 `POST /v1/decisions/{id}/verify` re-runs the engine on the stored declaration, the stored rule
@@ -449,7 +449,8 @@ standing, and compares it with what was stored. For every decision an engine tha
 derives the standing again from the declaration's lower versions, a missing standing counting as
 none, and reports any difference as `standing.since_version`, `standing.channel`,
 `standing.control_type` or `standing.warnings` (`standing.inputs` when they cannot be read). A
-decision stored by 0.1 was not held and is not checked. It answers with one of three statuses:
+decision stored by 0.1 was not held and is not checked. The `unheld_control_type` column must
+repeat the result's `unheld` control type. It answers with one of three statuses:
 
 | Status | Meaning |
 |---|---|

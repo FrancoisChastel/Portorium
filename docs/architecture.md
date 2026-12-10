@@ -179,7 +179,7 @@ in [rule-language.md](rule-language.md).
 | Policy version | Policies are immutable once approved |
 | Seed identifier, segment, rate, draw | The random selection can be recomputed by whoever holds the seed |
 | Outcome, baseline, basis, rule hits with triggers | The rationale: an auditor sees all of it, an officer the rule hits and met thresholds |
-| Standing and unheld outcome, in the result, when a lower version was given a control | What the outcome may not go below, and what the version's own content and draw gave |
+| Standing and unheld outcome, in the result, when a lower version was given a control; the unheld control type also as a column, `unheld_control_type` | What the outcome may not go below, and what the version's own content and draw gave; the column is for the waiting list, and verification checks it against the result |
 | Engine version | Which code produced it |
 
 `POST /v1/decisions/{id}/verify` makes three checks and reports every difference it finds:
@@ -203,6 +203,9 @@ in [rule-language.md](rule-language.md).
   `standing.warnings`, or `standing.inputs` when the lower versions cannot be read. Decisions of
   0.1 were not held and are not checked; the engine version is bound by the audit entry, so
   rewriting it is a binding difference, and one that does not parse is not believed.
+- **Unheld column.** `unheld_control_type`, which the waiting list reads, must repeat the stored
+  result's `unheld` control type (empty without one); otherwise it is an `unheld_control_type`
+  difference. This needs no seed.
 - **Replay.** The engine is run again on the stored inputs, held at the stored standing, and must
   give the stored result. This
   needs the seed the decision was drawn with; when another seed is configured the answer is

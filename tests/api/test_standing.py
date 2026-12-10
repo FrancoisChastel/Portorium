@@ -110,6 +110,20 @@ def test_every_lower_version_counts_not_only_the_one_before(client: TestClient) 
     assert third["result"]["standing"]["since_version"] == 1
 
 
+def test_the_control_type_before_the_standing_is_kept_beside_the_outcome_for_the_waiting_list(
+    client: TestClient, db: Session
+) -> None:
+    active_policy(client)
+    active_rule(client, channel="red", control_type="physical")
+    first = decided(client)
+    held = decided(client, version=2, line_items=AMENDED_OUT)
+
+    rows = [db.get(Decision, decision["id"]) for decision in (first, held)]
+
+    assert [row.unheld_control_type for row in rows if row] == [None, "none"]
+    assert [row.control_type for row in rows if row] == ["physical", "physical"]
+
+
 def test_a_declaration_never_controlled_has_no_standing(client: TestClient) -> None:
     active_policy(client)
     decided(client)

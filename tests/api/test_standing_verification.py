@@ -9,9 +9,11 @@ later) and for any result that has one; differences are named ``standing.*``. A 
 from __future__ import annotations
 
 import copy
+import dataclasses
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 from sqlalchemy.orm import Session
@@ -19,7 +21,7 @@ from sqlalchemy.orm import Session
 from portorium.decisions.orm import Decision
 from portorium.decisions.service import ENGINE_VERSION
 from tests.standing_support import AMENDED_OUT, decided, fields, verify
-from tests.support import active_policy, active_rule, tampering
+from tests.support import active_policy, active_rule, make_settings, tampering
 
 
 @pytest.fixture
@@ -168,3 +170,28 @@ def test_an_engine_version_that_does_not_hold_skips_the_derivation_and_binding_r
     assert verification["status"] == "mismatch"
     assert "audit.engine_version" in fields(verification)
     assert not any(field.startswith("standing.") for field in fields(verification))
+
+
+def test_a_rewritten_control_type_before_the_standing_is_reported_without_the_seed(
+    app: FastAPI, client: TestClient, db: Session, amended: tuple[dict[str, Any], dict[str, Any]]
+) -> None:
+    """The waiting list reads the column; the audit entry binds the result it repeats."""
+    _, second = amended
+    with tampering(db):
+        db.execute(
+            update(Decision)
+            .where(Decision.id == second["id"])
+            .values(unheld_control_type="physical")
+        )
+    app.state.context = dataclasses.replace(
+        app.state.context, settings=make_settings(sampling_seed_id="seed-2027")
+    )
+
+    verification = verify(client, second["id"])
+
+    assert verification == {
+        "status": "mismatch",
+        "differences": [
+            {"field": "unheld_control_type", "stored": "physical", "recomputed": "none"}
+        ],
+    }

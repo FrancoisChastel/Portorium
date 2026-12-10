@@ -291,6 +291,7 @@ def _new_decision(
         control_type=result.outcome.control_type,
         baseline_channel=result.baseline.channel,
         baseline_control_type=result.baseline.control_type,
+        unheld_control_type=None if result.unheld is None else result.unheld.control_type,
         result=result.model_dump(mode="json"),
         evaluated_rules=[{"rule_id": rule.rule_id, "version": rule.version} for rule in rules],
         plugin_calls=[call.model_dump(mode="json") for call in calls],

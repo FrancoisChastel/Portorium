@@ -80,8 +80,10 @@ control type are each raised, separately, to at least the standing's.
 - **Lifting a control is an officer's act.** If version 1 was a mistake corrected in version 2,
   the control order stays; the officer signs the inspection `not_performed`, with its reason,
   which is audited and counted as non-response. The engine has no override.
-- **The decision index** records, under `index_version` 2, the version a fact's control stands
-  since (`standing_since_version`, migration 0008). A version held only by its standing is no rule
+- **For queries,** the decision also keeps the control type before the standing as a column,
+  `unheld_control_type`, which the waiting list reads, and verification checks against the result
+  (migration 0008). The decision index records, under `index_version` 2, the version a fact's
+  control stands since (`standing_since_version`). A version held only by its standing is no rule
   or threshold flag: flags are a version's own hits and scores.
 - **The random-check monitor** tells a random check from a targeted inspection by every version up
   to the one inspected, whose reasons the officer saw, not by the decision the inspection follows.

@@ -37,6 +37,8 @@ snapshots = pytest.mark.parametrize("path", snapshot_paths(), ids=lambda path: p
 INDEX_TABLES = ("rule_sets", "decision_facts", "decision_rule_hits", "decision_signal_scores")
 FROZEN_VERSION = 1
 """The index version migration 0004's frozen copy derives."""
+ADDED_BY_0008 = frozenset({"unheld_control_type"})
+"""Decision columns the tables these tests store into, at revision 0003, do not have yet."""
 _TIMESTAMPS = frozenset({"created_at", "reviewed_at", "decided_at"})
 
 
@@ -67,10 +69,7 @@ def _stored(path: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         }
         for version, document in VARIANT_POLICIES.items()
     ]
-    decisions += [
-        {column.name: getattr(decision, column.name) for column in Decision.__table__.columns}
-        for decision in variants()
-    ]
+    decisions += [_as_stored(decision) for decision in variants()]
     return policies, decisions
 
 
@@ -159,8 +158,13 @@ def test_backfill_in_small_batches_inserts_each_shared_rule_set_once(
 
 
 def _as_stored(decision: Decision) -> dict[str, Any]:
-    """A decision as the migration reads it: the columns, as plain values."""
-    return {column.name: getattr(decision, column.name) for column in Decision.__table__.columns}
+    """A decision as the migration reads it: the columns a release before 0008 had, as plain
+    values."""
+    return {
+        column.name: getattr(decision, column.name)
+        for column in Decision.__table__.columns
+        if column.name not in ADDED_BY_0008
+    }
 
 
 def test_frozen_copy_and_live_writer_ignore_the_same_unused_keys() -> None:

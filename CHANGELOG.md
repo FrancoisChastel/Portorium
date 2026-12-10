@@ -409,11 +409,15 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   with what it holds (ADR 0013).
 - **Index version 2 and database migration 0008.** `decision_facts` gains a nullable
   `standing_since_version`; facts derived at index version 2 record it, those written before
-  (version 1, including 0004's backfill) keep verifying as they are. Nothing is backfilled. On
-  PostgreSQL the migration waits at most 10 seconds for the table and otherwise stops, changing
-  nothing (`DecisionFactsBusy`). **Upgrade note: run 0008 with the service stopped, as for 0004
-  and 0007.** Rolling it back after decisions were indexed at version 2 leaves facts the earlier
-  release reports as index mismatches.
+  (version 1, including 0004's backfill) keep verifying as they are. `decisions` gains a nullable
+  `unheld_control_type`, the control type before the standing, which the waiting list reads
+  instead of the result (with the same plans and times as before at 100,000 declarations,
+  `tests/perf/benchmark_waiting_list.py`); verification reports one that does not repeat the
+  result as an `unheld_control_type` difference, without needing the seed. Nothing is
+  backfilled. On PostgreSQL the migration waits at most 10 seconds for both tables and otherwise
+  stops, changing nothing (`DecisionTablesBusy`). **Upgrade note: run 0008 with the service
+  stopped, as for 0004 and 0007.** Rolling it back after decisions were indexed at version 2
+  leaves facts the earlier release reports as index mismatches.
 
 ### Changed
 

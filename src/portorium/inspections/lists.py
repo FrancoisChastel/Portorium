@@ -13,13 +13,14 @@ last.
 
 The query reads one row per waiting declaration, the decision of that version. Partial indexes
 leave out decisions without control, and on PostgreSQL one on the declaration's office serves the
-list of an office (migration 0005).
+list of an office (migration 0005). A version's own outcome is read from the column
+``unheld_control_type`` (migration 0008), never from its result.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable
-from typing import Any, Literal
+from typing import Literal
 
 from sqlalchemy import (
     ColumnElement,
@@ -44,8 +45,6 @@ from portorium.inspections.orm import Inspection
 from portorium.reports.orm import InspectionReport
 
 ListStatus = Literal["waiting", "open", "paused", "pending_external"]
-UNHELD, STANDING = "unheld", "standing"
-"""The keys of a decision's result that a standing adds (ADR 0015)."""
 _DECIDED_UNDER = ("active", "superseded")
 Earlier = aliased(Decision, name="earlier")
 
@@ -58,23 +57,24 @@ def policies(session: Session) -> dict[int, PolicyDocument]:
     return {row.version: document_of(row) for row in rows}
 
 
-def _unheld_control_type(entity: type[Decision]) -> ColumnElement[str]:
-    """The control type before a standing held it: ``result.unheld``'s, or the outcome's when no
-    standing did (every decision stored before ADR 0015)."""
-    unheld: ColumnElement[str] = entity.result[(UNHELD, "control_type")].as_string()
-    return func.coalesce(unheld, entity.control_type)
+def _own_control(entity: type[Decision], controls: list[str]) -> ColumnElement[bool]:
+    """The control type before a standing held the decision is one of ``controls``; a decision no
+    standing held (every one stored before ADR 0015) has none apart from its outcome's. Written
+    on the column rather than as a ``coalesce``, so PostgreSQL estimates it from the column's
+    statistics, almost all null, and keeps the plans the list had."""
+    held = entity.unheld_control_type
+    return or_(held.is_(None), held.in_(controls))
 
 
 def _controlled(entity: type[Decision], known: dict[int, PolicyDocument]) -> ColumnElement[bool]:
     """Decisions whose control type calls for an inspection under their own policy version, and
     whose control type before a standing held them did too (``controlling.controlled``).
     ``control_type <> 'none'`` is stated literally, so the partial indexes apply."""
-    unheld = _unheld_control_type(entity)
     clauses = [
         and_(
             entity.policy_version == version,
             entity.control_type.in_(controls),
-            unheld.in_(controls),
+            _own_control(entity, controls),
         )
         for version, document in known.items()
         if (controls := [code for code in document.control_types[1:] if code != NO_CONTROL])
@@ -197,8 +197,6 @@ def decisions_of(session: Session, declaration_ids: Iterable[str]) -> dict[str, 
 
 
 def _version(decision: Decision, known: dict[int, PolicyDocument]) -> Version:
-    result: Any = decision.result
-    unheld = result.get(UNHELD) if isinstance(result, dict) else None
     return Version(
         decision_id=decision.id,
         version=decision.declaration_version,
@@ -206,8 +204,8 @@ def _version(decision: Decision, known: dict[int, PolicyDocument]) -> Version:
         channel=decision.channel,
         control_type=decision.control_type,
         policy=known[decision.policy_version],
-        unheld_control_type=unheld.get("control_type") if isinstance(unheld, dict) else None,
-        held=isinstance(result, dict) and result.get(STANDING) is not None,
+        unheld_control_type=decision.unheld_control_type,
+        held=decision.unheld_control_type is not None,
     )
 
 
