@@ -1,4 +1,4 @@
-"""Find declarations by the start of their identifier.
+"""Find declarations by the start of their identifier, and where they now are.
 
 Revision ID: 0009
 Revises: 0008
@@ -10,13 +10,20 @@ the database's collation is ``C``, so this revision adds an expression index on
 ``lower(declaration_id)`` with ``text_pattern_ops``, which serves a prefix under any collation.
 SQLite has no such need at the scale it is used for, and gets nothing.
 
+A declaration is at the office of its latest version. The waiting list of an office reads the
+versions declarations wait since, through the index on the office of controlled decisions
+(migration 0005); a declaration amended to another office is found at it from its latest version,
+which a standing holds (ADR 0015). A second, partial index on the office of held versions,
+``ix_decisions_held_office``, serves that: held versions are few, so it is small.
+
 Building the index takes a SHARE lock on ``decisions``, which every decision writes: decisions wait
 until it is built, which takes about as long as reading the table once. The lock is waited for at
 most ``LOCK_TIMEOUT``; if the table is busy longer, the upgrade stops with ``DecisionsBusy``
 instead of queueing every decision behind it. Run it with the service stopped, as 0004, 0007 and
 0008 require.
 
-Rolling it back drops the index; searches then read the whole table.
+Rolling it back drops both indexes; searches then read the whole table, and the waiting list of
+an office reads every held version.
 """
 
 from __future__ import annotations
@@ -42,6 +49,7 @@ _BUSY = (
     " changed. Stop every instance of the service and run the upgrade again."
 )
 _INDEX = "ix_decisions_declaration_id_prefix"
+_HELD_INDEX = "ix_decisions_held_office"
 
 
 class DecisionsBusy(UpgradeStopped):
@@ -69,8 +77,13 @@ def upgrade() -> None:
         return
     _lock_decisions(bind)
     op.execute(f"CREATE INDEX {_INDEX} ON decisions (lower(declaration_id) text_pattern_ops)")
+    op.execute(
+        f"CREATE INDEX {_HELD_INDEX} ON decisions ((declaration ->> 'office')) "
+        "WHERE unheld_control_type IS NOT NULL"
+    )
 
 
 def downgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
+        op.execute(f"DROP INDEX {_HELD_INDEX}")
         op.execute(f"DROP INDEX {_INDEX}")

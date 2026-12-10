@@ -1,5 +1,6 @@
-"""Migration 0009 adds the index that serves a search of declarations by the start of their
-identifier, in any case, on PostgreSQL."""
+"""Migration 0009 adds, on PostgreSQL, the index that serves a search of declarations by the start
+of their identifier, in any case, and the index that finds a declaration amended to another
+office where it now is."""
 
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from tests.support import ON_POSTGRES, POSTGRES_ONLY_REASON, TEST_DATABASE_URL
 pytestmark = pytest.mark.skipif(not ON_POSTGRES, reason=POSTGRES_ONLY_REASON)
 
 INDEX = "ix_decisions_declaration_id_prefix"
+HELD_INDEX = "ix_decisions_held_office"
 
 
 def _indexes(engine: Engine) -> set[str]:
@@ -43,8 +45,8 @@ def test_0009_can_be_rolled_back_and_applied_again(before_0009: Engine) -> None:
 
     upgrade_to_head(TEST_DATABASE_URL)
 
-    assert INDEX not in rolled_back
-    assert INDEX in _indexes(before_0009)
+    assert {INDEX, HELD_INDEX}.isdisjoint(rolled_back)
+    assert {INDEX, HELD_INDEX} <= _indexes(before_0009)
     with before_0009.connect() as connection:
         context = MigrationContext.configure(connection, opts={"compare_type": True})
         assert list(compare_metadata(context, Base.metadata)) == []

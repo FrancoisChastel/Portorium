@@ -10,6 +10,9 @@ from portorium.db import Base, JSONType, UTCDateTime
 
 _CONTROLLED = text("control_type <> 'none'")
 """Decisions that may call for an inspection, for the waiting list (migration 0005)."""
+_HELD = text("unheld_control_type IS NOT NULL")
+"""Versions a standing held (ADR 0015), for finding a declaration where it now is (migration
+0009)."""
 
 
 class Decision(Base):
@@ -35,6 +38,13 @@ class Decision(Base):
             text("(declaration ->> 'office')"),
             "decided_at",
             postgresql_where=_CONTROLLED,
+        ).ddl_if(dialect="postgresql"),
+        # The declarations amended to another office, found at it from their held latest version
+        # (migration 0009). Held versions are few, so the index is small.
+        Index(
+            "ix_decisions_held_office",
+            text("(declaration ->> 'office')"),
+            postgresql_where=_HELD,
         ).ddl_if(dialect="postgresql"),
         # Searching declarations by the start of their identifier, in any case, under any
         # collation (migration 0009).

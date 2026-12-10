@@ -469,11 +469,20 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
   (`{"rank", "highest"}`): the channel's place in the policy it was decided under, from which the
   console colours it. It depends on the channel and the policy only.
 - **Database migration 0009.** On PostgreSQL, an index on `lower(declaration_id)` with
-  `text_pattern_ops`, which serves the search under any collation. Building it holds writes to
+  `text_pattern_ops`, which serves the search under any collation, and a partial index on the
+  office of held versions, which finds a declaration amended to another office where it now is. Building it holds writes to
   `decisions`; the migration waits at most 10 seconds for the table and otherwise stops, changing
   nothing (`DecisionsBusy`). **Upgrade note: run 0009 with the service stopped, as for 0008.**
 
 ### Changed
+
+- **A declaration is at the office of its latest version, on every route.** The waiting list,
+  "start next" and direct opening now follow the rule that reading and searching declarations
+  follow: an amendment that names another office moves the declaration there, where it waits in
+  its turn. Before, it stayed in its first office's list, where "start next" was refused with
+  `403 outside_office` on every call while it was the oldest. An inspection already being
+  drafted stays with its owner, at the office it was opened at. "Start next" also passes over a
+  declaration whose stored snapshot no longer reads, logging it, instead of failing on it.
 
 - **Upgrade note: versions of a declaration are decided in order.** `POST /v1/decisions` refuses
   a version lower than the highest one already decided with `409 version_out_of_order`, whose

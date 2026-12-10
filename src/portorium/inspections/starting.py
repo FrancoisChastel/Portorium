@@ -12,6 +12,7 @@ taxonomy, the settings and the policy in force, and is audited.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -33,7 +34,9 @@ from portorium.errors import (
     NoActiveTaxonomy,
     NotFound,
     NothingWaiting,
+    OutsideOffice,
     ReportExists,
+    StoredDecisionUnreadable,
 )
 from portorium.inspections import controlling, lists
 from portorium.inspections.chain import GENESIS_HASH
@@ -58,6 +61,8 @@ from portorium.outcomes.taxonomy_service import active_taxonomy
 from portorium.plugins.client import PluginCall
 from portorium.reports.orm import InspectionReport
 from portorium.reports.reads import latest_of
+
+logger = logging.getLogger(__name__)
 
 _OPENED_ON = {
     "decision_id",
@@ -253,10 +258,18 @@ def start_next(session: Session, principal: Principal, office: str | None) -> Lo
     """Open an inspection of the oldest declaration waiting at ``office`` (the caller's own, when
     their token names one). A declaration another request has locked is skipped; one that another
     officer opened or signed between the search and the lock is passed over, until none is
-    left."""
+    left. So is one that cannot be opened at all: its stored snapshot no longer reads, or it is
+    not where the list said. That is logged for an operator, and never blocks the queue."""
     passed: set[str] = set()
     while (first := lists.oldest_waiting(session, office, passed)) is not None:
         passed.add(first.declaration_id)
-        if lists.still_waiting(session, first):
+        if not lists.lock_waiting(session, first) or not lists.still_waiting(session, first):
+            continue
+        try:
             return _open(session, first.declaration_id, principal, Opening(via="next"))
+        except (StoredDecisionUnreadable, OutsideOffice) as refused:
+            logger.warning(
+                "start_next_passed_over",
+                extra={"declaration_id": first.declaration_id, "code": refused.code},
+            )
     raise NothingWaiting("No declaration is waiting for an inspection.")

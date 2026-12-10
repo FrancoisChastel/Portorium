@@ -269,8 +269,9 @@ each part comes from a view the routes above already give.
 | `instruction` | What an inspection of the declaration follows: the officer view of its controlling decision, with the reasons of every version and the standing last, exactly as an inspection shows it, whoever reads it ([inspections.md](inspections.md#what-an-inspection-is-of)) | `decisions:instruct` or `decisions:inspect`; `null` for `decisions:read` alone, which learns outcomes but not why |
 | `inspection` | Where its inspection stands: `none`, `waiting` (with `waiting_since`, as in the waiting list), `open`, `paused` or `pending_external` (with the draft's `inspection_id` and `owner`), or `signed`; and the latest report's `report_id` | `outcomes:read`; `null` otherwise. The owner is withheld from a delegated token |
 
-- **Offices.** A token that names an office reads only declarations whose latest version was lodged
-  there. Another office's declaration is `404 not_found`, as its inspections are.
+- **Offices.** A declaration is at the office of its latest version, on this route as on every
+  other ([Security model](#security-model)). A token that names an office reads only the
+  declarations at it; another office's declaration is `404 not_found`, as its inspections are.
 - **Channel rank.** `{"rank": 1, "highest": 2}`: the channel's place in the policy it was decided
   under, from 0 for the default outcome to the strictest. The console colours a channel from it,
   never from its code ([ADR 0010](adr/0010-console-in-the-core-repository.md)). It depends on the
@@ -444,7 +445,8 @@ sequenceDiagram
 - **Optimistic concurrency.** Each write names the sequence the client last saw; a stale write gets
   `409 inspection_changed`.
 - **The owner writes.** Another officer takes over with a reason. An office claim in the token
-  limits an officer to the declarations of that office. Delegated tokens only read.
+  limits an officer to the declarations at that office: those whose latest version was lodged
+  there. Delegated tokens only read.
 - **The officer decides.** Findings come from corrections, from proposals a signal provider made
   with its answer, and from the officer; each records where it came from and what the officer
   decided. Reasons are checked one by one and never pre-answered.
@@ -550,10 +552,13 @@ references unknown, so the referencing rules stop firing, without a warning from
   (below). Separation of duties is checked on identity, not on role. An account that combines the
   officer role with one that reveals the random draw is refused outright. Refused requests are
   logged.
-- **Offices.** A token may name the office its user works at (`PORTORIUM_OIDC_OFFICE_CLAIM`). An
-  officer whose token names one opens, takes over and writes only inspections of declarations
-  lodged there; a token without it has no office restriction, and one whose claim cannot be read
-  is refused.
+- **Offices.** A token may name the office its user works at (`PORTORIUM_OIDC_OFFICE_CLAIM`). A
+  declaration is at the office of its **latest decided version**: an amendment that names another
+  office moves it there. A token that names an office reads and finds only the declarations at
+  that office, with their decisions, and the waiting list, "start next" and direct opening follow
+  the same rule. An inspection already being drafted stays with its owner, at the office it was
+  opened at, and so does its report. A token without the claim has no office restriction, and
+  one whose claim cannot be read is refused.
 - **Plugins.** The core signs short-lived tokens bound to one plugin. Tokens delegated to an
   assistant on a user's behalf are read-only. No secret is shared with a plugin. A plugin's address
   is checked against the allowlist when it is registered and again before every call.
