@@ -80,10 +80,7 @@ export function DeclarationForm({ snapshot, marks }: { snapshot: Snapshot; marks
         </Box>
         <Box label={t('party.exporter')} marks={marks.get('exporter')}>
           <span className="box__main">{exporter?.name ?? '—'}</span>
-          <span className="box__more">
-            {t('declaration.origin')} {country(snapshot.origin_country)}
-            <Marks numbers={marks.get('origin')} />
-          </span>
+          {exporter?.id ? <span className="box__more mono">{exporter.id}</span> : null}
         </Box>
         <Box label={t('declaration.procedure')} marks={[...(marks.get('procedure') ?? []), ...(marks.get('office') ?? [])]}>
           <span className="box__main">
@@ -114,6 +111,14 @@ export function DeclarationForm({ snapshot, marks }: { snapshot: Snapshot; marks
           <span className="box__more">
             {tp('declaration.lineCount', snapshot.line_items.length)} · {tp('declaration.containerCount', containers)}
           </span>
+        </Box>
+        {/* The declaration's own country of origin, for all its goods; each line may also give one. */}
+        <Box label={t('declaration.origin')} marks={marks.get('origin')}>
+          {snapshot.origin_country ? (
+            <span className="box__main">{country(snapshot.origin_country)}</span>
+          ) : (
+            <span className="box__more">{t('declaration.origin.none')}</span>
+          )}
         </Box>
         <Box label={t('declaration.valuePerKg')} marks={marks.get('valuePerKg')}>
           <span className="box__figure mono">

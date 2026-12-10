@@ -151,3 +151,14 @@ export function earlierVersions(points: readonly NumberedPoint[], shownVersion: 
   const versions = new Set(points.map((point) => point.reason.from_version).filter((version) => version < shownVersion));
   return [...versions].sort((a, b) => a - b);
 }
+
+const RULE_REFERENCE = 'rule:';
+
+/**
+ * The rule a condition refers to, when the condition is that another rule fired or did not
+ * (`rules/evaluator.py`: field `rule:<id>`, op `fired` or `not_fired`); otherwise null.
+ */
+export function ruleReferred(trigger: Trigger): string | null {
+  const refers = trigger.op === 'fired' || trigger.op === 'not_fired';
+  return refers && trigger.field.startsWith(RULE_REFERENCE) ? trigger.field.slice(RULE_REFERENCE.length) : null;
+}

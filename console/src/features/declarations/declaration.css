@@ -155,10 +155,15 @@
   padding: var(--space-5) var(--space-6) var(--space-4);
 }
 
+/* The boxes are separated by the gap, which shows the rule colour behind them: every row and
+   column keeps its lines, whatever wraps. */
 .form__boxes,
 .form__figures {
   display: grid;
+  gap: 1px;
   margin: 0;
+  background: var(--color-rule);
+  border-bottom: 1px solid var(--color-rule);
 }
 
 .form__boxes {
@@ -167,7 +172,13 @@
 }
 
 .form__figures {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 1280px) {
+  .form__figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .box {
@@ -176,12 +187,7 @@
   gap: var(--space-1);
   min-width: 0;
   padding: var(--space-3) var(--space-5) var(--space-4);
-  border-bottom: 1px solid var(--color-rule);
-}
-
-.form__boxes .box:nth-child(odd),
-.form__figures .box:not(:last-child) {
-  border-right: 1px solid var(--color-rule);
+  background: var(--color-surface);
 }
 
 .box--marked {
@@ -754,13 +760,6 @@ p.point__conditions {
     font-size: var(--text-xl);
   }
 
-  .form__figures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .form__figures .box:nth-child(2) {
-    border-right: 0;
-  }
 }
 
 @media (max-width: 560px) {
@@ -769,10 +768,6 @@ p.point__conditions {
     grid-template-columns: 1fr;
   }
 
-  .form__boxes .box,
-  .form__figures .box {
-    border-right: 0;
-  }
 }
 
 .lines .cell--marked {

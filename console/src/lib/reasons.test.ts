@@ -8,6 +8,7 @@ import {
   marksOf,
   outOf100,
   pointsToCheck,
+  ruleReferred,
   valueText,
   type Reason,
 } from './reasons';
@@ -88,5 +89,13 @@ describe('the plain words of a condition', () => {
   it('give a score out of 100', () => {
     expect(outOf100(0.82)).toBe(82);
     expect(outOf100(0.999)).toBe(100);
+  });
+});
+
+describe('a condition on another rule', () => {
+  it('names the rule it refers to, and nothing else', () => {
+    expect(ruleReferred({ field: 'rule:R-BASE', op: 'fired', expected: true, actual: 'true' })).toBe('R-BASE');
+    expect(ruleReferred({ field: 'rule:R-TRUSTED', op: 'not_fired', expected: true, actual: 'false' })).toBe('R-TRUSTED');
+    expect(ruleReferred({ field: 'hs.code', op: 'starts_with', expected: '87', actual: '8703' })).toBeNull();
   });
 });

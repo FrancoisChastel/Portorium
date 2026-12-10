@@ -85,6 +85,44 @@ describe('the declaration page, for an officer', () => {
     expect(within(form).getByRole('row', { name: /^2 / }).querySelector('.cell--marked')).toBeNull();
   });
 
+  it('says a condition on another rule in plain words, and each rule with its rule version', async () => {
+    const reason = ruleReason({
+      triggers: [
+        { field: 'rule:R-BASE', op: 'fired', expected: true, actual: 'true' },
+        { field: 'rule:R-TRUSTED', op: 'not_fired', expected: true, actual: 'false' },
+        { field: 'lines.hs_codes', op: 'contains', expected: '8703', actual: ['87032390', '61091000'] },
+      ],
+    });
+    render(declarationOut({ instruction: instruction({ reasons: [reason] }) }));
+
+    const check = await screen.findByRole('region', { name: 'What to check' });
+    expect(check).toHaveTextContent('Another rule, R-BASE, fired on this declaration.');
+    expect(check).toHaveTextContent('Another rule, R-TRUSTED, did not fire on this declaration.');
+    expect(check).toHaveTextContent('The rule looks for 8703 among these values.');
+    expect(check).toHaveTextContent('Rule R-FOOTWEAR, rule version 1');
+    expect(check).not.toHaveTextContent(/fired true|: true/);
+  });
+
+  it('says a standing control lasts until the report is signed, as ADR 0015 has it', async () => {
+    const read = declarationOut({
+      instruction: instruction({ reasons: [ruleReason(), { kind: 'standing', since_version: 1, key: 'standing:1', from_version: 1 }] }),
+    });
+    render(read);
+
+    const check = await screen.findByRole('region', { name: 'What to check' });
+    expect(check).toHaveTextContent("it stands until the inspection's report is signed.");
+    expect(check).not.toHaveTextContent('Only an officer can lift it');
+  });
+
+  it("gives the declaration's own country of origin apart from the exporter", async () => {
+    render(declarationOut({ declaration: snapshot({ origin_country: 'VN' }) as never }));
+
+    const form = await screen.findByRole('region', { name: 'The declaration' });
+    const exporter = within(form).getByText('Exporter').closest('.box');
+    expect(exporter).not.toHaveTextContent(/origin/i);
+    expect(within(form).getByText('Country of origin, declared').closest('.box')).toHaveTextContent('VN');
+  });
+
   it('says which version a point comes from, and marks only the points of the version shown', async () => {
     const read = declarationOut({
       latest_version: 2,

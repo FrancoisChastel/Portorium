@@ -5,6 +5,7 @@ import {
   expectationKey,
   featureKey,
   outOf100,
+  ruleReferred,
   valueText,
   type NumberedPoint,
   type PointsToCheck,
@@ -106,6 +107,15 @@ function PointItem({ point, shownVersion }: { point: NumberedPoint; shownVersion
 /** One condition of a rule, as a sentence: what the declaration says, then what the rule looks for. */
 function Condition({ trigger }: { trigger: Trigger }) {
   const { t, lang } = useI18n();
+  const referred = ruleReferred(trigger);
+  if (referred !== null) {
+    return (
+      <li className="condition">
+        <span>{t(trigger.op === 'not_fired' ? 'check.ruleNotFired' : 'check.ruleFired', { rule: referred })}</span>{' '}
+        <code className="condition__code">{trigger.field}</code>
+      </li>
+    );
+  }
   const feature = featureKey(trigger.field);
   const expectation = expectationKey(trigger.op);
   const expected = valueText(trigger.expected, lang);
