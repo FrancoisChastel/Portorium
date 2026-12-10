@@ -82,7 +82,7 @@ def _controlled(entity: type[Decision], known: dict[int, PolicyDocument]) -> Col
     return and_(entity.control_type != NO_CONTROL, or_(*clauses) if clauses else false())
 
 
-def _office(session: Session) -> ColumnElement[str]:
+def office_column(session: Session) -> ColumnElement[str]:
     """The declaration's office, written as the PostgreSQL index on it is."""
     if session.get_bind().dialect.name == "postgresql":
         return literal_column("(decisions.declaration ->> 'office')")
@@ -124,7 +124,7 @@ def _waiting(
         ~_drafted(Decision.declaration_id),
     )
     if office is not None:
-        statement = statement.where(_office(session) == office)
+        statement = statement.where(office_column(session) == office)
     return statement.order_by(Decision.decided_at, Decision.declaration_id)
 
 

@@ -17,13 +17,12 @@ from sqlalchemy.orm import Session
 from portorium.auth.dependencies import require
 from portorium.auth.keys import SERVICE_SUBJECT
 from portorium.auth.permissions import Permission
-from portorium.auth.principal import Principal
+from portorium.auth.principal import Principal, scoped_office
 from portorium.context import ContextDep
 from portorium.db import SessionDep, utcnow
 from portorium.decisions.orm import Decision
 from portorium.declarations.models import Identifier
 from portorium.envelope import Envelope, page_meta
-from portorium.errors import OutsideOffice
 from portorium.inspections import lists, service, starting, suggesting
 from portorium.inspections.chain import chain_status
 from portorium.inspections.checks import problems
@@ -162,15 +161,6 @@ _ROW_FIELDS = (
 )
 
 
-def _office(principal: Principal, asked: str | None) -> str | None:
-    """The office a list or "start next" is about: the caller's own when their token names one."""
-    if principal.office is None:
-        return asked
-    if asked not in (None, principal.office):
-        raise OutsideOffice("Your token is for another office.")
-    return principal.office
-
-
 def _summary(inspection: Inspection, principal: Principal) -> InspectionSummary:
     return InspectionSummary(
         id=inspection.id,
@@ -228,7 +218,7 @@ def start_next(
     principal: Recorder, session: SessionDep, office: Office = None
 ) -> Envelope[InspectionOut]:
     """Open an inspection of the oldest declaration waiting at the caller's office."""
-    loaded = starting.start_next(session, principal, _office(principal, office))
+    loaded = starting.start_next(session, principal, scoped_office(principal, office))
     return Envelope(data=inspection_out(session, loaded, principal))
 
 
@@ -243,7 +233,7 @@ def list_inspections(
 ) -> Envelope[list[WorkItem]]:
     """``waiting``: declarations to inspect, oldest first, without reasons. Otherwise the
     inspections in that status, oldest opened first."""
-    office = _office(principal, office)
+    office = scoped_office(principal, office)
     if status == "waiting":
         firsts, total = lists.waiting(session, office, limit, offset)
         items = _waiting_items(session, firsts)
