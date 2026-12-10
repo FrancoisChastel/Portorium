@@ -59,9 +59,9 @@ persistence together.
 ## The kernel is pure
 
 `rules/expression.py`, `rules/features.py`, `rules/evaluator.py`, `decisions/policy.py`,
-`decisions/sampler.py`, `decisions/engine.py` and `decisions/reasons.py` take values and return
-values. They do no I/O, read no clock and hold no state. Keep them that way: it is what makes a past
-decision reproducible.
+`decisions/sampler.py`, `decisions/engine.py`, `decisions/standing.py` and `decisions/reasons.py`
+take values and return values. They do no I/O, read no clock and hold no state. Keep them that way:
+it is what makes a past decision reproducible.
 Anything that needs the database, the network or the time belongs in a `service.py`.
 
 ## Design rules that are not up for negotiation
@@ -71,7 +71,8 @@ A change that breaks one of these needs an ADR and a maintainer's agreement firs
 1. **Compose, never average.** Independent signals are combined by the decision policy in strictness
    order. Do not introduce a blended or weighted score.
 2. **Every decision is reproducible.** A decision stores the declaration snapshot, the rule versions
-   evaluated, the signals received, the policy version and the seed identifier. Do not make the
+   evaluated, the signals received, the policy version, the seed identifier and, when a lower version
+   of the declaration was given a control, the standing it was held at (ADR 0015). Do not make the
    engine depend on anything that is not stored.
 3. **The random control group is independent.** It is drawn for every declaration version, from
    the declaration id and a secret seed only, against the rate of that version's segment. A
