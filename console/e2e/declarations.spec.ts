@@ -18,7 +18,7 @@ test('an officer starts the next declaration waiting, the oldest first', async (
   await expect(page).toHaveURL(/\/inspections\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Inspection of ${oldest}`);
   await page.getByRole('link', { name: 'Back to the declaration' }).click();
-  await expect(page.getByRole('region', { name: 'Inspection' })).toContainText('Being inspected by you.');
+  await expect(page.getByRole('region', { name: 'Inspection' })).toContainText(/You are inspecting it, on version \d+\./);
   await expect(page.getByRole('link', { name: 'Continue the inspection' })).toBeVisible();
 });
 
@@ -70,8 +70,9 @@ test('an auditor sees how the decision was made, the draw included, and no offic
 
   const details = page.getByRole('region', { name: 'How the decision was made' });
   await expect(details).toContainText('Picked for a random check');
-  await expect(details).toContainText('What it would have got without random selection');
-  await expect(details).toContainText('Held at an earlier control');
+  // Version 2 is held at the control version 1 was given (ADR 0015): its own outcome is apart.
+  await expect(details).toContainText('Raised to the control given to version 1, which stands.');
+  await expect(details).toContainText('Its own outcome without random selection');
   await expect(page.getByRole('region', { name: 'What to check' })).toContainText('Control stands since version 1.');
   await expect(page.getByRole('button', { name: 'Inspect this declaration' })).toHaveCount(0);
 });
