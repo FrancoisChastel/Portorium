@@ -42,13 +42,32 @@ export class ApiProblem extends Error {
 }
 
 interface FetchResult<T> {
-  readonly data?: { readonly data: T };
+  readonly data?: { readonly data: T; readonly meta?: Readonly<Record<string, unknown>> | null };
   readonly error?: unknown;
   readonly response: Response;
 }
 
 /** The `data` of a successful envelope, or an `ApiProblem` describing what went wrong. */
 export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
+  return (await envelopeOf(request)).data;
+}
+
+export interface Page<T> {
+  readonly items: T;
+  /** How many there are in all, from the envelope's `meta.total`, or null when it does not say. */
+  readonly total: number | null;
+}
+
+/** A page of a list: its items and how many there are in all. */
+export async function unwrapPage<T>(request: Promise<FetchResult<T>>): Promise<Page<T>> {
+  const envelope = await envelopeOf(request);
+  const total = envelope.meta?.total;
+  return { items: envelope.data, total: typeof total === 'number' ? total : null };
+}
+
+async function envelopeOf<T>(
+  request: Promise<FetchResult<T>>,
+): Promise<{ readonly data: T; readonly meta?: Readonly<Record<string, unknown>> | null }> {
   let result: FetchResult<T>;
   try {
     result = await request;
@@ -60,7 +79,7 @@ export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
     throw new ApiProblem({ status: 0, code: NETWORK, message: 'The server cannot be reached.' });
   }
   if (result.response.ok && result.data !== undefined) {
-    return result.data.data;
+    return result.data;
   }
   throw problemFrom(result.response, result.error);
 }

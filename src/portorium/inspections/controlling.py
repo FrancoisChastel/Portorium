@@ -22,10 +22,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 
 from portorium.decisions.policy import PolicyDocument
 
 NO_CONTROL = "none"
+
+InspectionStatus = Literal["none", "waiting", "open", "paused", "pending_external", "signed"]
+"""Where a declaration's inspection stands: nothing to inspect, waiting, being drafted (in the
+draft's status), or signed."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,3 +83,33 @@ def first_controlled(versions: Sequence[Version], after: int = 0) -> Version | N
     with the version a report inspected, the one the declaration waits since again."""
     candidates = [v for v in versions if controlled(v) and v.version > after]
     return min(candidates, key=lambda version: version.version) if candidates else None
+
+
+def inspection_status(
+    versions: Sequence[Version], drafted: str | None, reported: int | None
+) -> tuple[InspectionStatus, Version | None]:
+    """Where the inspection of a declaration stands, and the version it waits since, as the
+    waiting list says (``lists``): its draft's status while one is being drafted (``drafted``);
+    otherwise waiting when a controlled version comes after the highest version a report inspected
+    (``reported``), or any controlled version when there is no report; otherwise signed when it
+    has a report, and ``none`` when it has neither."""
+    if drafted is not None:
+        return _drafted(drafted), None
+    waits = first_controlled(versions, after=reported or 0)
+    if waits is not None:
+        return "waiting", waits
+    return ("none" if reported is None else "signed"), None
+
+
+_DRAFTED: dict[str, InspectionStatus] = {
+    "open": "open",
+    "paused": "paused",
+    "pending_external": "pending_external",
+}
+
+
+def _drafted(status: str) -> InspectionStatus:
+    drafted = _DRAFTED.get(status)
+    if drafted is None:
+        raise ValueError(f"an inspection being drafted cannot be '{status}'")
+    return drafted

@@ -6,6 +6,7 @@ import { LanguageSwitch } from '../../components/ui/LanguageSwitch';
 import { requestPageFocus, takePageFocusRequest } from '../../components/ui/pageFocus';
 import { useT } from '../../i18n/I18nProvider';
 import { initialsOf, ROLE_LABELS } from '../roles';
+import { isApple, SearchProvider, useOpenSearch } from '../search/SearchProvider';
 import './shell.css';
 
 /** After a navigation, the new page's heading takes the focus (see pageFocus). */
@@ -29,11 +30,42 @@ function useFocusOnNavigation() {
   }, [pathname]);
 }
 
+/** Opens the search for declarations; ⌘K or Ctrl+K does the same from anywhere in the shell. */
+function SearchTrigger() {
+  const t = useT();
+  const openSearch = useOpenSearch();
+  if (!openSearch) {
+    return null;
+  }
+  const apple = isApple();
+  return (
+    <button
+      type="button"
+      className="search-trigger"
+      onClick={() => openSearch()}
+      aria-keyshortcuts={apple ? 'Meta+K' : 'Control+K'}
+    >
+      <Icon name="search" />
+      <span className="search-trigger__text">{t('search.trigger')}</span>
+      <kbd aria-hidden="true">{apple ? '⌘K' : 'Ctrl K'}</kbd>
+    </button>
+  );
+}
+
 export function AppShell() {
+  return (
+    <SearchProvider>
+      <Shell />
+    </SearchProvider>
+  );
+}
+
+function Shell() {
   const t = useT();
   const person = useSignedIn();
   const { signOut } = useSession();
   const canRead = useCan('outcomes:read');
+  const isOfficer = useCan('outcomes:record');
   useFocusOnNavigation();
   const role = person.roles[0];
 
@@ -43,15 +75,21 @@ export function AppShell() {
         {t('shell.skip')}
       </a>
       <header className="app-bar">
-        <Link to="/findings" className="brand">
+        <Link to="/" className="brand">
           <span className="brand__mark" aria-hidden="true" />
           Portorium
         </Link>
         <nav className="app-nav" aria-label={t('shell.nav')}>
+          {isOfficer ? (
+            <NavLink to="/" end>
+              {t('nav.home')}
+            </NavLink>
+          ) : null}
           {canRead ? <NavLink to="/findings">{t('nav.findings')}</NavLink> : null}
           {canRead ? <NavLink to="/versions">{t('nav.versions')}</NavLink> : null}
         </nav>
         <div className="app-bar__end">
+          <SearchTrigger />
           <LanguageSwitch />
           <div className="me">
             <span className="avatar" aria-hidden="true">

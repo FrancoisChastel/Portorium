@@ -5,7 +5,14 @@ import roleTable from './roles.json';
 export type Role = components['schemas']['DevSignIn']['roles'][number];
 
 /** The permissions the console's screens depend on. */
-export type ConsolePermission = 'outcomes:read' | 'taxonomy:write' | 'taxonomy:approve';
+export type ConsolePermission =
+  | 'decisions:read'
+  | 'outcomes:read'
+  | 'outcomes:record'
+  | 'plugins:read'
+  | 'settings:read'
+  | 'taxonomy:write'
+  | 'taxonomy:approve';
 
 const table: Readonly<Record<string, readonly string[]>> = roleTable;
 

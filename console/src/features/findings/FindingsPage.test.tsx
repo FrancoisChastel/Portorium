@@ -26,7 +26,7 @@ describe('the findings list', () => {
   it('shows a loading state, then the version in force with its counts and fingerprint', async () => {
     renderAt('/findings', { api: api() });
 
-    expect(screen.getByRole('status')).toHaveTextContent('Loading the findings list');
+    expect(await screen.findByRole('status')).toHaveTextContent('Loading the findings list');
     const strip = await screen.findByLabelText('About the version in force');
     expect(strip).toHaveTextContent('Version1');
     expect(strip).toHaveTextContent('Approved byB. Silva admin-b');
@@ -151,11 +151,11 @@ describe('the findings list', () => {
 });
 
 describe('navigation by role', () => {
-  it('offers anyone who reads the findings list its versions too', async () => {
+  it('offers an officer their home, and the findings list with its versions', async () => {
     renderAt('/findings', { api: api(), session: OFFICER });
 
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Findings list', 'Versions']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Findings list', 'Versions']);
     expect(screen.getByText('Officer')).toBeInTheDocument();
   });
 

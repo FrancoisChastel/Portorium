@@ -2073,7 +2073,7 @@
           "decisions"
         ],
         "summary": "List Decisions",
-        "description": "Every version's decision for one declaration, newest version first.",
+        "description": "Every version's decision for one declaration, newest version first; none for a\ndeclaration at another office than the caller's.",
         "operationId": "list_decisions_v1_decisions_get",
         "parameters": [
           {
@@ -2211,6 +2211,156 @@
         }
       }
     },
+    "/v1/declarations": {
+      "get": {
+        "tags": [
+          "declarations"
+        ],
+        "summary": "Search Declarations",
+        "description": "Declarations whose identifier starts with ``q``, by identifier, one each with its latest\nversion. Without reasons or any count of them: the results add nothing to tell a declaration\nwith reasons from one without; what ADR 0013 accepts an attentive officer can infer from a\ndeclaration itself stays so. Listing an importer's declarations needs the full view of\ndecisions: an officer chooses what to inspect by \"start next\", not by trader.",
+        "operationId": "search_declarations_v1_declarations_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._/:-]{0,63}$",
+              "description": "The start of the identifier, in any case.",
+              "title": "Q"
+            },
+            "description": "The start of the identifier, in any case."
+          },
+          {
+            "name": "office",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._/:-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Office"
+            }
+          },
+          {
+            "name": "importer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._/:-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The importer's identifier.",
+              "title": "Importer"
+            },
+            "description": "The importer's identifier."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_DeclarationSummary__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/declarations/{declaration_id}": {
+      "get": {
+        "tags": [
+          "declarations"
+        ],
+        "summary": "Get Declaration",
+        "description": "The latest snapshot, every version's decision in the caller's view, what an inspection\nof it follows and where that inspection stands. Identifiers may hold ``/``.",
+        "operationId": "get_declaration_v1_declarations__declaration_id__get",
+        "parameters": [
+          {
+            "name": "declaration_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._/:-]{0,63}$",
+              "title": "Declaration Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_DeclarationOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/decisions/{decision_id}/inspection": {
       "post": {
         "tags": [
@@ -2323,7 +2473,7 @@
           "inspections"
         ],
         "summary": "List Inspections",
-        "description": "``waiting``: declarations to inspect, oldest first, without reasons. Otherwise the\ninspections in that status, oldest opened first.",
+        "description": "``waiting``: declarations to inspect, oldest first, without reasons. Otherwise the\ninspections in that status, oldest opened first; with ``mine``, only those the caller owns.\nNothing waiting has an owner, so ``mine`` with ``waiting`` is refused.",
         "operationId": "list_inspections_v1_inspections_get",
         "parameters": [
           {
@@ -2358,6 +2508,18 @@
               ],
               "title": "Office"
             }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only the caller's own inspections.",
+              "default": false,
+              "title": "Mine"
+            },
+            "description": "Only the caller's own inspections."
           },
           {
             "name": "limit",
@@ -4791,6 +4953,24 @@
         ],
         "title": "ChainStatusOut"
       },
+      "ChannelRank": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "highest": {
+            "type": "integer",
+            "title": "Highest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "highest"
+        ],
+        "title": "ChannelRank"
+      },
       "CheckReason": {
         "properties": {
           "kind": {
@@ -5633,7 +5813,7 @@
           "services_unavailable"
         ],
         "title": "DecisionInstruction",
-        "description": "The officer view: the outcome as an instruction, why, and which services failed.\n\nIt holds nothing that depends on the random draw: no baseline, no basis, no draw, no reason's\nrecommendation (ADR 0013), and neither what a standing holds nor the outcome it raised\n(ADR 0015)."
+        "description": "The officer view: the outcome as an instruction, why, and which services failed.\n\nIt holds no field that records the random draw: no baseline, no basis, no draw, no reason's\nrecommendation (ADR 0013), and neither what a standing holds nor the outcome it raised\n(ADR 0015). The outcome itself may follow from the draw, which is the inference ADR 0013\naccepts."
       },
       "DecisionOut": {
         "properties": {
@@ -6000,6 +6180,273 @@
         ],
         "title": "DeclarationDocument",
         "description": "A document lodged with the declaration, as the declaration system lists it.\n\nThe core keeps what identifies the document, not the file: ``reference``\nsays where the declaration system keeps it, and ``sha256`` lets whoever\nfetches it check that it is the same file."
+      },
+      "DeclarationInspection": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "waiting",
+              "open",
+              "paused",
+              "pending_external",
+              "signed"
+            ],
+            "title": "Status"
+          },
+          "waiting_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Since"
+          },
+          "inspection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inspection Id"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "report_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Id"
+          },
+          "declaration_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declaration Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "waiting_since",
+          "inspection_id",
+          "owner",
+          "report_id",
+          "declaration_version"
+        ],
+        "title": "DeclarationInspection"
+      },
+      "DeclarationOut": {
+        "properties": {
+          "declaration_id": {
+            "type": "string",
+            "title": "Declaration Id"
+          },
+          "office": {
+            "type": "string",
+            "title": "Office"
+          },
+          "latest_version": {
+            "type": "integer",
+            "title": "Latest Version"
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "officer",
+              "full",
+              "summary"
+            ],
+            "title": "View"
+          },
+          "declaration": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Declaration"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instruction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/DeclarationVersion"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "inspection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeclarationInspection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "declaration_id",
+          "office",
+          "latest_version",
+          "view",
+          "declaration",
+          "instruction",
+          "versions",
+          "inspection"
+        ],
+        "title": "DeclarationOut"
+      },
+      "DeclarationSummary": {
+        "properties": {
+          "declaration_id": {
+            "type": "string",
+            "title": "Declaration Id"
+          },
+          "latest_version": {
+            "type": "integer",
+            "title": "Latest Version"
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Decided At"
+          },
+          "office": {
+            "type": "string",
+            "title": "Office"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "control_type": {
+            "type": "string",
+            "title": "Control Type"
+          },
+          "channel_rank": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelRank"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inspection_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "waiting",
+                  "open",
+                  "paused",
+                  "pending_external",
+                  "signed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inspection Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "declaration_id",
+          "latest_version",
+          "decided_at",
+          "office",
+          "channel",
+          "control_type",
+          "channel_rank",
+          "inspection_status"
+        ],
+        "title": "DeclarationSummary",
+        "description": "A declaration found by a search: no reasons and no count of them."
+      },
+      "DeclarationVersion": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Decided At"
+          },
+          "channel_rank": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelRank"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionInstruction"
+              },
+              {
+                "$ref": "#/components/schemas/DecisionOut"
+              },
+              {
+                "$ref": "#/components/schemas/DecisionSummary"
+              }
+            ],
+            "title": "Decision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "decided_at",
+          "channel_rank",
+          "decision"
+        ],
+        "title": "DeclarationVersion"
       },
       "DeclareOutcome": {
         "properties": {
@@ -6661,6 +7108,34 @@
         ],
         "title": "Envelope[ControlGroupOut]"
       },
+      "Envelope_DeclarationOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeclarationOut"
+          },
+          "error": {
+            "type": "null",
+            "title": "Error"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[DeclarationOut]"
+      },
       "Envelope_DevSignInOut_": {
         "properties": {
           "data": {
@@ -7267,6 +7742,38 @@
           "data"
         ],
         "title": "Envelope[list[AuditEntryOut]]"
+      },
+      "Envelope_list_DeclarationSummary__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeclarationSummary"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "error": {
+            "type": "null",
+            "title": "Error"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[list[DeclarationSummary]]"
       },
       "Envelope_list_EventOut__": {
         "properties": {
@@ -8533,7 +9040,7 @@
             "$ref": "#/components/schemas/Opening"
           },
           "decision": {
-            "$ref": "#/components/schemas/DecisionInstruction"
+            "$ref": "#/components/schemas/Instruction"
           },
           "draft": {
             "$ref": "#/components/schemas/DraftOut"
@@ -8629,6 +9136,91 @@
           "sequence"
         ],
         "title": "InspectionSummary"
+      },
+      "Instruction": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "declaration_id": {
+            "type": "string",
+            "title": "Declaration Id"
+          },
+          "declaration_version": {
+            "type": "integer",
+            "title": "Declaration Version"
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Decided At"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "control_type": {
+            "type": "string",
+            "title": "Control Type"
+          },
+          "reasons": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SeenRuleReason"
+                },
+                {
+                  "$ref": "#/components/schemas/SeenSignalReason"
+                },
+                {
+                  "$ref": "#/components/schemas/SeenStandingReason"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "rule": "#/components/schemas/SeenRuleReason",
+                  "signal": "#/components/schemas/SeenSignalReason",
+                  "standing": "#/components/schemas/SeenStandingReason"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "services_unavailable": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Services Unavailable"
+          },
+          "channel_rank": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelRank"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "declaration_id",
+          "declaration_version",
+          "decided_at",
+          "channel",
+          "control_type",
+          "reasons",
+          "services_unavailable",
+          "channel_rank"
+        ],
+        "title": "Instruction",
+        "description": "What an inspection of a declaration follows: its controlling decision's outcome, with the\nreasons of every version, each saying the version it came from, and where the channel stands\nin its policy. The officer view, whoever reads it."
       },
       "Intelligence": {
         "properties": {
@@ -12048,6 +12640,124 @@
         ],
         "title": "Seen"
       },
+      "SeenRuleReason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "rule",
+            "title": "Kind",
+            "default": "rule"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "triggers": {
+            "items": {
+              "$ref": "#/components/schemas/Trigger"
+            },
+            "type": "array",
+            "title": "Triggers"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "from_version": {
+            "type": "integer",
+            "title": "From Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rule_id",
+          "version",
+          "title",
+          "triggers",
+          "key",
+          "from_version"
+        ],
+        "title": "SeenRuleReason"
+      },
+      "SeenSignalReason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "signal",
+            "title": "Kind",
+            "default": "signal"
+          },
+          "signal": {
+            "type": "string",
+            "title": "Signal"
+          },
+          "plugin_id": {
+            "type": "string",
+            "title": "Plugin Id"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "from_version": {
+            "type": "integer",
+            "title": "From Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "signal",
+          "plugin_id",
+          "score",
+          "key",
+          "from_version"
+        ],
+        "title": "SeenSignalReason"
+      },
+      "SeenStandingReason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "standing",
+            "title": "Kind",
+            "default": "standing"
+          },
+          "since_version": {
+            "type": "integer",
+            "title": "Since Version"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "from_version": {
+            "type": "integer",
+            "title": "From Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "since_version",
+          "key",
+          "from_version"
+        ],
+        "title": "SeenStandingReason"
+      },
       "SegmentOut": {
         "properties": {
           "members": {
@@ -13789,6 +14499,16 @@
             "type": "string",
             "title": "Control Type"
           },
+          "channel_rank": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelRank"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "inspection": {
             "anyOf": [
               {
@@ -13810,6 +14530,7 @@
           "waiting_since",
           "channel",
           "control_type",
+          "channel_rank",
           "inspection"
         ],
         "title": "WorkItem",

@@ -1,0 +1,266 @@
+/* The officer's home: the waiting list with "start next", finding a declaration, and their own
+   inspections. */
+.home__grid {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .home__grid {
+    grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr);
+  }
+}
+
+.home__side {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.worklist__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 2px solid var(--color-ink);
+}
+
+.worklist__lede {
+  margin-top: var(--space-1);
+  max-width: 46ch;
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.start-next {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.start-next__button {
+  min-height: 48px;
+  padding: 0 var(--space-6);
+  font-size: var(--text-base);
+}
+
+.start-next__help {
+  font-size: var(--text-xs);
+  color: var(--color-mute);
+}
+
+.start-next__note {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.worklist > .state {
+  margin: var(--space-5) var(--space-6);
+}
+
+.worklist__rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.worklist__rows li + li {
+  border-top: 1px solid var(--color-rule);
+}
+
+.work-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-6);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) ease;
+}
+
+.work-row:hover {
+  background: var(--color-surface-3);
+  color: var(--color-ink);
+}
+
+.work-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.work-row__do {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.work-row__verb {
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.work-row__id {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.work-row__id .mono {
+  font-size: var(--text-md);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.work-row__meta {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.work-row__since {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+
+.work-row__go {
+  color: var(--color-mute);
+}
+
+.worklist__more {
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--color-rule);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.worklist__empty {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  color: var(--color-ink-2);
+}
+
+.worklist__empty .icon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--color-ok);
+}
+
+.find,
+.mine {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+}
+
+.find__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+
+.find__form .button {
+  min-width: var(--touch);
+  padding: 0 var(--space-3);
+}
+
+.find__help {
+  font-size: var(--text-sm);
+  color: var(--color-mute);
+}
+
+.mine__rows {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid var(--color-rule);
+}
+
+.mine__rows li + li {
+  border-top: 1px solid var(--color-rule);
+}
+
+.mine-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  align-items: center;
+  gap: 2px var(--space-3);
+  min-height: var(--touch);
+  padding: var(--space-3) var(--space-2);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.mine-row:hover {
+  background: var(--color-surface-3);
+  color: var(--color-ink);
+}
+
+.mine-row__id {
+  font-size: var(--text-md);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.mine-row__since {
+  font-size: var(--text-xs);
+  color: var(--color-mute);
+}
+
+@media (max-width: 860px) {
+  .work-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--space-3) var(--space-5);
+  }
+
+  .work-row__id {
+    grid-column: 1;
+  }
+
+  .work-row__since {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .work-row__go {
+    display: none;
+  }
+
+  .start-next {
+    justify-items: start;
+    width: 100%;
+  }
+}
+
+/* On a phone, a row reads top to bottom: what to do, the number, how long it has waited. */
+@media (max-width: 480px) {
+  .work-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .work-row__since {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .worklist__header,
+  .find,
+  .mine {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .work-row {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+}

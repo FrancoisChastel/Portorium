@@ -12,6 +12,7 @@ from portorium.inspections.controlling import (
     controlled,
     controlling,
     first_controlled,
+    inspection_status,
     latest,
 )
 from tests.factories import policy
@@ -157,3 +158,52 @@ def test_without_a_standing_the_strictest_version_is_followed_as_before() -> Non
     versions = [_version(1, "red", "physical"), _version(2, "green", "none")]
 
     assert controlling(versions) == versions[0]
+
+
+# --- where a declaration's inspection stands ----------------------------------------------------
+
+WAITING_AGAIN = [("red", "physical"), ("green", "none"), ("orange", "scanner")]
+
+
+@pytest.mark.parametrize(
+    ("outcomes", "drafted", "reported", "expected", "since"),
+    [
+        ([("green", "none")], None, None, "none", None),
+        ([("red", "physical")], None, None, "waiting", "d1"),
+        ([("red", "physical")], "paused", None, "paused", None),
+        ([("red", "physical")], None, 1, "signed", None),
+        (WAITING_AGAIN, None, 1, "waiting", "d3"),
+        (WAITING_AGAIN, None, 3, "signed", None),
+        (WAITING_AGAIN, "open", 1, "open", None),
+        ([("green", "none")], None, 1, "signed", None),
+    ],
+    ids=[
+        "nothing-to-inspect",
+        "waiting",
+        "drafted",
+        "reported",
+        "waiting-again-after-a-report",
+        "reported-again",
+        "drafted-again",
+        "inspected-without-a-control",
+    ],
+)
+def test_a_declaration_waits_drafts_or_is_signed_as_the_waiting_list_says(
+    outcomes: list[tuple[str, str]],
+    drafted: str | None,
+    reported: int | None,
+    expected: str,
+    since: str | None,
+) -> None:
+    versions = [_version(n, *outcome) for n, outcome in enumerate(outcomes, start=1)]
+
+    status, waits = inspection_status(versions, drafted, reported)
+
+    assert status == expected
+    assert (None if waits is None else waits.decision_id) == since
+
+
+def test_a_held_version_after_a_report_does_not_make_a_declaration_wait() -> None:
+    versions = [_version(1, "red", "physical"), _held(2, "red", "physical", "none")]
+
+    assert inspection_status(versions, None, 1) == ("signed", None)

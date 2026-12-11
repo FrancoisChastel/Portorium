@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { ensureDraft, signIn, type Lang } from './support';
+import { decideWaiting, ensureDraft, signIn, type Lang } from './support';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -41,8 +41,44 @@ for (const lang of ['en', 'fr'] as const satisfies readonly Lang[]) {
   });
 }
 
+for (const lang of ['en', 'fr'] as const satisfies readonly Lang[]) {
+  test(`the declaration screens pass the automated accessibility check (${lang})`, async ({ page, request }) => {
+    const waiting = await decideWaiting(request);
+    const fr = lang === 'fr';
+
+    await signIn(page, 'M. Okafor', lang);
+    await expect(page.getByRole('list', { name: fr ? 'En attente de contrôle' : 'Waiting for an inspection' })).toBeVisible();
+    await expectAccessible(page, "officer's home");
+
+    await page.goto(`declarations/${waiting}`);
+    await expect(page.getByRole('region', { name: fr ? 'Points à vérifier' : 'What to check' })).toBeVisible();
+    await expectAccessible(page, 'declaration, officer');
+
+    await page.getByRole('button', { name: fr ? 'Contrôler cette déclaration' : 'Inspect this declaration' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('button', { name: fr ? /Commencer le contrôle/ : /Start the inspection/ }).click();
+    await expect(page.getByRole('dialog').locator('.field__error')).toBeVisible();
+    await expectAccessible(page, 'opening with a reason');
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.type('DEV-2026-00030');
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(page.getByRole('complementary').locator('.peek__facts')).toBeVisible();
+    await expectAccessible(page, 'search and peek');
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: fr ? 'Se déconnecter' : 'Sign out' }).click();
+    await signIn(page, 'E. Dubois', lang);
+    await page.goto('declarations/DEV-2026-000301');
+    await expect(page.getByRole('region', { name: fr ? 'Comment la décision a été prise' : 'How the decision was made' })).toBeVisible();
+    await expectAccessible(page, 'declaration, auditor');
+  });
+}
+
 test('after sign-in the page heading has the focus, and the keyboard reaches the content first', async ({ page }) => {
-  await signIn(page, 'M. Okafor');
+  // A rule author starts at the findings list, with no draft waiting for them to review.
+  await signIn(page, 'C. Mensah');
   await expect(page.getByRole('heading', { level: 1, name: 'Findings list' })).toBeFocused();
 
   await page.reload();

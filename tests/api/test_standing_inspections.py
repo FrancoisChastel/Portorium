@@ -102,7 +102,14 @@ def test_an_inspection_keeps_the_reasons_of_every_version_and_shows_the_standing
         knitwear["rule_id"],
         None,
     ]
-    assert reasons[-1] == {"kind": "standing", "since_version": 1}
+    assert reasons[-1] == {
+        "kind": "standing",
+        "since_version": 1,
+        "key": "standing:1",
+        "from_version": 2,
+    }
+    assert [reason["from_version"] for reason in reasons] == [1, 2, 2]
+    assert inspection["decision"]["channel_rank"] == {"rank": 1, "highest": 2}
     assert [check["reason"] for check in inspection["draft"]["reason_checks"]] == [
         f"rule:{footwear['rule_id']}@1",
         f"rule:{knitwear['rule_id']}@1",

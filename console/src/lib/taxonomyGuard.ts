@@ -1,3 +1,4 @@
+import { has, isList, isRecord, isString, isText, optional } from './guards';
 import type { TaxonomyDocument } from './taxonomy';
 
 /**
@@ -16,32 +17,6 @@ export function asTaxonomyDocument(value: unknown): TaxonomyDocument | null {
     isList(categories, isCategory) &&
     isList(types, isFindingType);
   return valid ? (value as unknown as TaxonomyDocument) : null;
-}
-
-type Check = (value: unknown) => boolean;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isString(value: unknown): value is string {
-  return typeof value === 'string';
-}
-
-function isList(value: unknown, check: Check): value is unknown[] {
-  return Array.isArray(value) && value.every(check);
-}
-
-function optional(check: Check): Check {
-  return (value) => value === undefined || value === null || check(value);
-}
-
-function isText(value: unknown): boolean {
-  return isRecord(value) && Object.values(value).every(isString);
-}
-
-function has(value: unknown, shape: Readonly<Record<string, Check>>): boolean {
-  return isRecord(value) && Object.entries(shape).every(([key, check]) => check(value[key]));
 }
 
 function isCategory(value: unknown): boolean {

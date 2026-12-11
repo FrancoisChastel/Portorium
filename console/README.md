@@ -5,8 +5,8 @@ repository and is served by the API under `/console/`, from the same origin and 
 content security policy ([ADR 0010](../docs/adr/0010-console-in-the-core-repository.md)). The
 console holds no authority: it shows what a person's roles allow, and the API checks every request.
 
-This first slice (phase C0 of the [0.2 plan](../docs/plans/0.2-learning-loop.md)) has the
-foundation and the findings-list screens:
+Phases C0 and C1 of the [0.2 plan](../docs/plans/0.2-learning-loop.md) give the foundation, the
+findings-list screens and the declaration at the centre:
 
 - **Development sign-in**: pick one of five fictional people and a language. Without it, the page
   says that sign-in with the organisation's identity provider is not available yet: OIDC with PKCE
@@ -17,6 +17,22 @@ foundation and the findings-list screens:
 - **Versions**, for anyone who can read the findings list: every version with its status; a new
   version uploaded as JSON (administrators); a draft's review, showing what changed since the
   version in force before the decision, approval and rejection, and withdrawal by its author.
+- **The officer's home** (`/`, for officers; the others start at the findings list): the
+  declarations waiting for an inspection, oldest first, each by what to do and its channel,
+  without any reason or count of reasons (ADR 0013); **Start next**, the one main action, which
+  opens the oldest; finding a declaration; and the officer's own inspections in progress.
+- **The declaration** (`/declarations/<number>`): what to do first, in the deployment's words, with
+  the one action an officer has there (inspect it, which asks why since it is not "start next";
+  continue or resume their own inspection); the declaration laid out like the form, with the
+  totals worked out; "what to check", each point numbered and said in plain words, the same
+  number marking the part of the declaration it is about; a standing control and services that
+  did not answer; where the inspection stands; the versions. Analysts and auditors also see how
+  each version was decided, the random draw included; officers never do, since the API gives them
+  no such view.
+- **Search** (⌘K or Ctrl+K from any screen, or the button in the bar): declarations by the start
+  of their number, from the keyboard, with a quick look at the one chosen. For an officer, the
+  quick look names no trader; the declaration's page does.
+- `/inspections/<id>` says that recording findings comes with phase C2, which replaces it.
 
 ## Run it
 
@@ -138,11 +154,18 @@ src/
 ├── api/              generated schema, typed client, error envelope → ApiProblem
 ├── auth/             session (sessionStorage), role table, permission check
 ├── i18n/             en.json, fr.json, translate and plural, the language provider
-├── lib/              pure helpers: taxonomy, accent-insensitive search, version diff
-├── components/ui/    shared pieces: icons, states, facts strip, page heading
+├── lib/              pure helpers: taxonomy, search, version diff, the declaration snapshot and its
+│                     totals, reasons in plain words, channel tones, the settings' words
+├── components/ui/    shared pieces: icons, states, facts strip, page heading, channel mark,
+│                     inspection status, dialog
 ├── features/
 │   ├── sign-in/      development sign-in
 │   ├── shell/        app bar, navigation by role, focus after navigation
+│   ├── home/         the officer's home: waiting list, start next, their inspections
+│   ├── declarations/ the declaration page, opening with a reason, its queries
+│   ├── search/       the search palette and the quick look
+│   ├── inspections/  where an inspection opens, until phase C2
+│   ├── labels/       the deployment's words for channels and controls, and services' names
 │   ├── findings/     the findings browser: rail, search, list, type detail
 │   ├── versions/     versions list, upload, review, what changed
 │   └── taxonomy/     TanStack Query hooks for the taxonomy API
@@ -172,20 +195,35 @@ src/
   moved to the page heading after each navigation, `aria-live` for results, and reduced motion.
 - State that should survive a reload or be shared, such as the category, the search and the chosen
   type, lives in the URL.
+- **Channel colours come from the channel's rank** in the policy its decision was decided under
+  (`channel_rank` in the API), from calm (the default channel) to the alert (the strictest),
+  never from its code, and always beside the channel's name.
+- **Officers' screens never show** how a decision was reached, the random draw, or any reason or
+  count of reasons in a list. The console shows what the API gives each role; tests check the
+  officer's screens for it, as the API's own tests check its responses.
+- Each screen is its own chunk, loaded on first visit.
 
 ## End-to-end tests
 
-`npm run e2e` runs Playwright against `make dev`, and `npm run e2e:ci` runs the first three
-specs below against the build served by the API, which Playwright starts itself on a throwaway
-database (`scripts/e2e-server.sh`; run `npm run build` first). CI runs the latter.
+`npm run e2e` runs Playwright against `make dev`, and `npm run e2e:ci` runs every spec below but
+the screenshots against the build served by the API, which Playwright starts itself on a
+throwaway database (`scripts/e2e-server.sh`; run `npm run build` first). CI runs the latter.
 
 - `review.spec.ts`: A. Novak is not offered approval of her own draft; B. Silva reviews what
   changed, approves, and the findings list shows the new version. When no draft waits, the test
   writes one through the API that differs from the version in force, so it can be replayed.
-- `a11y.spec.ts`: axe (WCAG 2.2 AA rules) on the main pages in English and French, and keyboard
-  focus.
-- `screenshots.spec.ts`: each screen at 768, 1024 and 1440 pixels, in English and French, and the
+- `declarations.spec.ts`: an officer starts the next declaration waiting; an officer opens a
+  declaration directly with a reason, from the keyboard; the dialog closes with Escape and gives
+  the focus back; an auditor sees how a decision was made and an officer never does; the search
+  finds, peeks and opens, from the keyboard. Journeys that open an inspection first have the
+  connector decide a declaration of their own, so they can be replayed.
+- `a11y.spec.ts`: axe (WCAG 2.2 AA rules) on the main pages in English and French (the
+  officer's home, the declaration for an officer and an auditor, the opening dialog, the search
+  with its quick look, and the findings-list screens), and keyboard focus.
+- `screenshots.spec.ts`: each screen at 320, 768, 1024 and 1440 pixels, in English and French, and the
   review of a draft captured whole, saved in `e2e/screenshots/` (ignored by git).
+- `reflow.spec.ts`: at 320 pixels, in English and French, no screen and no dialog scrolls sideways
+  (WCAG 1.4.10); a data table may scroll inside its own frame.
 - `csp.spec.ts`: the built console, served by the API, works under its content security policy.
   Locally it skips when no build is served; in CI it fails instead.
 

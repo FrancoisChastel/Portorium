@@ -93,9 +93,10 @@ class DecisionOut(BaseModel):
 class DecisionInstruction(BaseModel):
     """The officer view: the outcome as an instruction, why, and which services failed.
 
-    It holds nothing that depends on the random draw: no baseline, no basis, no draw, no reason's
+    It holds no field that records the random draw: no baseline, no basis, no draw, no reason's
     recommendation (ADR 0013), and neither what a standing holds nor the outcome it raised
-    (ADR 0015).
+    (ADR 0015). The outcome itself may follow from the draw, which is the inference ADR 0013
+    accepts.
     """
 
     id: str
@@ -128,14 +129,39 @@ def find_decision(session: Session, declaration_id: str, version: int) -> Decisi
     ).scalar_one_or_none()
 
 
-def get_decision(session: Session, decision_id: str) -> Decision:
+def current_office(session: Session, declaration_id: str) -> str | None:
+    """Where a declaration is: the office its latest decided version was lodged at; ``None`` when
+    it has none."""
+    statement = (
+        select(Decision.declaration)
+        .where(Decision.declaration_id == declaration_id)
+        .order_by(Decision.declaration_version.desc())
+        .limit(1)
+    )
+    snapshot = session.execute(statement).scalar_one_or_none()
+    return None if snapshot is None else str(snapshot.get("office", ""))
+
+
+def at_office(session: Session, declaration_id: str, office: str | None) -> bool:
+    """Whether a caller limited to ``office`` (none when ``None``) may see the declaration."""
+    return office is None or current_office(session, declaration_id) == office
+
+
+def get_decision(session: Session, decision_id: str, office: str | None = None) -> Decision:
+    """The decision, provided the caller may see its declaration; another office's is not
+    found."""
     decision = session.get(Decision, decision_id)
-    if decision is None:
+    if decision is None or not at_office(session, decision.declaration_id, office):
         raise NotFound(f"Decision {decision_id} does not exist.")
     return decision
 
 
-def list_for_declaration(session: Session, declaration_id: str, limit: int) -> list[Decision]:
+def list_for_declaration(
+    session: Session, declaration_id: str, limit: int, office: str | None = None
+) -> list[Decision]:
+    """Its decisions, newest version first; none for another office's declaration."""
+    if not at_office(session, declaration_id, office):
+        return []
     statement = (
         select(Decision)
         .where(Decision.declaration_id == declaration_id)

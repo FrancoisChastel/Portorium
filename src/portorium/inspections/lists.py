@@ -32,6 +32,7 @@ from sqlalchemy import (
     func,
     literal_column,
     or_,
+    union_all,
 )
 from sqlalchemy import select as query
 from sqlalchemy.orm import Session, aliased
@@ -47,6 +48,8 @@ from portorium.reports.orm import InspectionReport
 ListStatus = Literal["waiting", "open", "paused", "pending_external"]
 _DECIDED_UNDER = ("active", "superseded")
 Earlier = aliased(Decision, name="earlier")
+Later = aliased(Decision, name="later")
+Held = aliased(Decision, name="held")
 
 
 def policies(session: Session) -> dict[int, PolicyDocument]:
@@ -82,12 +85,40 @@ def _controlled(entity: type[Decision], known: dict[int, PolicyDocument]) -> Col
     return and_(entity.control_type != NO_CONTROL, or_(*clauses) if clauses else false())
 
 
-def _office(session: Session) -> ColumnElement[str]:
-    """The declaration's office, written as the PostgreSQL index on it is."""
+def office_column(
+    session: Session, entity: type[Decision] = Decision, name: str = "decisions"
+) -> ColumnElement[str]:
+    """The office ``entity`` was lodged at, written as the PostgreSQL indexes on it are; ``name``
+    is the name the query gives the table (``decisions``, or an alias's)."""
     if session.get_bind().dialect.name == "postgresql":
-        return literal_column("(decisions.declaration ->> 'office')")
-    office: ColumnElement[str] = Decision.declaration["office"].as_string()
+        return literal_column(f"({name}.declaration ->> 'office')")
+    office: ColumnElement[str] = entity.declaration["office"].as_string()
     return office
+
+
+def _latest(entity: type[Decision]) -> ColumnElement[bool]:
+    """``entity`` is its declaration's latest decided version."""
+    return ~exists().where(
+        Later.declaration_id == entity.declaration_id,
+        Later.declaration_version > entity.declaration_version,
+    )
+
+
+def _moved_to(session: Session, office: str, at: bool) -> ColumnElement[bool]:
+    """A later version than the waiting one is the latest, and was lodged at ``office``
+    (``at``) or at another office (not ``at``).
+
+    A version decided after a controlled one is held at its standing (ADR 0015), so it has an
+    ``unheld_control_type``: the partial index on held versions' offices (migration 0009) finds
+    such a version without reading the office's history."""
+    where = office_column(session, Held, "held")
+    return exists().where(
+        Held.declaration_id == Decision.declaration_id,
+        Held.declaration_version > Decision.declaration_version,
+        Held.unheld_control_type.is_not(None),
+        _latest(Held),
+        where == office if at else where != office,
+    )
 
 
 def _reported(
@@ -106,26 +137,49 @@ def _drafted(declaration_id: SQLColumnExpression[str] | str) -> ColumnElement[bo
     )
 
 
-def _waiting(
-    session: Session, known: dict[int, PolicyDocument], office: str | None
-) -> Select[Decision]:
-    """For each waiting declaration, its first controlled version no report covers, oldest
-    first."""
+def _waits(known: dict[int, PolicyDocument]) -> list[ColumnElement[bool]]:
+    """The decision is its declaration's first controlled version no report covers, and the
+    declaration has no inspection being drafted."""
     earlier_waiting = exists().where(
         Earlier.declaration_id == Decision.declaration_id,
         Earlier.declaration_version < Decision.declaration_version,
         _controlled(Earlier, known),
         ~_reported(Earlier.declaration_id, Earlier.declaration_version),
     )
-    statement = query(Decision).where(
+    return [
         _controlled(Decision, known),
         ~_reported(Decision.declaration_id, Decision.declaration_version),
         ~earlier_waiting,
         ~_drafted(Decision.declaration_id),
+    ]
+
+
+def _waiting(
+    session: Session,
+    known: dict[int, PolicyDocument],
+    office: str | None,
+    passed: Collection[str] = (),
+) -> Select[Decision]:
+    """For each waiting declaration, its first controlled version no report covers, oldest
+    first; at ``office``, those whose latest version was lodged there.
+
+    A declaration is where its latest version was lodged. Almost always that is where the
+    version it waits since was lodged, which the office index serves; a declaration amended to
+    another office is left out there and found at its new office from its held latest version.
+    The two parts never overlap. Declarations in ``passed`` are left out."""
+    waits = _waits(known)
+    if passed:
+        waits.append(Decision.declaration_id.not_in(passed))
+    if office is None:
+        return query(Decision).where(*waits).order_by(Decision.decided_at, Decision.declaration_id)
+    stayed = query(Decision).where(
+        *waits, office_column(session) == office, ~_moved_to(session, office, at=False)
     )
-    if office is not None:
-        statement = statement.where(_office(session) == office)
-    return statement.order_by(Decision.decided_at, Decision.declaration_id)
+    moved_in = query(Decision).where(
+        *waits, office_column(session) != office, _moved_to(session, office, at=True)
+    )
+    here = aliased(Decision, union_all(stayed, moved_in).subquery("waiting"))
+    return query(here).order_by(here.decided_at, here.declaration_id)
 
 
 def _count[*Ts](session: Session, statement: Select[*Ts]) -> int:
@@ -143,9 +197,14 @@ def waiting(
 
 
 def inspections(
-    session: Session, status: str, office: str | None, limit: int, offset: int
+    session: Session,
+    status: str,
+    office: str | None,
+    limit: int,
+    offset: int,
+    owner: str | None = None,
 ) -> tuple[list[Inspection], int]:
-    """Inspections in ``status``, oldest opened first."""
+    """Inspections in ``status``, oldest opened first; only ``owner``'s when given."""
     statement = (
         query(Inspection)
         .where(Inspection.status == status)
@@ -153,6 +212,8 @@ def inspections(
     )
     if office is not None:
         statement = statement.where(Inspection.office == office)
+    if owner is not None:
+        statement = statement.where(Inspection.owner == owner)
     page = session.execute(statement.limit(limit).offset(offset)).scalars()
     return list(page), _count(session, statement)
 
@@ -160,16 +221,23 @@ def inspections(
 def oldest_waiting(
     session: Session, office: str | None, passed: Collection[str]
 ) -> Decision | None:
-    """The first controlled version of the oldest waiting declaration, locked
-    (``FOR NO KEY UPDATE``). On PostgreSQL a row another request has locked is skipped
-    (``SKIP LOCKED``), so two officers starting at once never get the same declaration; SQLite
-    has a single writer and ignores the lock."""
-    statement = _waiting(session, policies(session), office).limit(1)
-    if passed:
-        statement = statement.where(Decision.declaration_id.not_in(passed))
-    statement = statement.with_for_update(key_share=True, skip_locked=True, of=Decision)
-    found = session.execute(statement.execution_options(populate_existing=True)).scalars()
-    return found.one_or_none()
+    """The first controlled version of the oldest waiting declaration not in ``passed``."""
+    statement = _waiting(session, policies(session), office, passed)
+    found: Decision | None = session.execute(statement.limit(1)).scalars().first()
+    return found
+
+
+def lock_waiting(session: Session, waiting: Decision) -> bool:
+    """Lock the row a declaration waits since (``FOR NO KEY UPDATE``), unless another request
+    holds it. On PostgreSQL a row another request has locked is skipped (``SKIP LOCKED``), so two
+    officers starting at once never get the same declaration; SQLite has a single writer and
+    ignores the lock."""
+    statement = (
+        query(Decision.id)
+        .where(Decision.id == waiting.id)
+        .with_for_update(key_share=True, skip_locked=True)
+    )
+    return session.execute(statement).scalar_one_or_none() is not None
 
 
 def still_waiting(session: Session, waiting: Decision) -> bool:

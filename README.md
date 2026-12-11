@@ -170,6 +170,7 @@ under [`examples/manifests/`](examples/manifests/). The contract is in
 | Area | Routes |
 |---|---|
 | Decisions | `POST /v1/decisions`, `GET /v1/decisions/{id}`, `POST /v1/decisions/{id}/verify` |
+| Declarations | `GET /v1/declarations/{declaration_id}` (the latest snapshot, every version's decision in the caller's view, what to check and where the inspection stands), `GET /v1/declarations?q=...` (search by the start of the identifier) |
 | Rules | `POST /v1/rules`, `.../versions/{v}/submit`, `approve`, `reject`, `pause`, `resume`, `retire`, `GET /v1/features` |
 | Policies | `POST /v1/policies`, `POST /v1/policies/{version}/approve`, `GET /v1/policies/active` |
 | Finding taxonomies | `POST /v1/taxonomies`, `POST /v1/taxonomies/{version}/approve`, `reject`, `GET /v1/taxonomies`, `GET /v1/taxonomies/active`, `GET /v1/taxonomies/{version}` |

@@ -40,7 +40,7 @@ decision policy, decisions and the audit log. Everything else is a plugin reache
 
 | Package | Responsibility |
 |---|---|
-| `declarations` | The canonical declaration model. Connectors translate into it |
+| `declarations` | The canonical declaration model, which connectors translate into; reading a declaration as a whole, and searching declarations by the start of their identifier ([below](#reading-declarations)) |
 | `rules` | Expression language, feature catalogue, evaluator; rule versions and their lifecycle |
 | `decisions` | Policy document, sampler and the pure engine; policy versions; stored decisions and replay |
 | `index` | The decision index: narrow append-only rows per decision, the control-group unit, the amendment flag and the repair command |
@@ -222,8 +222,15 @@ A decision has three views, and each caller gets exactly one of them:
 | **Summary** | Decision and declaration identifiers, declaration version, channel, control type, policy version, time | `decisions:read` | a connector's `integrator` role |
 
 The officer view takes precedence: a caller holding `decisions:instruct` gets it on every route
-that returns a decision (creating, reading and listing), whatever other roles they hold. Otherwise
+that returns a decision (creating, reading and listing decisions, and reading a declaration),
+whatever other roles they hold. Otherwise
 `decisions:inspect` gives the full view, and `decisions:read` alone the summary.
+
+Decisions are read where their declaration is. A caller whose token names an office reads,
+lists and verifies only the decisions of the declarations at that office, those whose latest
+version was lodged there ([Security model](#security-model)): another office's decision is
+`404 not_found`, and listing another office's declaration's decisions gives none, as for a
+declaration that does not exist.
 
 - **A connector** can submit any declaration it likes. It learns the outcome, not which rule fired
   or the draw; for a declaration nothing else raises, though, the outcome follows the draw, so
@@ -238,13 +245,22 @@ that returns a decision (creating, reading and listing), whatever other roles th
   there is a standing, never only when it raised the outcome and never with what it holds: either
   would tell a draw from an amendment.
 
-The officer view hides the draw. It does not make random checks undetectable: one exposure is
-accepted and documented, and a second is closed by refusing the accounts that would open it.
+The officer view hides the draw. It does not make random checks undetectable: one exposure, the
+inference from what an officer is shown, is accepted and documented (it shows in two places), and
+a second is closed by refusing the accounts that would open it.
 
 - **Inference from the outcome.** Under the composition algorithm a declaration reaches a stricter
   outcome only through a rule hit, a met threshold or the draw. An outcome stricter than its reasons
   would usually give is therefore a hint of a random check, and a controlled declaration shown with
   no reason is one. This cannot be closed without hiding the outcome, which the officer needs.
+- **Inference from an amendment after a report** ([ADR 0015](adr/0015-a-control-once-ordered-stands.md)).
+  A reported declaration waits again when an amendment's own outcome is a control. The draw is the
+  same for every version, so an amendment with no reason of its own (only "control stands since
+  version N") that brings the declaration back to wait was selected by the draw, and one that
+  leaves it signed was not. Where an inspection stands (`waiting` or `signed`) shows it, on the
+  declaration and in search results. It is the same inference in another place, accepted for the
+  same reason, and limited and measured the same way: nothing to choose from, "start next" oldest
+  first, and the random-check monitor.
 - **Other roles, refused.** Whoever reads or changes rules or policies, reads the full view, the
   audit log or decision verification, or obtains a decision for a declaration they made up can
   tell the random checks apart: a reason's rule version gives its recommendation, the policy gives
@@ -253,6 +269,93 @@ accepted and documented, and a second is closed by refusing the accounts that wo
   what they hold, so an account may not combine them with the officer role (see "Roles that
   cannot be combined" below). A token an officer delegates reaches no more than the officer.
   `tests/api/test_officer_view.py` pins the inference and the routes a plain officer cannot reach.
+
+## Reading declarations
+
+The console is built around the declaration, so the API reads one whole:
+`GET /v1/declarations/{declaration_id}`, with `decisions:read`. A declaration is the decisions taken
+on its versions. Reading it puts them together and decides nothing new about what a caller may see:
+each part comes from a view the routes above already give.
+
+| Part | What it holds | Who gets it |
+|---|---|---|
+| `declaration` | The latest decided version, as it was stored: parties, lines, documents | Anyone with `decisions:read` |
+| `versions` | Every decided version, newest first: its number, when it was decided, its channel's rank, and its decision in the caller's view ([Who sees what](#who-sees-what)); `view` says which: `officer`, `full` or `summary` | Anyone with `decisions:read` |
+| `instruction` | What an inspection of the declaration follows: the officer view of its controlling decision, with the reasons of every version and the standing last, exactly as an inspection shows it, whoever reads it ([inspections.md](inspections.md#what-an-inspection-is-of)). Each reason says `from_version`, the version whose decision first gave it (its values are that version's, which may not be the version shown), and `key`, what its check is recorded under | `decisions:instruct` or `decisions:inspect`; `null` for `decisions:read` alone, which learns outcomes but not why |
+| `inspection` | Where its inspection stands: `none`, `waiting` (with `waiting_since`, as in the waiting list), `open`, `paused` or `pending_external` (with the draft's `inspection_id` and `owner`), or `signed`; the latest report's `report_id`; and `declaration_version`, the version the draft is on, or else the one the latest report inspected | `outcomes:read`; `null` otherwise. The owner is withheld from a delegated token |
+
+- **Offices.** A declaration is at the office of its latest version, on this route as on every
+  other ([Security model](#security-model)). A token that names an office reads only the
+  declarations at it; another office's declaration is `404 not_found`, as its inspections are.
+- **Channel rank.** `{"rank": 1, "highest": 2}`: the channel's place in the policy it was decided
+  under, from 0 for the default outcome to the strictest. The console colours a channel from it,
+  never from its code ([ADR 0010](adr/0010-console-in-the-core-repository.md)). It depends on the
+  channel and the policy only, so officers get it too; the waiting list's items carry it as well.
+- **Identifiers** may hold `/`, so the route takes the rest of the path; send it percent-encoded.
+
+```http
+GET /v1/declarations/DEV-2026-000301
+Authorization: Bearer <officer token>
+```
+
+```json
+{
+  "data": {
+    "declaration_id": "DEV-2026-000301",
+    "office": "OFF-01",
+    "latest_version": 2,
+    "view": "officer",
+    "declaration": {"declaration_id": "DEV-2026-000301", "version": 2, "importer": {"…": "…"}, "line_items": ["…"], "documents": []},
+    "instruction": {
+      "id": "8c0e…", "declaration_id": "DEV-2026-000301", "declaration_version": 2,
+      "decided_at": "2026-12-10T09:12:00Z", "channel": "red", "control_type": "physical",
+      "reasons": [
+        {"kind": "rule", "rule_id": "R-…", "version": 1, "title": "Passenger cars imported by a new importer", "triggers": ["…"], "key": "rule:R-…@1", "from_version": 1},
+        {"kind": "standing", "since_version": 1, "key": "standing:1", "from_version": 2}
+      ],
+      "services_unavailable": [],
+      "channel_rank": {"rank": 2, "highest": 2}
+    },
+    "versions": [
+      {"version": 2, "decided_at": "2026-12-10T09:12:00Z", "channel_rank": {"rank": 2, "highest": 2},
+       "decision": {"id": "8c0e…", "channel": "red", "control_type": "physical", "reasons": [{"kind": "standing", "since_version": 1}], "…": "…"}},
+      {"version": 1, "decided_at": "2026-12-10T09:02:00Z", "channel_rank": {"rank": 2, "highest": 2}, "decision": {"…": "…"}}
+    ],
+    "inspection": {"status": "waiting", "waiting_since": "2026-12-10T09:02:00Z", "inspection_id": null, "owner": null, "report_id": null, "declaration_version": null}
+  },
+  "error": null,
+  "meta": null
+}
+```
+
+`GET /v1/declarations?q=DEV-2026-0003` finds declarations whose identifier starts with `q`, in any
+case. Each comes once, by identifier: `declaration_id`, `latest_version` and when it was
+`decided_at`, `office`, the `channel` and `control_type` an inspection of it follows with their
+`channel_rank`, and `inspection_status` (`null` without `outcomes:read`). Results are paged with
+`limit` (1 to 50, 20 by default) and `offset`, and `meta.total` counts them.
+
+- `office` narrows them to one office. A token that names an office finds only its own, and asking
+  for another is `403 outside_office`.
+- `importer` narrows them to one importer's identifier. It needs the full view of decisions
+  (`decisions:inspect` without `decisions:instruct`): `403 forbidden` otherwise.
+- On PostgreSQL an index on `lower(declaration_id)` serves the prefix (migration 0009). Every
+  declaration that matches is counted, so a prefix of one or two characters reads more.
+
+**What a search shows an officer** ([ADR 0013](adr/0013-officer-view-not-labelled.md)):
+
+- **No reasons, and no count of them**, as in the waiting list: nothing in the results tells a
+  declaration with no reason from one with several. Like the declaration itself, the results label
+  no random check but do not hide every one: an inspection status that says `waiting` for an
+  amendment after a report is the inference described in [Who sees what](#who-sees-what).
+- **The channel and the control type, shown.** They are the outcome that the officer view of the
+  declaration and the waiting list already show, and ADR 0013 keeps the outcome visible because the
+  officer needs it. A search does not let an officer pick what to inspect: "start next" serves the
+  oldest declaration waiting, and opening any other needs a reason, which the audit log records and
+  analysts compare. Hiding the outcome in the results would hide nothing that one more click does
+  not show, and would make the search harder to use.
+- **No filter by trader.** An officer finds a declaration by its number and chooses what to
+  inspect with "start next", not by importer; the waiting list names no trader either. Analysts
+  and auditors may filter by importer.
 
 ## The decision index
 
@@ -359,7 +462,8 @@ sequenceDiagram
 - **Optimistic concurrency.** Each write names the sequence the client last saw; a stale write gets
   `409 inspection_changed`.
 - **The owner writes.** Another officer takes over with a reason. An office claim in the token
-  limits an officer to the declarations of that office. Delegated tokens only read.
+  limits an officer to the declarations at that office: those whose latest version was lodged
+  there. Delegated tokens only read.
 - **The officer decides.** Findings come from corrections, from proposals a signal provider made
   with its answer, and from the officer; each records where it came from and what the officer
   decided. Reasons are checked one by one and never pre-answered.
@@ -465,10 +569,13 @@ references unknown, so the referencing rules stop firing, without a warning from
   (below). Separation of duties is checked on identity, not on role. An account that combines the
   officer role with one that reveals the random draw is refused outright. Refused requests are
   logged.
-- **Offices.** A token may name the office its user works at (`PORTORIUM_OIDC_OFFICE_CLAIM`). An
-  officer whose token names one opens, takes over and writes only inspections of declarations
-  lodged there; a token without it has no office restriction, and one whose claim cannot be read
-  is refused.
+- **Offices.** A token may name the office its user works at (`PORTORIUM_OIDC_OFFICE_CLAIM`). A
+  declaration is at the office of its **latest decided version**: an amendment that names another
+  office moves it there. A token that names an office reads and finds only the declarations at
+  that office, with their decisions, and the waiting list, "start next" and direct opening follow
+  the same rule. An inspection already being drafted stays with its owner, at the office it was
+  opened at, and so does its report. A token without the claim has no office restriction, and
+  one whose claim cannot be read is refused.
 - **Plugins.** The core signs short-lived tokens bound to one plugin. Tokens delegated to an
   assistant on a user's behalf are read-only. No secret is shared with a plugin. A plugin's address
   is checked against the allowlist when it is registered and again before every call.

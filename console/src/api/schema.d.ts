@@ -692,7 +692,8 @@ export interface paths {
         };
         /**
          * List Decisions
-         * @description Every version's decision for one declaration, newest version first.
+         * @description Every version's decision for one declaration, newest version first; none for a
+         *     declaration at another office than the caller's.
          */
         get: operations["list_decisions_v1_decisions_get"];
         put?: never;
@@ -735,6 +736,51 @@ export interface paths {
         put?: never;
         /** Verify */
         post: operations["verify_v1_decisions__decision_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Declarations
+         * @description Declarations whose identifier starts with ``q``, by identifier, one each with its latest
+         *     version. Without reasons or any count of them: the results add nothing to tell a declaration
+         *     with reasons from one without; what ADR 0013 accepts an attentive officer can infer from a
+         *     declaration itself stays so. Listing an importer's declarations needs the full view of
+         *     decisions: an officer chooses what to inspect by "start next", not by trader.
+         */
+        get: operations["search_declarations_v1_declarations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/declarations/{declaration_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Declaration
+         * @description The latest snapshot, every version's decision in the caller's view, what an inspection
+         *     of it follows and where that inspection stands. Identifiers may hold ``/``.
+         */
+        get: operations["get_declaration_v1_declarations__declaration_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -792,7 +838,8 @@ export interface paths {
         /**
          * List Inspections
          * @description ``waiting``: declarations to inspect, oldest first, without reasons. Otherwise the
-         *     inspections in that status, oldest opened first.
+         *     inspections in that status, oldest opened first; with ``mine``, only those the caller owns.
+         *     Nothing waiting has an owner, so ``mine`` with ``waiting`` is refused.
          */
         get: operations["list_inspections_v1_inspections_get"];
         put?: never;
@@ -1577,6 +1624,13 @@ export interface components {
             /** First Invalid Seq */
             first_invalid_seq: number | null;
         };
+        /** ChannelRank */
+        ChannelRank: {
+            /** Rank */
+            rank: number;
+            /** Highest */
+            highest: number;
+        };
         /** CheckReason */
         CheckReason: {
             /**
@@ -1806,9 +1860,10 @@ export interface components {
          * DecisionInstruction
          * @description The officer view: the outcome as an instruction, why, and which services failed.
          *
-         *     It holds nothing that depends on the random draw: no baseline, no basis, no draw, no reason's
+         *     It holds no field that records the random draw: no baseline, no basis, no draw, no reason's
          *     recommendation (ADR 0013), and neither what a standing holds nor the outcome it raised
-         *     (ADR 0015).
+         *     (ADR 0015). The outcome itself may follow from the draw, which is the inference ADR 0013
+         *     accepts.
          */
         DecisionInstruction: {
             /** Id */
@@ -1967,6 +2022,83 @@ export interface components {
             reference?: string | null;
             /** Sha256 */
             sha256?: string | null;
+        };
+        /** DeclarationInspection */
+        DeclarationInspection: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "waiting" | "open" | "paused" | "pending_external" | "signed";
+            /** Waiting Since */
+            waiting_since: string | null;
+            /** Inspection Id */
+            inspection_id: string | null;
+            /** Owner */
+            owner: string | null;
+            /** Report Id */
+            report_id: string | null;
+            /** Declaration Version */
+            declaration_version: number | null;
+        };
+        /** DeclarationOut */
+        DeclarationOut: {
+            /** Declaration Id */
+            declaration_id: string;
+            /** Office */
+            office: string;
+            /** Latest Version */
+            latest_version: number;
+            /**
+             * View
+             * @enum {string}
+             */
+            view: "officer" | "full" | "summary";
+            /** Declaration */
+            declaration: {
+                [key: string]: unknown;
+            };
+            instruction: components["schemas"]["Instruction"] | null;
+            /** Versions */
+            versions: components["schemas"]["DeclarationVersion"][];
+            inspection: components["schemas"]["DeclarationInspection"] | null;
+        };
+        /**
+         * DeclarationSummary
+         * @description A declaration found by a search: no reasons and no count of them.
+         */
+        DeclarationSummary: {
+            /** Declaration Id */
+            declaration_id: string;
+            /** Latest Version */
+            latest_version: number;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /** Office */
+            office: string;
+            /** Channel */
+            channel: string;
+            /** Control Type */
+            control_type: string;
+            channel_rank: components["schemas"]["ChannelRank"] | null;
+            /** Inspection Status */
+            inspection_status: ("none" | "waiting" | "open" | "paused" | "pending_external" | "signed") | null;
+        };
+        /** DeclarationVersion */
+        DeclarationVersion: {
+            /** Version */
+            version: number;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            channel_rank: components["schemas"]["ChannelRank"] | null;
+            /** Decision */
+            decision: components["schemas"]["DecisionInstruction"] | components["schemas"]["DecisionOut"] | components["schemas"]["DecisionSummary"];
         };
         /**
          * DeclareOutcome
@@ -2184,6 +2316,16 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** Envelope[DeclarationOut] */
+        Envelope_DeclarationOut_: {
+            data: components["schemas"]["DeclarationOut"];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** Envelope[DevSignInOut] */
         Envelope_DevSignInOut_: {
             data: components["schemas"]["DevSignInOut"];
@@ -2392,6 +2534,17 @@ export interface components {
         Envelope_list_AuditEntryOut__: {
             /** Data */
             data: components["schemas"]["AuditEntryOut"][];
+            /** Error */
+            error?: null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** Envelope[list[DeclarationSummary]] */
+        Envelope_list_DeclarationSummary__: {
+            /** Data */
+            data: components["schemas"]["DeclarationSummary"][];
             /** Error */
             error?: null;
             /** Meta */
@@ -2807,7 +2960,7 @@ export interface components {
             /** Active Seconds */
             active_seconds: number;
             opening: components["schemas"]["Opening"];
-            decision: components["schemas"]["DecisionInstruction"];
+            decision: components["schemas"]["Instruction"];
             draft: components["schemas"]["DraftOut"];
             /** Problems */
             problems: components["schemas"]["Problem"][];
@@ -2834,6 +2987,34 @@ export interface components {
             updated_at: string;
             /** Sequence */
             sequence: number;
+        };
+        /**
+         * Instruction
+         * @description What an inspection of a declaration follows: its controlling decision's outcome, with the
+         *     reasons of every version, each saying the version it came from, and where the channel stands
+         *     in its policy. The officer view, whoever reads it.
+         */
+        Instruction: {
+            /** Id */
+            id: string;
+            /** Declaration Id */
+            declaration_id: string;
+            /** Declaration Version */
+            declaration_version: number;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /** Channel */
+            channel: string;
+            /** Control Type */
+            control_type: string;
+            /** Reasons */
+            reasons: (components["schemas"]["SeenRuleReason"] | components["schemas"]["SeenSignalReason"] | components["schemas"]["SeenStandingReason"])[];
+            /** Services Unavailable */
+            services_unavailable: string[];
+            channel_rank: components["schemas"]["ChannelRank"] | null;
         };
         /** Intelligence */
         Intelligence: {
@@ -3936,6 +4117,58 @@ export interface components {
             /** Expected Sequence */
             expected_sequence: number;
         };
+        /** SeenRuleReason */
+        SeenRuleReason: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "rule";
+            /** Rule Id */
+            rule_id: string;
+            /** Version */
+            version: number;
+            /** Title */
+            title: string;
+            /** Triggers */
+            triggers: components["schemas"]["Trigger"][];
+            /** Key */
+            key: string;
+            /** From Version */
+            from_version: number;
+        };
+        /** SeenSignalReason */
+        SeenSignalReason: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "signal";
+            /** Signal */
+            signal: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Score */
+            score: number;
+            /** Key */
+            key: string;
+            /** From Version */
+            from_version: number;
+        };
+        /** SeenStandingReason */
+        SeenStandingReason: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "standing";
+            /** Since Version */
+            since_version: number;
+            /** Key */
+            key: string;
+            /** From Version */
+            from_version: number;
+        };
         /** SegmentOut */
         SegmentOut: {
             /** Members */
@@ -4547,6 +4780,7 @@ export interface components {
             channel: string;
             /** Control Type */
             control_type: string;
+            channel_rank: components["schemas"]["ChannelRank"] | null;
             inspection: components["schemas"]["InspectionSummary"] | null;
         };
     };
@@ -6029,6 +6263,74 @@ export interface operations {
             };
         };
     };
+    search_declarations_v1_declarations_get: {
+        parameters: {
+            query: {
+                /** @description The start of the identifier, in any case. */
+                q: string;
+                office?: string | null;
+                /** @description The importer's identifier. */
+                importer?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_DeclarationSummary__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_declaration_v1_declarations__declaration_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                declaration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_DeclarationOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     open_inspection_v1_decisions__decision_id__inspection_post: {
         parameters: {
             query?: never;
@@ -6100,6 +6402,8 @@ export interface operations {
             query?: {
                 status?: "waiting" | "open" | "paused" | "pending_external";
                 office?: string | null;
+                /** @description Only the caller's own inspections. */
+                mine?: boolean;
                 limit?: number;
                 offset?: number;
             };

@@ -59,6 +59,12 @@ hold other roles (below).
 - The statistics carry a documented, measured risk rather than an unstated one.
 - Officer accounts must hold only the `verifier` role. An account that combines it with a role
   that reads rules, policies, the audit log or verification can reconstruct the draw.
+- **Another instance of the accepted inference, since ADR 0015:** a reported declaration waits
+  again when an amendment's own outcome is a control. The draw is the same for every version, so
+  an amendment with no reason of its own that brings the declaration back to the waiting list was
+  selected by the draw, and the inspection status (`waiting` rather than `signed`) shows it. It is
+  accepted for the same reason as the inference above, and limited and measured the same way:
+  nothing to choose from, "start next" oldest first, and the random-check monitor.
 
 ## Alternatives considered
 

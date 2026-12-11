@@ -452,8 +452,52 @@ may contain breaking changes; they are listed under **Changed** or **Removed**.
 - **CI** lints, type-checks, tests and builds the console, checks its bundle budget, fails when its
   generated client is stale, and runs the Playwright journeys, axe and the CSP check against the
   build served by the API.
+- **Reading a declaration whole.** `GET /v1/declarations/{declaration_id}` (`decisions:read`): the
+  latest snapshot; every version, newest first, with its decision in the caller's view (`view`:
+  `officer`, `full` or `summary`, as on every decision route); `instruction`, what an inspection
+  of it follows, as an inspection shows it, for callers who may see reasons; and `inspection`,
+  where its inspection stands (`none`, `waiting`, `open`, `paused`, `pending_external`, `signed`)
+  with the draft and the latest report, for callers with `outcomes:read`. A token that names an
+  office reads only that office's declarations. Identifiers may hold `/`. See
+  `docs/architecture.md`, "Reading declarations".
+- **Searching declarations.** `GET /v1/declarations?q=` finds declarations by the start of their
+  identifier, in any case, one each with its latest version, the outcome an inspection follows and
+  where its inspection stands, paged. No reasons and no count of them (ADR 0013). `office` narrows
+  to one office (an officer's own, when the token names one); `importer` needs the full view of
+  decisions, so an officer does not list a trader's declarations.
+- **Each reason says the version it came from.** In a declaration's `instruction` and an
+  inspection's `decision`, every reason carries `from_version`, the version whose decision first
+  gave it, so a reason from version 1 is not read against version 2's values, and `key`, what
+  its check is recorded under. An inspection's `decision` also carries `channel_rank`, and a
+  declaration's `inspection` the `declaration_version` its draft or latest report is about. Only
+  read responses carry them: stored events, reports' frozen inputs and plugin requests are
+  unchanged.
+- **An officer's own inspections.** `GET /v1/inspections?status=open&mine=true` (and `paused`,
+  `pending_external`) lists only the caller's own inspections being drafted.
+- **Channel ranks.** Declarations and the waiting list's items carry `channel_rank`
+  (`{"rank", "highest"}`): the channel's place in the policy it was decided under, from which the
+  console colours it. It depends on the channel and the policy only.
+- **Database migration 0009.** On PostgreSQL, an index on `lower(declaration_id)` with
+  `text_pattern_ops`, which serves the search under any collation, and a partial index on the
+  office of held versions, which finds a declaration amended to another office where it now is. Building it holds writes to
+  `decisions`; the migration waits at most 10 seconds for the table and otherwise stops, changing
+  nothing (`DecisionsBusy`). **Upgrade note: run 0009 with the service stopped, as for 0008.**
 
 ### Changed
+
+- **Decisions are office-scoped.** A token that names an office reads, lists and verifies only
+  the decisions of declarations at that office (`GET /v1/decisions/{id}`,
+  `GET /v1/decisions?declaration_id=`, `POST /v1/decisions/{id}/verify`,
+  `GET /v1/decisions/{id}/reports`): another office's decision is `404 not_found`, and the list
+  of another office's declaration is empty. Before, an officer at one office read another
+  office's outcomes and reasons there.
+- **A declaration is at the office of its latest version, on every route.** The waiting list,
+  "start next" and direct opening now follow the rule that reading and searching declarations
+  follow: an amendment that names another office moves the declaration there, where it waits in
+  its turn. Before, it stayed in its first office's list, where "start next" was refused with
+  `403 outside_office` on every call while it was the oldest. An inspection already being
+  drafted stays with its owner, at the office it was opened at. "Start next" also passes over a
+  declaration whose stored snapshot no longer reads, logging it, instead of failing on it.
 
 - **Upgrade note: versions of a declaration are decided in order.** `POST /v1/decisions` refuses
   a version lower than the highest one already decided with `409 version_out_of_order`, whose

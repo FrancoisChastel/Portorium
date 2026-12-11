@@ -324,7 +324,9 @@ list, since its newer controlled version, until that draft is opened
 - `GET /v1/reports?declaration_id=...` and `GET /v1/decisions/{id}/reports` (any decision of the
   declaration) list a declaration's revisions, the first first: `id`, `inspection_id`,
   `revision`, `supersedes`, `superseded_by`, `declaration_id`, `declaration_version`, `office`,
-  `result`, `signed_at`, `signed_by` and `report_sha256`.
+  `result`, `signed_at`, `signed_by` and `report_sha256`. A caller whose token names an office
+  lists only that office's reports, and another office's decision is not found
+  (`404 not_found`).
 - **The control group's outcome.** `reports.latest.inspected_versions` is the decision index's
   `InspectedVersions` seam, which the caller passes to `index.control_group` (the index does not
   import reports): for each declaration with a report signed by `as_of`, the version its latest

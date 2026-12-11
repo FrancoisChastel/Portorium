@@ -77,11 +77,15 @@ def test_it_is_opened_on_the_latest_version_which_carries_the_control_and_keeps_
         "physical",
     )
     rule, standing = instruction["reasons"]
-    assert rule["kind"] == "rule"
-    assert standing == {"kind": "standing", "since_version": 1}
-    assert [check["reason"] for check in inspection["draft"]["reason_checks"]] == [
-        f"rule:{rule['rule_id']}@{rule['version']}"
-    ]
+    assert (rule["kind"], rule["from_version"]) == ("rule", 1)
+    assert standing == {
+        "kind": "standing",
+        "since_version": 1,
+        "key": "standing:1",
+        "from_version": 2,
+    }
+    assert [check["reason"] for check in inspection["draft"]["reason_checks"]] == [rule["key"]]
+    assert rule["key"] == f"rule:{rule['rule_id']}@{rule['version']}"
     assert [tick["item"] for tick in inspection["draft"]["checklist"]] == ["packages", "seals"]
     assert inspection["opening"] == {
         "via": "next",

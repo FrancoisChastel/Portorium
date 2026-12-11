@@ -15,10 +15,11 @@ from typing import Any
 from pydantic import BaseModel
 
 from portorium.decisions.orm import Decision
-from portorium.decisions.service import DecisionInstruction
+from portorium.decisions.ranks import ChannelRank, channel_rank
 from portorium.inspections import controlling
 from portorium.inspections.checks import Problem
 from portorium.inspections.controlling import Version
+from portorium.inspections.instructing import Instruction
 from portorium.inspections.state import (
     ChecklistTick,
     Correction,
@@ -85,8 +86,9 @@ class InspectionOut(BaseModel):
     """The report it was signed into, once signed."""
     active_seconds: int
     opening: Opening
-    decision: DecisionInstruction
-    """The officer view of the controlling decision."""
+    decision: Instruction
+    """The officer view of the controlling decision, with the reasons of every version up to the
+    one the inspection is on, each saying the version it came from."""
     draft: DraftOut
     problems: list[Problem]
     blockers: list[Problem]
@@ -130,6 +132,8 @@ class WorkItem(BaseModel):
     channel: str
     control_type: str
     """The strictest outcome among its versions, or the one the inspection follows."""
+    channel_rank: ChannelRank | None
+    """Where that channel stands in the policy it was decided under, for its colour."""
     inspection: InspectionSummary | None
 
 
@@ -148,6 +152,7 @@ def work_item(
     by_id = {row.id: row for row in rows}
     latest = by_id[on or controlling.latest(versions).decision_id]
     strictest = by_id[follows or controlling.controlling(versions).decision_id]
+    policy = next(version.policy for version in versions if version.decision_id == strictest.id)
     first = controlling.first_controlled(versions)
     since = waiting_since or (None if first is None else first.decided_at)
     return WorkItem(
@@ -159,6 +164,7 @@ def work_item(
         waiting_since=since,
         channel=strictest.channel,
         control_type=strictest.control_type,
+        channel_rank=channel_rank(strictest.channel, policy),
         inspection=inspection,
     )
 

@@ -19,6 +19,14 @@ const PATHS = {
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   pen: 'M4 20l4-1 11-11-3-3L5 16z M14 6l3 3',
   ban: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M5.6 5.6l12.8 12.8',
+  pause: 'M9 5v14 M15 5v14',
+  hourglass: 'M7 3h10 M7 21h10 M8 3c0 5 8 5 8 9s-8 4-8 9 M16 3c0 5-8 5-8 9s8 4 8 9',
+  play: 'M8 5l11 7-11 7z',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
+  home: 'M4 11l8-7 8 7 M6 9.5V20h12V9.5',
+  arrowRight: 'M5 12h14 M13 6l6 6-6 6',
+  info: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 11v6 M12 7.5h.01',
+  stack: 'M12 3l9 5-9 5-9-5z M3 13l9 5 9-5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

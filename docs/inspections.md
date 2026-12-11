@@ -173,10 +173,18 @@ take the same place in the chain.
   the writer of every event withheld (`null`).
 - **Offices.** A token may carry an `office` claim (`PORTORIUM_OIDC_OFFICE_CLAIM`, `office` by
   default; `portorium dev-token --office` in development). When it does, the officer may open
-  inspections only of declarations lodged at that office (`403 outside_office`); an inspection of
+  inspections only of declarations at that office (`403 outside_office`); an inspection of
   another office is not found (`404 not_found`), to read, take over or write; and lists and
   "start next" are limited to the office. **A token without the claim has no office
-  restriction.** A claim that is present but is not an office code (a list, a number, a code with
+  restriction.**
+- **Where a declaration is.** A declaration is at the office of its latest decided version, on
+  every route: the waiting list, "start next", direct opening, and reading and searching
+  declarations and decisions. An amendment that names another office moves it there, and it
+  waits there in its turn, since its first controlled version. An inspection already being
+  drafted is at the office it was opened at, and stays there with its owner, as its report
+  does. "Start next" passes over a declaration it cannot open (one whose stored snapshot no
+  longer reads, or that is not where the list said), logs it for an operator, and serves the
+  next one: one item never blocks an office's queue. A claim that is present but is not an office code (a list, a number, a code with
   spaces) refuses the token, rather than lifting the restriction. A token an officer delegates
   carries the officer's office.
 
@@ -435,7 +443,8 @@ allows that draft while earlier revisions are signed. See [reports.md](reports.m
 inspection, one item each. A declaration waits when one of its decided versions is controlled (its
 outcome, and its own outcome before a standing held it, are a control type that is neither its
 policy's default nor `none`) and no report covers it, it has no inspection being drafted, and it
-was lodged at the office asked for (the caller's own, when their token names one). A report covers
+is at the office asked for (the caller's own, when their token names one): its latest version was
+lodged there. A report covers
 the version it inspected and every earlier one. It waits since its first such version
 (`waiting_since`), so amending it does not send it to the back.
 Items come **oldest first, without reasons or any count of them**
@@ -458,15 +467,22 @@ opened, or signed, between the search and the lock is passed over, until none is
 a single writer. When nothing waits, the answer is `404 nothing_waiting`.
 
 `status=open`, `paused` or `pending_external` lists the inspections in that status, oldest opened
-first. Every item has the same shape: the declaration (`declaration_id`, `declaration_version`,
+first; with `mine=true`, only those the caller owns (an officer's own work, which needs no other
+filter). Nothing waiting has an owner, so `mine` with `status=waiting` is `422 invalid_request`. Every item has the same shape: the declaration (`declaration_id`, `declaration_version`,
 `decision_id`, `office`, `decided_at`, `waiting_since`, and the `channel` and `control_type` of
-its strictest outcome, or of the decision the inspection follows) and its `inspection` (`id`,
+its strictest outcome, or of the decision the inspection follows, with the `channel_rank` that
+channel has in its policy, from which the console colours it) and its `inspection` (`id`,
 `status`, `owner`, `opened_at`, `updated_at`, `sequence`), or `null` while it waits. Lists are
 paged with `limit` (1 to 200, 50 by default) and `offset`.
 
 The waiting query reads one row per waiting declaration, its first controlled version, through
 partial indexes that leave out decisions without control (most of them): one on `decided_at`, and
-on PostgreSQL one on the declaration's office and `decided_at` for the list of one office. A list
+on PostgreSQL one on the declaration's office and `decided_at` for the list of one office. A
+declaration amended to another office is found at it from its latest version, which a standing
+holds, through a partial index on the office of held versions (migration 0009), which are few.
+One decided before 0.2 was not held: if its latest version had no control and was lodged at
+another office than the version it waits since, it stays listed at the earlier office, where
+"start next" passes it over; it can be opened directly at its new office. A list
 still passes over the declarations of that office already inspected, oldest first; that cost grows
 with the office's history of controlled declarations, not with all decisions. A queue table would
 remove it, at the price of a write in the decision path; it is not needed yet.
@@ -494,7 +510,11 @@ with the inspection as it now is, including its new `sequence`, except `…/sugg
 with the new `sequence` and the suggestion.
 An inspection also carries its `revision` (1 for a first draft), what it `revises` (a revision's
 report, hash and reason) and, once signed, its `report_id`; its draft carries the declared
-`outcome`.
+`outcome`. Its `decision` is the officer view it follows, with the `channel_rank` of that
+channel in its policy; each of its reasons says `from_version`, the version whose decision first
+gave it (a reason from version 1 carries version 1's values, though the inspection is on a later
+version), and `key`, the key of its check in `draft.reason_checks`. Only reads carry these: the
+events, the report's frozen inputs and what is sent to plugins are unchanged.
 
 ```http
 POST /v1/inspections/5b2e…/events
@@ -516,7 +536,8 @@ Authorization: Bearer <officer token>
     "sequence": 2,
     "active_seconds": 240,
     "opening": {"via": "next", "reason": null, "note": null, "officer_initiated": false},
-    "decision": {"channel": "orange", "control_type": "documentary", "reasons": ["…"], "services_unavailable": []},
+    "decision": {"channel": "orange", "control_type": "documentary", "channel_rank": {"rank": 1, "highest": 2},
+                 "reasons": [{"kind": "rule", "…": "…", "key": "rule:R-66B5AAC9E7@1", "from_version": 1}], "services_unavailable": []},
     "draft": {
       "corrections": [
         {"id": "C1", "path": "line.customs_value", "line_no": 1, "declared": "10000", "found": "15000",
