@@ -7,7 +7,7 @@
 # The image holds the service, its locked dependencies and the migrations. It carries no
 # configuration: every PORTORIUM_* setting is supplied at run time (see .env.example).
 
-FROM ghcr.io/astral-sh/uv:0.13.8 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.14 AS uv
 
 FROM python:3.12-slim AS base
 ENV PYTHONUNBUFFERED=1 \
